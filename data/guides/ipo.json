@@ -1,0 +1,181 @@
+{
+  "slug": "ipo",
+  "pattern": "Feasibility frontier plus greedy max-heap",
+  "summary": "Separate which projects are affordable from which affordable project is most profitable.",
+  "intuition": [
+    "As capital increases, the set of affordable projects only grows because profits are nonnegative.",
+    "Among currently affordable projects, taking the largest profit gives at least as much capital for every future choice as taking any smaller profit."
+  ],
+  "approaches": [
+    {
+      "name": "Explore project orders",
+      "description": "Try every sequence of at most k distinct projects, retaining only affordable transitions, and take the best final capital.",
+      "time": "O(n^k) loose upper bound",
+      "space": "O(n+k) bookkeeping"
+    },
+    {
+      "name": "Sort by requirement, choose by profit",
+      "description": "Sort projects by required capital. Before each choice, push all newly affordable profits into a max-heap; pop its largest profit and add it to current capital.",
+      "time": "O(n log n + min(k,n) log n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "With k=2, capital 0, requirements [0,1,1] and profits [1,2,3], only profit 1 is initially affordable.",
+    "Capital becomes 1, making profits 2 and 3 affordable. Choose 3 and finish with 4."
+  ],
+  "correctness": "Consider any feasible schedule whose first choice differs from the largest affordable profit. Replacing that first choice with the greedy project leaves at least as much capital, so every later project remains affordable; if that project appeared later, exchange or omit its duplicate occurrence. Repeating this exchange supports the greedy prefix. The heap contains exactly affordable unchosen projects.",
+  "complexity": {
+    "time": "O(n log n + min(k,n) log n)",
+    "space": "O(n)",
+    "notes": "n is project count. Sorting and heap storage dominate. The greedy proof uses nonnegative profits, no prerequisites other than capital, and no cost deduction: capital[i] is a requirement, not an expense."
+  },
+  "pitfalls": [
+    "Required capital is not subtracted after choosing a project.",
+    "Sorting by profit alone can choose an unaffordable project; update the affordable frontier first."
+  ],
+  "variations": [
+    {
+      "name": "Return selected project indices",
+      "description": "Return (final_capital, original_indices) under the same assumptions.",
+      "intuition": "Keep original indices in sorted entries and heap tuples so the greedy decisions form an auditable witness.",
+      "time": "O(n log n + min(k,n) log n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef select_projects(k: int, wealth: int, profits: list[int], requirements: list[int]) -> tuple[int, list[int]]:\n    \"\"\"Preserve project identities through sorting and heap selection.\"\"\"\n    projects = sorted(((need, profit, index) for index, (need, profit) in enumerate(zip(requirements, profits))))\n    heap: list[tuple[int, int]] = []\n    chosen: list[int] = []\n    cursor = 0\n    for _ in range(min(k, len(projects))):\n        while cursor < len(projects) and projects[cursor][0] <= wealth:\n            _, profit, index = projects[cursor]\n            heapq.heappush(heap, (-profit, index))\n            cursor += 1\n        if not heap:\n            break\n        negative_profit, index = heapq.heappop(heap)\n        wealth -= negative_profit\n        chosen.append(index)\n    return (wealth, chosen)\n",
+      "example": "The original [1,2,3] example selects indices [0,2] and finishes with 4.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <queue>\n#include <tuple>\n#include <utility>\n#include <vector>\n\nstd::pair<long long, std::vector<int>> select_projects(int k, long long wealth,\n                                                       const std::vector<int>& profits,\n                                                       const std::vector<int>& requirements) {\n    std::vector<std::tuple<int, int, int>> projects;\n    for (int index = 0; index < static_cast<int>(profits.size()); ++index) {\n        projects.emplace_back(requirements[index], profits[index], index);\n    }\n    std::sort(projects.begin(), projects.end());\n    // Negative index breaks equal-profit ties toward the smaller original index.\n    std::priority_queue<std::pair<int, int>> available;\n    std::vector<int> chosen;\n    std::size_t cursor = 0;\n    for (int step = 0; step < k; ++step) {\n        while (cursor < projects.size() && std::get<0>(projects[cursor]) <= wealth) {\n            available.emplace(std::get<1>(projects[cursor]), -std::get<2>(projects[cursor]));\n            ++cursor;\n        }\n        if (available.empty()) {\n            break;\n        }\n        wealth += available.top().first;\n        chosen.push_back(-available.top().second);\n        available.pop();\n    }\n    return {wealth, chosen};\n}\n",
+      "codeExplanation": [
+        "projects stores requirement,profit,index so the sorting stage preserves each original identity.",
+        "available orders (profit,-index), selecting the highest affordable profit and the smallest original index on equal profits.",
+        "Each popped index is appended to chosen and its profit increases wealth. Returning both values gives a reproducible witness without repeating a project."
+      ],
+      "trace": {
+        "input": "k=2,wealth=0,profits=[1,2,3],requirements=[0,1,1]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initial wealth0",
+            "Only project0 is feasible",
+            "available={(1,0)}"
+          ],
+          [
+            "Select project0",
+            "wealth+=1; chosen.push_back(0)",
+            "wealth=1; unlock projects1 and2"
+          ],
+          [
+            "Select project2",
+            "Profit3 beats profit2",
+            "wealth=4,chosen=[0,2]; return"
+          ]
+        ],
+        "output": "(4,[0,2])"
+      },
+      "walkthrough": [
+        "Initial wealth0; Only project0 is feasible; available={(1,0)}.",
+        "Select project0; wealth+=1; chosen.push_back(0); wealth=1; unlock projects1 and2.",
+        "Select project2; Profit3 beats profit2; wealth=4,chosen=[0,2]; return."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1) + min(k,n) log(n+1))",
+        "space": "O(n)",
+        "notes": "n is project count; chosen output has at most min(k,n) indices. Profits are nonnegative, requirements are thresholds, and total wealth must fit signed 64 bits."
+      },
+      "cppNotes": "n is project count; chosen output has at most min(k,n) indices. Profits are nonnegative, requirements are thresholds, and total wealth must fit signed 64 bits."
+    },
+    {
+      "name": "Stop upon reaching a goal",
+      "description": "Return the minimum number of projects required to reach target capital, or -1 if impossible, with nonnegative profits.",
+      "intuition": "Each greedy prefix maximizes attainable capital for its length, so the first prefix reaching the target uses the fewest projects.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef projects_to_goal(wealth: int, target: int, profits: list[int], requirements: list[int]) -> int:\n    \"\"\"Count greedy steps until reaching the capital threshold.\"\"\"\n    projects = sorted(zip(requirements, profits))\n    heap: list[int] = []\n    cursor = steps = 0\n    while wealth < target:\n        while cursor < len(projects) and projects[cursor][0] <= wealth:\n            heapq.heappush(heap, -projects[cursor][1])\n            cursor += 1\n        if not heap:\n            return -1\n        wealth -= heapq.heappop(heap)\n        steps += 1\n    return steps\n",
+      "example": "Capital 0, goal 4, profits [1,3], requirements [0,1] needs 2 projects.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <queue>\n#include <utility>\n#include <vector>\n\nint projects_to_goal(long long wealth, long long target, const std::vector<int>& profits,\n                     const std::vector<int>& requirements) {\n    std::vector<std::pair<int, int>> projects;\n    for (std::size_t index = 0; index < profits.size(); ++index) {\n        projects.emplace_back(requirements[index], profits[index]);\n    }\n    std::sort(projects.begin(), projects.end());\n    std::priority_queue<int> available;\n    std::size_t cursor = 0;\n    int steps = 0;\n    while (wealth < target) {\n        while (cursor < projects.size() && projects[cursor].first <= wealth) {\n            available.push(projects[cursor].second);\n            ++cursor;\n        }\n        if (available.empty() || available.top() == 0) {\n            return -1;\n        }\n        wealth += available.top();\n        available.pop();\n        ++steps;\n    }\n    return steps;\n}\n",
+      "codeExplanation": [
+        "projects_to_goal uses the same capital-sorted frontier but continues until wealth>=target rather than a fixed k.",
+        "The maximum-profit feasible project maximizes capital after every step; therefore the first step count reaching target is minimal.",
+        "Empty available or a zero maximum profit means no positive progress and no newly affordable project, so -1 is returned. Every successful iteration consumes one project."
+      ],
+      "trace": {
+        "input": "wealth=0,target=4,profits=[1,2,3],requirements=[0,1,1]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "wealth0<4",
+            "Push affordable profit1 and select it",
+            "steps=1,wealth=1"
+          ],
+          [
+            "wealth1<4",
+            "Push profits2 and3; choose3",
+            "steps=2,wealth=4"
+          ],
+          [
+            "wealth>=target",
+            "Stop without consuming remaining profit2",
+            "Return 2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "wealth0<4; Push affordable profit1 and select it; steps=1,wealth=1.",
+        "wealth1<4; Push profits2 and3; choose3; steps=2,wealth=4.",
+        "wealth>=target; Stop without consuming remaining profit2; Return 2."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n)",
+        "notes": "n is project count. At most n projects can be consumed; zero best profit or empty feasible heap proves no progress. Wealth and target use signed 64 bits."
+      },
+      "cppNotes": "n is project count. At most n projects can be consumed; zero best profit or empty feasible heap proves no progress. Wealth and target use signed 64 bits."
+    }
+  ],
+  "testNotes": "Checks the expanding affordable frontier, no affordable projects and a zero-project budget; small seeded cases are compared with exhaustive feasible schedules. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "projects sorts capital requirements with profits; cursor marks the first project not yet added to available.",
+    "Before each selection, all requirements<=wealth enter the max-heap. Its maximum profit gives at least as much capital as any other feasible choice because profits are nonnegative.",
+    "A popped project cannot be reused. Empty available ends the process; wealth uses long long internally and the official final answer fits int."
+  ],
+  "trace": {
+    "input": "k=2,w=0,profits=[1,2,3],capital=[0,1,1]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "wealth=0,cursor=0",
+        "Only requirement0 is affordable; push profit1",
+        "available={1}"
+      ],
+      [
+        "step=0",
+        "Pop1 and add profit",
+        "wealth=1; unlock profits2 and3"
+      ],
+      [
+        "step=1",
+        "Pop maximum profit3",
+        "wealth=4; return after2 projects"
+      ]
+    ],
+    "output": "4"
+  },
+  "complexityCpp": {
+    "time": "O(n log(n+1) + min(k,n) log(n+1))",
+    "space": "O(n)",
+    "notes": "n is project count. Sort plus one heap insertion/removal per considered project; long long internal wealth, official int final answer."
+  },
+  "cppNotes": "n is project count. Sort plus one heap insertion/removal per considered project; long long internal wealth, official int final answer."
+}

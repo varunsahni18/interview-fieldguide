@@ -1,0 +1,171 @@
+{
+  "slug": "copy-list-with-random-pointer",
+  "pattern": "Interleaved clone mapping",
+  "summary": "Place each clone immediately after its original to encode the old-to-new map in next pointers.",
+  "intuition": [
+    "A random pointer may target a node not yet visited, so a plain one-pass copy is insufficient.",
+    "Interleave copies first, translate random edges through target.next, then separate the two lists and restore the input."
+  ],
+  "approaches": [
+    {
+      "name": "Explicit identity map",
+      "description": "Create a clone per original in a dictionary, then set next and random using that mapping. Simple and nonmutating, but uses linear auxiliary storage.",
+      "time": "O(n) expected",
+      "space": "O(n) auxiliary plus output"
+    },
+    {
+      "name": "Interleave, translate, separate",
+      "description": "Insert each clone after its source, set clone.random to original.random.next, then detach clones and restore original next links.",
+      "time": "O(n)",
+      "space": "O(n) output, O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For A→B with A.random=B and B.random=A, first form A→A′→B→B′.",
+    "A′.random becomes B.next=B′; B′.random becomes A.next=A′. Detach to obtain a completely independent clone."
+  ],
+  "correctness": "Interleaving makes original.next its unique clone. Thus original.random.next is precisely the clone of its random target. Separation preserves these translated random edges while restoring every original next edge.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n) output, O(1) auxiliary",
+    "notes": "n counts next-chain nodes; random targets must belong to that finite acyclic next chain or be None. Input is temporarily mutated and restored; concurrent readers require the dictionary approach instead."
+  },
+  "pitfalls": [
+    "Do not detach clones before translating all random pointers.",
+    "Self-random and null-random pointers must both work."
+  ],
+  "variations": [
+    {
+      "name": "Nonmutating random-list copy",
+      "description": "Clone without changing any original pointers. Uses original Node.",
+      "intuition": "A dictionary explicitly stores the mapping that interleaving otherwise encodes in the input.",
+      "time": "O(n) expected",
+      "space": "O(n) auxiliary plus O(n) output",
+      "code": "def copy_without_mutation(head: Node | None) -> Node | None:\n    \"\"\"Clone without changing any original pointers. Uses original Node.\"\"\"\n    clones = {None: None}\n    current = head\n    while current:\n        clones[current] = Node(current.val)\n        current = current.next\n    current = head\n    while current:\n        clones[current].next = clones[current.next]\n        clones[current].random = clones[current.random]\n        current = current.next\n    return clones[head]\n",
+      "example": "A self-random node maps to a new node whose random points to itself.",
+      "codeCpp": "#include <unordered_map>\n\nNode* copy_without_mutation(Node* head) {\n    std::unordered_map<Node*, Node*> clones{{nullptr, nullptr}};\n    for (auto current = head; current; current = current->next)\n        clones[current] = new Node(current->val);\n    for (auto current = head; current; current = current->next) {\n        clones.at(current)->next = clones.at(current->next);\n        clones.at(current)->random = clones.at(current->random);\n    }\n    return clones.at(head);\n}\n",
+      "cppNotes": "n is next-chain length. unordered_map keys original identities, using O(n) expected lookups and O(n) temporary map plus O(n) caller-owned copy nodes.",
+      "codeExplanation": [
+        "clones maps original node pointers to newly allocated copies. First create a copy for every node in the finite next chain before resolving any links.",
+        "The second pass can look up both next and random targets because every legal target is already in clones. Null targets remain null without creating fake nodes.",
+        "Return clones[head] for nonempty input. This trades linear map storage for preserving all original links throughout the operation, including self-random pointers."
+      ],
+      "trace": {
+        "input": "A(2), A.next=null, A.random=A",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "first pass at A",
+            "clones[A]=A' with value2"
+          ],
+          [
+            "second pass next",
+            "A.next=null, so A'.next=null"
+          ],
+          [
+            "second pass random",
+            "clones[A.random]=clones[A]=A'; assign self-random"
+          ]
+        ],
+        "output": "Return A', distinct from A, with A'.random=A'."
+      },
+      "walkthrough": [
+        "first pass at A: clones[A]=A' with value2",
+        "second pass next: A.next=null, so A'.next=null",
+        "second pass random: clones[A.random]=clones[A]=A'; assign self-random",
+        "Return A', distinct from A, with A'.random=A'."
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(n) auxiliary plus O(n) output",
+        "notes": "n is next-chain length. unordered_map keys original identities, using O(n) expected lookups and O(n) temporary map plus O(n) caller-owned copy nodes."
+      }
+    },
+    {
+      "name": "Copy arbitrary two-edge graph",
+      "description": "Allow next and random edges to form cycles and reach arbitrary nodes. Uses original Node.",
+      "intuition": "Discover reachable identities with a worklist, allocating each clone before traversing its outgoing edges.",
+      "time": "O(V+E) expected",
+      "space": "O(V+E) output and O(V) auxiliary",
+      "code": "def copy_pointer_graph(root: Node | None) -> Node | None:\n    \"\"\"Allow next and random edges to form cycles and reach arbitrary nodes. Uses original Node.\"\"\"\n    if root is None:\n        return None\n    clones = {root: Node(root.val)}\n    pending = [root]\n    while pending:\n        node = pending.pop()\n        for edge in ('next', 'random'):\n            neighbor = getattr(node, edge)\n            if neighbor is not None and neighbor not in clones:\n                clones[neighbor] = Node(neighbor.val)\n                pending.append(neighbor)\n            setattr(clones[node], edge, clones.get(neighbor))\n    return clones[root]\n",
+      "example": "A.next=B and B.next=A produce a new two-node cycle.",
+      "codeCpp": "#include <unordered_map>\n#include <vector>\n\nNode* copy_pointer_graph(Node* root) {\n    if (!root)\n        return nullptr;\n    std::unordered_map<Node*, Node*> clones{{root, new Node(root->val)}};\n    std::vector<Node*> pending{root};\n    while (!pending.empty()) {\n        auto node = pending.back();\n        pending.pop_back();\n        for (auto edge : {&Node::next, &Node::random}) {\n            auto neighbor = node->*edge;\n            if (neighbor && !clones.count(neighbor)) {\n                clones[neighbor] = new Node(neighbor->val);\n                pending.push_back(neighbor);\n            }\n            clones.at(node)->*edge = neighbor ? clones.at(neighbor) : nullptr;\n        }\n    }\n    return clones.at(root);\n}\n",
+      "cppNotes": "V counts reachable identities, E at most two outgoing edge slots per node. Arbitrary next/random cycles are supported. Reclaim each distinct allocated output identity once.",
+      "codeExplanation": [
+        "Treat next and random as graph edges rather than assuming a terminating next chain. clones records each original identity when discovered, before exploring its outgoing edges.",
+        "pending holds originals whose two edges still need copying. A known target reuses its existing clone, preventing infinite traversal around cycles or duplicate copies of shared nodes.",
+        "Assign copied next/random edges through the map. The returned graph may contain cycles, so the caller must reclaim each distinct allocated clone once rather than deleting along next until null."
+      ],
+      "trace": {
+        "input": "A.next=B, B.next=A, A.random=A, B.random=null",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "discover A",
+            "clones[A]=A'; pending=[A]"
+          ],
+          [
+            "process A",
+            "Discover B'; A'.next=B', A'.random=A'"
+          ],
+          [
+            "process B",
+            "A already mapped; B'.next=A', B'.random=null; pending empty"
+          ]
+        ],
+        "output": "Return two-node copied cycle A' -> B' -> A', preserving the self-random link."
+      },
+      "walkthrough": [
+        "discover A: clones[A]=A'; pending=[A]",
+        "process A: Discover B'; A'.next=B', A'.random=A'",
+        "process B: A already mapped; B'.next=A', B'.random=null; pending empty",
+        "Return two-node copied cycle A' -> B' -> A', preserving the self-random link."
+      ],
+      "complexityCpp": {
+        "time": "O(V+E) expected",
+        "space": "O(V) auxiliary plus O(V+E) output",
+        "notes": "V counts reachable identities, E at most two outgoing edge slots per node. Arbitrary next/random cycles are supported. Reclaim each distinct allocated output identity once."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random pointer lists verify clone separation, all edge identities and complete restoration of originals. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Interleave a newly allocated copy immediately after each original node. The adjacency original->next now serves as an O(1) identity map from original to clone.",
+    "Assign each clone’s random as original->random->next when nonnull: interleaving guarantees that this next pointer is the clone of the original random target.",
+    "A final pass separates the alternating chains, restores every original next pointer, and links clones to clones. Only returned nodes are newly owned by the caller; the source is temporarily mutated but restored."
+  ],
+  "trace": {
+    "input": "A(7) -> B(13), A.random=null, B.random=A",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "weave A then B",
+        "Chain A -> A' -> B -> B'; copies have matching values"
+      ],
+      [
+        "assign random links",
+        "A'.random=null; B'.random=A'"
+      ],
+      [
+        "separate alternating chain",
+        "Restore A->B->null; clone chain A'->B'->null"
+      ]
+    ],
+    "output": "Return A'; B'.random points to A', never to original A."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n) output, O(1) auxiliary",
+    "notes": "n counts nodes in the finite acyclic next chain. random targets are null or within that chain. n newly allocated result nodes are caller-owned; the three passes use O(1) auxiliary state and restore all source next links."
+  },
+  "cppNotes": "n counts nodes in the finite acyclic next chain. random targets are null or within that chain. n newly allocated result nodes are caller-owned; the three passes use O(1) auxiliary state and restore all source next links."
+}

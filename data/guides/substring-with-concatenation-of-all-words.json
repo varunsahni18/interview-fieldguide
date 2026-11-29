@@ -1,0 +1,181 @@
+{
+  "slug": "substring-with-concatenation-of-all-words",
+  "pattern": "Word-aligned multiset windows",
+  "summary": "Equal word lengths let each offset become an independent token stream.",
+  "intuition": [
+    "Every valid concatenation contains the same number of equal-width words. For a fixed offset modulo word width, possible words form consecutive nonoverlapping tokens.",
+    "Scan each offset with a word counter. An unknown word clears the window; an overrepresented word removes tokens from the left until its count is legal. Once the window contains all required tokens, its start is an answer."
+  ],
+  "approaches": [
+    {
+      "name": "Check every character start",
+      "description": "At each possible start, slice the next k words and compare their frequency multiset with the required one.",
+      "time": "O(n·k·w) character work",
+      "space": "O(k·w) temporary token storage"
+    },
+    {
+      "name": "Offset sliding windows",
+      "description": "Process each of w alignments, keep counts bounded by the required multiset, and move each token into and out of its aligned window at most once.",
+      "time": "O(n·w+k·w) Python character work",
+      "space": "O(u·w+k) auxiliary, plus answers"
+    }
+  ],
+  "walkthrough": [
+    "For barfoothefoobarman and words=[foo,bar], width=3. Offset 0 reads bar,foo and reports start 0.",
+    "The unknown token the clears the window. Later foo,bar reports start 9. Other alignments contain no complete required window."
+  ],
+  "correctness": "For each alignment, the maintained window contains only required words and never exceeds any required multiplicity after shrinking. If its token count equals k, those bounded counts must equal every required count because their totals agree, so the start is valid. Unknown tokens cannot belong to any valid window, and an excessive token forces exclusion of the earlier matching occurrence. Every valid start has exactly one alignment and is therefore encountered.",
+  "complexity": {
+    "time": "O(n·w+k·w) Python character work",
+    "space": "O(u·w+k) auxiliary plus O(a) answers",
+    "notes": "n=len(s), k=len(words), w=word length, u=distinct words, a=answers. In a unit-cost token model time is O(n+k); Python slicing and hashing each fresh w-character token costs O(w). Offsets total O(n) tokens. Result order is unspecified by the judge."
+  },
+  "pitfalls": [
+    "Duplicate words in the required list are multiplicities, not a set.",
+    "Shrink by complete word widths; a character-wise left boundary breaks alignment."
+  ],
+  "variations": [
+    {
+      "name": "Words may have unequal lengths",
+      "description": "Return starts where each supplied nonempty word occurrence is used exactly once in any order; use for small word count k because this generalization is exponential. Duplicate word occurrences have separate mask bits.",
+      "intuition": "Equal-width token alignment disappears. For each candidate start, memoize (text_position,used_mask) while choosing a still-unused word matching the next characters. A complete mask certifies the fixed total-length span.",
+      "time": "O(n·2^k·k·L) conservative bound",
+      "space": "O(2^k·k) memo states per start, plus answers",
+      "code": "from functools import lru_cache\n\ndef variable_word_concatenations(text: str, words: list[str]) -> list[int]:\n    \"\"\"Solve small variable-width instances exactly by subset search.\"\"\"\n    if not words or any((not word for word in words)):\n        return []\n    span = sum(map(len, words))\n    complete = (1 << len(words)) - 1\n    result = []\n    for start in range(len(text) - span + 1):\n\n        @lru_cache(maxsize=None)\n        def can_finish(position: int, used: int) -> bool:\n            if used == complete:\n                return True\n            for index, word in enumerate(words):\n                if not used >> index & 1 and text.startswith(word, position):\n                    if can_finish(position + len(word), used | 1 << index):\n                        return True\n            return False\n        if can_finish(start, 0):\n            result.append(start)\n    return result\n",
+      "example": "abcab with words=[ab,c] gives starts [0,2]; L is maximum word length.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nstd::vector<int> variable_word_concatenations(const std::string& text,\n                                              const std::vector<std::string>& words) {\n    if (words.empty())\n        return {};\n    if (words.size() > 20)\n        throw std::invalid_argument(\"subset search supports at most 20 words\");\n    std::size_t span = 0;\n    for (const auto& word : words) {\n        if (word.empty())\n            return {};\n        span += word.size();\n    }\n    if (span > text.size())\n        return {};\n    const std::size_t complete = (std::size_t{1} << words.size()) - 1;\n    std::vector<int> result;\n    for (std::size_t start = 0; start + span <= text.size(); ++start) {\n        std::vector<signed char> memo(complete + 1, -1);\n        std::function<bool(std::size_t, std::size_t)> can_finish = [&](std::size_t position,\n                                                                       std::size_t used) {\n            if (used == complete)\n                return true;\n            if (memo[used] != -1)\n                return memo[used] == 1;\n            for (std::size_t index = 0; index < words.size(); ++index) {\n                const auto bit = std::size_t{1} << index;\n                if (!(used & bit) &&\n                    text.compare(position, words[index].size(), words[index]) == 0 &&\n                    can_finish(position + words[index].size(), used | bit)) {\n                    memo[used] = 1;\n                    return true;\n                }\n            }\n            memo[used] = 0;\n            return false;\n        };\n        if (can_finish(start, 0))\n            result.push_back(static_cast<int>(start));\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "span is the sum of word lengths and complete is a bitmask with one bit per occurrence. Reject empty words and cap C++ subset search at 20 occurrences to bound bitmask/storage use.",
+        "For each start, can_finish tries unused words matching the current position. The used mask determines consumed length, so memo[used] alone identifies the subproblem at that fixed start.",
+        "A successful branch consumes every occurrence exactly once. Separate bits preserve duplicates; memoized failures prevent repeating the same subset search through different word orders."
+      ],
+      "trace": {
+        "input": "text=\"abcab\", words=[\"ab\",\"c\"]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "start=0,used=0,position=0",
+            "Match ab, then c",
+            "used:0→1→3; accept start 0"
+          ],
+          [
+            "start=1,position=1",
+            "Neither ab nor c matches b",
+            "memo[0]=0; reject start 1"
+          ],
+          [
+            "start=2,position=2",
+            "Match c, then ab",
+            "used:0→2→3; accept start 2; result=[0,2]"
+          ]
+        ],
+        "output": "[0,2]"
+      },
+      "walkthrough": [
+        "start=0,used=0,position=0. Match ab, then c used:0→1→3; accept start 0",
+        "start=1,position=1. Neither ab nor c matches b memo[0]=0; reject start 1",
+        "start=2,position=2. Match c, then ab used:0→2→3; accept start 2; result=[0,2]"
+      ],
+      "complexityCpp": {
+        "time": "O(n·2^k·k·L)",
+        "space": "O(2^k+k+a)",
+        "notes": "n is text length, k<=20 word occurrences, L maximum word length, a output count. For a fixed start, position is determined by the used subset, so one byte memo per mask suffices. Recursion depth is at most k."
+      },
+      "cppNotes": "n is text length, k<=20 word occurrences, L maximum word length, a output count. For a fixed start, position is determined by the used subset, so one byte memo per mask suffices. Recursion depth is at most k."
+    },
+    {
+      "name": "Words must occur in the given order",
+      "description": "Return every occurrence of the exact concatenation words[0]+words[1]+… with overlaps allowed. Word widths may differ. Empty concatenation matches every boundary.",
+      "intuition": "Permutation matching becomes ordinary exact string matching. Build the ordered phrase and apply KMP, falling back to its border after each full match so overlaps survive.",
+      "time": "O(n+P+a)",
+      "space": "O(P+a)",
+      "code": "def ordered_phrase_starts(text: str, words: list[str]) -> list[int]:\n    \"\"\"Find all overlapping exact ordered-phrase matches with KMP.\"\"\"\n    phrase = ''.join(words)\n    if not phrase:\n        return list(range(len(text) + 1))\n    lps = [0] * len(phrase)\n    matched = 0\n    for index in range(1, len(phrase)):\n        while matched and phrase[index] != phrase[matched]:\n            matched = lps[matched - 1]\n        if phrase[index] == phrase[matched]:\n            matched += 1\n        lps[index] = matched\n    starts = []\n    matched = 0\n    for index, character in enumerate(text):\n        while matched and character != phrase[matched]:\n            matched = lps[matched - 1]\n        if character == phrase[matched]:\n            matched += 1\n        if matched == len(phrase):\n            starts.append(index - len(phrase) + 1)\n            matched = lps[matched - 1]\n    return starts\n",
+      "example": "aaaa with words=[a,aa] gives [0,1]; P is concatenation length.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n#include <vector>\n\nstd::vector<int> ordered_phrase_starts(const std::string& text,\n                                       const std::vector<std::string>& words) {\n    std::string phrase;\n    for (const auto& word : words)\n        phrase += word;\n    std::vector<int> starts;\n    if (phrase.empty()) {\n        for (std::size_t index = 0; index <= text.size(); ++index)\n            starts.push_back(static_cast<int>(index));\n        return starts;\n    }\n    std::vector<std::size_t> lps(phrase.size());\n    std::size_t matched = 0;\n    for (std::size_t index = 1; index < phrase.size(); ++index) {\n        while (matched && phrase[index] != phrase[matched])\n            matched = lps[matched - 1];\n        if (phrase[index] == phrase[matched])\n            ++matched;\n        lps[index] = matched;\n    }\n    matched = 0;\n    for (std::size_t index = 0; index < text.size(); ++index) {\n        while (matched && text[index] != phrase[matched])\n            matched = lps[matched - 1];\n        if (text[index] == phrase[matched])\n            ++matched;\n        if (matched == phrase.size()) {\n            starts.push_back(static_cast<int>(index + 1 - phrase.size()));\n            matched = lps[matched - 1];\n        }\n    }\n    return starts;\n}\n",
+      "codeExplanation": [
+        "Concatenate words into phrase in the supplied order. If phrase is empty, emit every boundary instead of searching for nonempty matches.",
+        "Build lps so the KMP scan can retain the longest prefix compatible with the current suffix on a mismatch.",
+        "After a full match append its start, then fall back using lps to retain overlaps. Ordered concatenation reduces the multiset problem to one exact-pattern search."
+      ],
+      "trace": {
+        "input": "text=\"aaaa\", words=[\"a\",\"aa\"]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "phrase=\"aaa\"",
+            "Build prefix borders",
+            "lps=[0,1,2]"
+          ],
+          [
+            "text indices 0..2",
+            "Three characters match; emit start 0",
+            "starts=[0]; matched resets to 2"
+          ],
+          [
+            "index=3",
+            "Retained aa plus new a form another match",
+            "starts=[0,1]; finish"
+          ]
+        ],
+        "output": "[0,1]"
+      },
+      "walkthrough": [
+        "phrase=\"aaa\". Build prefix borders lps=[0,1,2]",
+        "text indices 0..2. Three characters match; emit start 0 starts=[0]; matched resets to 2",
+        "index=3. Retained aa plus new a form another match starts=[0,1]; finish"
+      ],
+      "complexityCpp": {
+        "time": "O(n+P+a)",
+        "space": "O(P+a)",
+        "notes": "n is text length, P concatenation length, a emitted starts. phrase construction is amortized linear and KMP preserves overlaps."
+      },
+      "cppNotes": "n is text length, P concatenation length, a emitted starts. phrase construction is amortized linear and KMP preserves overlaps."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "required counts the word multiset and word_width fixes token boundaries. Process each offset separately so every possible starting alignment is covered.",
+    "Within one alignment, counts and used describe a contiguous token window. An unknown token resets it; an excessive known token removes heads until that token’s multiplicity is legal.",
+    "When used==word_count, all counts are within required and their totals agree, so the multisets match. Append left; later overcount shrinking permits overlapping matches."
+  ],
+  "trace": {
+    "input": "s=\"barfoothefoobarman\", words=[\"foo\",\"bar\"]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "offset=0, tokens bar,foo",
+        "Both required once; used=2",
+        "answers=[0],left=0"
+      ],
+      [
+        "token the, then foo,bar",
+        "the resets counts and left=9; foo/bar fill a new window",
+        "answers=[0,9]"
+      ],
+      [
+        "token man and remaining offsets",
+        "Unknown tokens reset; no other alignment matches",
+        "return [0,9]"
+      ]
+    ],
+    "output": "[0,9]"
+  },
+  "complexityCpp": {
+    "time": "O(nw+kw) expected character work",
+    "space": "O(uw+a)",
+    "notes": "n is text length, w common word width, k word occurrences, u distinct words, a answers. Fresh substrings/hashes cost O(w); all offset scans together inspect O(n) tokens. Hash collisions can increase lookup costs."
+  },
+  "cppNotes": "n is text length, w common word width, k word occurrences, u distinct words, a answers. Fresh substrings/hashes cost O(w); all offset scans together inspect O(n) tokens. Hash collisions can increase lookup costs."
+}

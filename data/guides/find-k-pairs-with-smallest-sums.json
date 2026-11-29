@@ -1,0 +1,181 @@
+{
+  "slug": "find-k-pairs-with-smallest-sums",
+  "pattern": "Heap merge of implicit pair-sum rows",
+  "summary": "Each fixed first-array index defines a sorted stream of pair sums; merge only the needed stream heads.",
+  "intuition": [
+    "For a fixed i, nums1[i]+nums2[j] is ascending in j. The pair-sum matrix is therefore a collection of sorted rows.",
+    "Only the first min(k,m) rows are needed: each later row already has k earlier row heads no larger than its first sum."
+  ],
+  "approaches": [
+    {
+      "name": "Materialize and sort all pairs",
+      "description": "Build all mn pairs, sort by sum, and return the first k. This allocates the entire Cartesian product even when k is tiny.",
+      "time": "O(mn log(mn))",
+      "space": "O(mn)"
+    },
+    {
+      "name": "k-way heap merge",
+      "description": "Initialize the first pair from at most k rows. Pop the smallest sum, emit its value pair, and push the next column in that same row.",
+      "time": "O(h + q log h)",
+      "space": "O(h) auxiliary plus O(q) output"
+    }
+  ],
+  "walkthrough": [
+    "For [1,7,11] and [2,4,6], row heads have sums 3,9,13.",
+    "Pop (1,2), then expose (1,4) with sum 5; the next two outputs are (1,4) and (1,6)."
+  ],
+  "correctness": "The heap contains each initialized row’s smallest unconsumed pair. Thus its minimum is the smallest among those rows. Any omitted row’s first sum is at least k initialized row-head sums, so omitting it cannot prevent obtaining k smallest pairs; ties may be resolved arbitrarily. Advancing the popped row restores the frontier.",
+  "complexity": {
+    "time": "O(h + q log h)",
+    "space": "O(h) auxiliary plus O(q) output",
+    "notes": "m,n are array lengths, h=min(k,m), q=min(k,mn); log(max(2,h)) handles h≤1. Duplicate value pairs are retained when they come from different index pairs."
+  },
+  "pitfalls": [
+    "Do not deduplicate equal values: index pairs are distinct candidates.",
+    "Push only the successor in the popped row; pushing both right and down requires a visited set to avoid duplicate indices."
+  ],
+  "variations": [
+    {
+      "name": "k largest pair sums",
+      "description": "Return up to k largest pairs from ascending arrays, retaining multiplicity.",
+      "intuition": "Start at each selected row’s last column and traverse backward using a max-heap of negated sums.",
+      "time": "O(h + q log h)",
+      "space": "O(h+q)",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef largest_pairs(first: list[int], second: list[int], k: int) -> list[list[int]]:\n    \"\"\"Merge implicit rows in descending order.\"\"\"\n    if not first or not second or k <= 0:\n        return []\n    last = len(second) - 1\n    heap = [(-(first[row] + second[last]), row, last) for row in range(max(0, len(first) - k), len(first))]\n    heapq.heapify(heap)\n    result: list[list[int]] = []\n    while heap and len(result) < k:\n        _, row, col = heapq.heappop(heap)\n        result.append([first[row], second[col]])\n        if col:\n            heapq.heappush(heap, (-(first[row] + second[col - 1]), row, col - 1))\n    return result\n",
+      "example": "[1,3], [2,4], k=2 gives sums 7 and 5.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <queue>\n#include <tuple>\n#include <vector>\n\nstd::vector<std::vector<int>> largest_pairs(const std::vector<int>& first,\n                                            const std::vector<int>& second, int k) {\n    std::vector<std::vector<int>> results;\n    if (first.empty() || second.empty() || k <= 0) {\n        return results;\n    }\n    using Entry = std::tuple<long long, std::size_t, std::size_t>;\n    std::priority_queue<Entry> frontier;\n    const std::size_t count = std::min(first.size(), static_cast<std::size_t>(k));\n    for (std::size_t row = first.size() - count; row < first.size(); ++row) {\n        frontier.emplace(static_cast<long long>(first[row]) + second.back(), row,\n                         second.size() - 1);\n    }\n    while (!frontier.empty() && results.size() < static_cast<std::size_t>(k)) {\n        const auto [sum, row, col] = frontier.top();\n        frontier.pop();\n        results.push_back({first[row], second[col]});\n        if (col > 0) {\n            frontier.emplace(static_cast<long long>(first[row]) + second[col - 1], row, col - 1);\n        }\n    }\n    return results;\n}\n",
+      "codeExplanation": [
+        "For largest pairs, frontier is a max-heap seeded with the last entry of each of the final min(k,m) rows.",
+        "Popping a maximum emits that pair and exposes col-1 from the same row, merging descending implicit rows.",
+        "Pair sums use long long. Equal sums are resolved by tuple row/col order; tied pairs may appear in any sum-valid order under the contract."
+      ],
+      "trace": {
+        "input": "first=[1,3],second=[2,4],k=3",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Seed last columns",
+            "frontier contains sums5 at(0,1),7 at(1,1)",
+            "results=[]"
+          ],
+          [
+            "Pop sum7",
+            "Emit[3,4]; push(1,0) sum5",
+            "frontier has tied sums5"
+          ],
+          [
+            "Pop tied sums5",
+            "Larger row wins: emit[3,2], then[1,4]",
+            "Return [[3,4],[3,2],[1,4]]"
+          ]
+        ],
+        "output": "[[3,4],[3,2],[1,4]]"
+      },
+      "walkthrough": [
+        "Seed last columns; frontier contains sums5 at(0,1),7 at(1,1); results=[].",
+        "Pop sum7; Emit[3,4]; push(1,0) sum5; frontier has tied sums5.",
+        "Pop tied sums5; Larger row wins: emit[3,2], then[1,4]; Return [[3,4],[3,2],[1,4]]."
+      ],
+      "complexityCpp": {
+        "time": "O((h+q) log(h+1))",
+        "space": "O(h+q)",
+        "notes": "m,n are lengths, h=min(k,m) and q=min(k,mn). C++ seeds via heap pushes; output has q pairs and the max-heap at most h heads."
+      },
+      "cppNotes": "m,n are lengths, h=min(k,m) and q=min(k,mn). C++ seeds via heap pushes; output has q pairs and the max-heap at most h heads."
+    },
+    {
+      "name": "Count pairs below a sum limit",
+      "description": "Count index pairs whose sum is at most limit, without enumerating pairs.",
+      "intuition": "For ascending first values, the valid prefix of the second array can only shrink; maintain its rightmost valid index.",
+      "time": "O(m+n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef count_pairs_at_most(first: list[int], second: list[int], limit: int) -> int:\n    \"\"\"Count a monotone staircase of valid pair indices.\"\"\"\n    col = len(second) - 1\n    total = 0\n    for value in first:\n        while col >= 0 and value + second[col] > limit:\n            col -= 1\n        total += col + 1\n    return total\n",
+      "example": "[1,3], [2,4], limit 5 has three pairs.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t count_pairs_at_most(const std::vector<int>& first, const std::vector<int>& second,\n                                  long long limit) {\n    std::size_t valid = second.size();\n    std::uint64_t total = 0;\n    for (int value : first) {\n        while (valid > 0 && static_cast<long long>(value) + second[valid - 1] > limit) {\n            --valid;\n        }\n        if (valid > std::numeric_limits<std::uint64_t>::max() - total) {\n            throw std::overflow_error(\"Pair count exceeds uint64_t\");\n        }\n        total += valid;\n    }\n    return total;\n}\n",
+      "codeExplanation": [
+        "valid is the number of second-array entries still small enough for the current first value.",
+        "As first increases, the permitted second prefix can only shrink; the while loop decrements valid until the pair sum is within limit.",
+        "Every remaining prefix index forms a valid pair, so total adds valid rather than enumerating them. Widened sums and checked uint64_t accumulation avoid overflow."
+      ],
+      "trace": {
+        "input": "first=[1,3],second=[2,4],limit=5",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=1,valid=2",
+            "1+4<=5; both second entries qualify",
+            "total=2"
+          ],
+          [
+            "value=3,valid=2",
+            "3+4>5, decrement valid to1; 3+2<=5",
+            "total=3"
+          ],
+          [
+            "First array exhausted",
+            "Each index pair was counted in its first-value row",
+            "Return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "value=1,valid=2; 1+4<=5; both second entries qualify; total=2.",
+        "value=3,valid=2; 3+4>5, decrement valid to1; 3+2<=5; total=3.",
+        "First array exhausted; Each index pair was counted in its first-value row; Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(m+n)",
+        "space": "O(1)",
+        "notes": "m,n are input lengths. valid only decreases; sum comparison uses long long and the uint64_t pair count is checked."
+      },
+      "cppNotes": "m,n are input lengths. valid only decreases; sum comparison uses long long and the uint64_t pair count is checked."
+    }
+  ],
+  "testNotes": "Checks normal frontier order, empty arrays and k beyond pair count; seeded outputs are compared by sum against the complete sorted Cartesian product. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "Each nums1[row] defines an implicit sorted row of sums with nums2. frontier seeds at most min(k,m) row heads because later rows cannot displace the first k heads.",
+    "The minimum tuple identifies the next smallest sum, using row and col for deterministic ties; addition is widened before summing int values.",
+    "Popping a row head appends its value pair and exposes only col+1 in that row. Empty inputs, nonpositive k and exhausted Cartesian products terminate safely."
+  ],
+  "trace": {
+    "input": "nums1=[1,7,11],nums2=[2,4,6],k=3",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Initial frontier",
+        "Heads have sums3,9,13",
+        "result=[]"
+      ],
+      [
+        "Pop (row0,col0)",
+        "Emit[1,2]; push(row0,col1) sum5",
+        "result=[[1,2]]"
+      ],
+      [
+        "Next two pops",
+        "Emit[1,4] sum5, then[1,6] sum7",
+        "Return [[1,2],[1,4],[1,6]]"
+      ]
+    ],
+    "output": "[[1,2],[1,4],[1,6]]"
+  },
+  "complexityCpp": {
+    "time": "O((h+q) log(h+1))",
+    "space": "O(h) auxiliary plus O(q) output",
+    "notes": "m,n are lengths, h=min(k,m), q=min(k,mn), for positive k and nonempty arrays. C++ seeds via individual heap pushes; sums widen before addition."
+  },
+  "cppNotes": "m,n are lengths, h=min(k,m), q=min(k,mn), for positive k and nonempty arrays. C++ seeds via individual heap pushes; sums widen before addition."
+}

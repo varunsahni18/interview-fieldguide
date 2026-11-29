@@ -1,0 +1,180 @@
+{
+  "slug": "valid-parentheses",
+  "pattern": "Stack of unmatched openings",
+  "summary": "Remember the nearest unmatched opening because nesting reverses closing order.",
+  "intuition": [
+    "Adjacent matching pairs can be erased, but repeatedly rescanning creates avoidable work.",
+    "A closing bracket must match the most recent opening, which is exactly the stack top."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated pair deletion",
+      "description": "Repeatedly remove (), [] and {} until nothing changes, then check emptiness. Each pass may remove only an inner pair.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "One-pass matching stack",
+      "description": "Push openings; for each closing bracket, pop and require its matching opener; finally require an empty stack.",
+      "time": "O(n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For ([{}]), push (, [, {.",
+    "The closings }, ], ) pop those openings in reverse order; the empty stack proves validity."
+  ],
+  "correctness": "After each prefix the stack contains exactly its unmatched openings in nesting order. A mismatch cannot be repaired by later input, and an empty final stack means every opening has one correctly nested closing.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is the string length. All openings may remain pending; the empty string is valid under the natural extension."
+  },
+  "pitfalls": [
+    "Counting each bracket kind misses crossing patterns like ([)].",
+    "Check stack emptiness before popping."
+  ],
+  "variations": [
+    {
+      "name": "Minimum parentheses additions",
+      "description": "For a parentheses-only string, count insertions needed to make it valid.",
+      "intuition": "Unmatched closing brackets need an opening now; remaining openings need closings at the end.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def minimum_additions(text: str) -> int:\n    \"\"\"For a parentheses-only string, count insertions needed to make it valid.\"\"\"\n    balance = additions = 0\n    for char in text:\n        if char == '(':\n            balance += 1\n        elif balance:\n            balance -= 1\n        else:\n            additions += 1\n    return additions + balance\n",
+      "example": "()))(( gives 4.",
+      "codeCpp": "#include <string>\n\nint minimum_additions(const std::string& text) {\n    int balance = 0, additions = 0;\n    for (char character : text) {\n        if (character == '(')\n            ++balance;\n        else if (balance > 0)\n            --balance;\n        else\n            ++additions;\n    }\n    return additions + balance;\n}\n",
+      "cppNotes": "n is parentheses length; balance and additions are bounded by n and use constant storage. Input is read by const reference.",
+      "codeExplanation": [
+        "balance counts unmatched opening parentheses in the prefix; additions counts closing parentheses that lacked an opening.",
+        "A closing parenthesis consumes balance when positive. Otherwise an opening must be inserted immediately before it, so additions increases without making balance negative.",
+        "After the scan, every unmatched opening needs a closing parenthesis. Return additions+balance; these forced repairs also construct a valid completion."
+      ],
+      "trace": {
+        "input": "text=\"()))((\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "prefix ()",
+            "balance=0, additions=0"
+          ],
+          [
+            "next ))",
+            "Each lacks an opening; additions=2, balance=0"
+          ],
+          [
+            "final ((",
+            "balance=2; return additions+balance=4"
+          ]
+        ],
+        "output": "Return 4 insertions."
+      },
+      "walkthrough": [
+        "prefix (): balance=0, additions=0",
+        "next )): Each lacks an opening; additions=2, balance=0",
+        "final ((: balance=2; return additions+balance=4",
+        "Return 4 insertions."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is parentheses length; balance and additions are bounded by n and use constant storage. Input is read by const reference."
+      }
+    },
+    {
+      "name": "Longest valid parentheses substring",
+      "description": "Return the length of the longest contiguous valid substring of a parentheses-only string.",
+      "intuition": "Keep indices of unmatched openings and a boundary before the current valid region.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def longest_valid_parentheses(text: str) -> int:\n    \"\"\"Return the length of the longest contiguous valid substring of a parentheses-only string.\"\"\"\n    boundaries = [-1]\n    longest = 0\n    for index, char in enumerate(text):\n        if char == '(':\n            boundaries.append(index)\n        else:\n            boundaries.pop()\n            if not boundaries:\n                boundaries.append(index)\n            else:\n                longest = max(longest, index - boundaries[-1])\n    return longest\n",
+      "example": ")()()) gives 4.",
+      "codeCpp": "#include <algorithm>\n#include <string>\n#include <vector>\n\nint longest_valid_parentheses(const std::string& text) {\n    std::vector<int> boundaries{-1};\n    int longest = 0;\n    for (int index = 0; index < static_cast<int>(text.size()); ++index) {\n        if (text[index] == '(')\n            boundaries.push_back(index);\n        else {\n            boundaries.pop_back();\n            if (boundaries.empty())\n                boundaries.push_back(index);\n            else\n                longest = std::max(longest, index - boundaries.back());\n        }\n    }\n    return longest;\n}\n",
+      "cppNotes": "n is string length. boundaries holds at most n+1 indices and every index is pushed/popped at most once.",
+      "codeExplanation": [
+        "boundaries begins with -1, a virtual position before the string. It stores unmatched opening indices above the latest unmatched closing boundary.",
+        "On a closing parenthesis pop one index. If boundaries becomes empty, push the current index to mark a new invalid boundary; no valid suffix can cross it.",
+        "When a boundary remains, index-boundaries.back() measures the valid suffix ending here. Updating longest over all closing indices covers every candidate longest substring."
+      ],
+      "trace": {
+        "input": "text=\")()())\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "index=0, character=)",
+            "Pop -1; empty stack becomes boundaries=[0]"
+          ],
+          [
+            "indices 1,2: ()",
+            "Push 1 then pop it; longest=2-0=2"
+          ],
+          [
+            "indices 3,4: ()",
+            "Push 3 then pop it; longest=4-0=4"
+          ],
+          [
+            "index=5, character=)",
+            "Pop 0; set boundaries=[5]; finish"
+          ]
+        ],
+        "output": "Return 4, the substring at indices 1..4."
+      },
+      "walkthrough": [
+        "index=0, character=): Pop -1; empty stack becomes boundaries=[0]",
+        "indices 1,2: (): Push 1 then pop it; longest=2-0=2",
+        "indices 3,4: (): Push 3 then pop it; longest=4-0=4",
+        "index=5, character=): Pop 0; set boundaries=[5]; finish",
+        "Return 4, the substring at indices 1..4."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is string length. boundaries holds at most n+1 indices and every index is pushed/popped at most once."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "openings holds exactly the unmatched opening brackets in encounter order. A new opening is appended because nested brackets must close in reverse order.",
+    "For a closing bracket, expected maps its type back to the required opening. Test emptiness before reading openings.back(); a missing or different type makes a valid completion impossible.",
+    "Pop only a matching opening. At the end, openings.empty() rejects prefixes that never closed, even when every closing bracket seen so far matched."
+  ],
+  "trace": {
+    "input": "text=\"([{}])\"",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "characters (, [, {",
+        "openings becomes ['(', '[', '{']"
+      ],
+      [
+        "character }",
+        "expected='{' matches; openings=['(', '[']"
+      ],
+      [
+        "character ]",
+        "expected='[' matches; openings=['(']"
+      ],
+      [
+        "character )",
+        "Pop the remaining opening; openings=[] and input ends"
+      ]
+    ],
+    "output": "Return true."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is bracket-string length. openings can hold n unmatched openings; reading the string by const reference adds no copy."
+  },
+  "cppNotes": "n is bracket-string length. openings can hold n unmatched openings; reading the string by const reference adds no copy."
+}

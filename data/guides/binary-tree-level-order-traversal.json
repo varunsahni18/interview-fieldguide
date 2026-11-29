@@ -1,0 +1,171 @@
+{
+  "slug": "binary-tree-level-order-traversal",
+  "pattern": "Breadth-first batching",
+  "summary": "A queue preserves increasing distance from the root; batch size separates depths.",
+  "intuition": [
+    "Repeatedly scanning the entire tree for each target depth wastes visits.",
+    "The queue already contains the next depth contiguously, so consume its current length as one output row."
+  ],
+  "approaches": [
+    {
+      "name": "One depth per traversal",
+      "description": "Compute height and traverse from the root separately for depth 1,2,...,h.",
+      "time": "O(nh)",
+      "space": "O(h) traversal plus output"
+    },
+    {
+      "name": "Single BFS",
+      "description": "Use deque. For each fixed-size batch collect values and enqueue children left before right.",
+      "time": "O(n)",
+      "space": "O(w) auxiliary plus O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "For [3,9,20,null,null,15,7], queue starts [3], producing [3].",
+    "Its next batch [9,20] produces [9,20]; then [15,7] produces the final row."
+  ],
+  "correctness": "Initially the queue is exactly depth zero. Processing all and only the current queue length visits that depth in left-to-right order and appends exactly its children, establishing the same invariant for the following depth.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(w) auxiliary plus O(n) output",
+    "notes": "n is node count and w maximum level width. Output necessarily contains every node value once."
+  },
+  "pitfalls": [
+    "Using a changing queue length inside the batch merges levels.",
+    "list.pop(0) introduces avoidable linear queue operations."
+  ],
+  "variations": [
+    {
+      "name": "Bottom-up level order",
+      "description": "Return complete levels from deepest to root while preserving within-level order. Uses original Solution.",
+      "intuition": "Reverse the outer list only; reversing each row would change the requested horizontal order.",
+      "time": "O(n)",
+      "space": "O(n) output plus O(w) queue",
+      "code": "def bottom_up_levels(root: TreeNode | None) -> list[list[int]]:\n    \"\"\"Return complete levels from deepest to root while preserving within-level order. Uses original Solution.\"\"\"\n    levels = Solution().levelOrder(root)\n    levels.reverse()\n    return levels\n",
+      "example": "[1,2,3,4] gives [[4],[2,3],[1]].",
+      "codeCpp": "#include <algorithm>\n#include <vector>\n\nstd::vector<std::vector<int>> bottom_up_levels(TreeNode* root) {\n    auto levels = Solution().levelOrder(root);\n    std::reverse(levels.begin(), levels.end());\n    return levels;\n}\n",
+      "cppNotes": "n is node count,w width. Output retains n values; reversing outer vectors takes O(h) swaps without reversing sibling order.",
+      "codeExplanation": [
+        "Obtain levels in ordinary root-to-leaf order using the original Solution, including its stable left-to-right ordering within each row.",
+        "Reverse only the outer levels vector. A whole row moves as a unit, so siblings retain their original horizontal order.",
+        "Return the reordered rows. This adds linear work in the number of levels and no second copy of all node values; empty input remains an empty result."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "original levelOrder",
+            "levels=[[1],[2,3],[4]]"
+          ],
+          [
+            "reverse outer positions0 and2",
+            "levels=[[4],[2,3],[1]]"
+          ],
+          [
+            "middle row remains intact",
+            "[2,3] keeps its left-to-right order; return"
+          ]
+        ],
+        "output": "Return [[4],[2,3],[1]]."
+      },
+      "walkthrough": [
+        "original levelOrder: levels=[[1],[2,3],[4]]",
+        "reverse outer positions0 and2: levels=[[4],[2,3],[1]]",
+        "middle row remains intact: [2,3] keeps its left-to-right order; return",
+        "Return [[4],[2,3],[1]]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output plus O(w) queue",
+        "notes": "n is node count,w width. Output retains n values; reversing outer vectors takes O(h) swaps without reversing sibling order."
+      }
+    },
+    {
+      "name": "Values at a chosen depth",
+      "description": "Return values at zero-based depth d; d<0 gives an empty list. Uses original TreeNode.",
+      "intuition": "Stop BFS immediately after the requested frontier instead of visiting deeper descendants.",
+      "time": "O(nodes through depth d)",
+      "space": "O(width through depth d)",
+      "code": "from collections import deque\n\ndef values_at_depth(root: TreeNode | None, depth: int) -> list[int]:\n    \"\"\"Return values at zero-based depth d; d<0 gives an empty list. Uses original TreeNode.\"\"\"\n    if root is None or depth < 0:\n        return []\n    queue = deque([root])\n    for _ in range(depth):\n        if not queue:\n            return []\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            for child in (node.left, node.right):\n                if child:\n                    queue.append(child)\n    return [node.val for node in queue]\n",
+      "example": "[1,2,3,4], depth=1 gives [2,3].",
+      "codeCpp": "#include <cstddef>\n#include <queue>\n#include <vector>\n\nstd::vector<int> values_at_depth(TreeNode* root, int depth) {\n    if (!root || depth < 0)\n        return {};\n    std::queue<TreeNode*> pending;\n    pending.push(root);\n    while (depth-- > 0 && !pending.empty()) {\n        const auto count = pending.size();\n        for (std::size_t index = 0; index < count; ++index) {\n            auto node = pending.front();\n            pending.pop();\n            if (node->left)\n                pending.push(node->left);\n            if (node->right)\n                pending.push(node->right);\n        }\n    }\n    std::vector<int> result;\n    while (!pending.empty()) {\n        result.push_back(pending.front()->val);\n        pending.pop();\n    }\n    return result;\n}\n",
+      "cppNotes": "Only nodes above chosen zero-based depth d are expanded; the final frontier is drained into output. Space is maximum occupied width through d, including returned values.",
+      "codeExplanation": [
+        "Reject a null root or negative depth immediately. pending begins at depth zero, and each loop consumes exactly one full frontier.",
+        "The depth-- loop advances only until the requested frontier, with no child expansion afterward. If pending empties early, the chosen depth has no nodes.",
+        "Drain the final pending values left to right into result. This avoids traversing descendants below the requested depth and uses frontier width storage."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4], depth=1",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initial pending=[1], depth1",
+            "One frontier expansion is required"
+          ],
+          [
+            "expand root1",
+            "pending=[2,3]; requested frontier reached"
+          ],
+          [
+            "drain queue",
+            "result=[2,3]; node4 is never enqueued"
+          ]
+        ],
+        "output": "Return [2,3]."
+      },
+      "walkthrough": [
+        "initial pending=[1], depth1: One frontier expansion is required",
+        "expand root1: pending=[2,3]; requested frontier reached",
+        "drain queue: result=[2,3]; node4 is never enqueued",
+        "Return [2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(nodes through depth d)",
+        "space": "O(width through depth d)",
+        "notes": "Only nodes above chosen zero-based depth d are expanded; the final frontier is drained into output. Space is maximum occupied width through d, including returned values."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "levelOrder delegates to tree_levels, whose pending queue starts with root only when nonnull. Each row is a vector representing exactly one occupied depth.",
+    "Capture count before processing the current frontier. Pop nodes left to right and push their left child before right, preserving horizontal order even in a sparse tree.",
+    "Move the completed row into result. Children added during the row are processed only in the next outer iteration; each node’s value appears exactly once in output."
+  ],
+  "trace": {
+    "input": "tree=[3,9,20,null,null,15,7]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "count1, pending=[3]",
+        "row=[3], result=[[3]], next pending=[9,20]"
+      ],
+      [
+        "count2",
+        "row=[9,20], result=[[3],[9,20]], next pending=[15,7]"
+      ],
+      [
+        "count2",
+        "row=[15,7]; queue empty; append final row"
+      ]
+    ],
+    "output": "Return [[3],[9,20],[15,7]]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(w) auxiliary plus O(n) output",
+    "notes": "n is node count, w maximum width. tree_levels retains O(n) result values and an O(w) FIFO frontier; moving a row into result avoids copying its values."
+  },
+  "cppNotes": "n is node count, w maximum width. tree_levels retains O(n) result values and an O(w) FIFO frontier; moving a row into result avoids copying its values."
+}

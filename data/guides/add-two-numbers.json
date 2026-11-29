@@ -1,0 +1,181 @@
+{
+  "slug": "add-two-numbers",
+  "pattern": "Digitwise carry propagation",
+  "summary": "Linked digits already arrive in the order required by ordinary addition.",
+  "intuition": [
+    "Converting entire lists to integers hides carry handling and creates large intermediate integers.",
+    "At each position only the two current digits and one carry matter; write the remainder and propagate the quotient."
+  ],
+  "approaches": [
+    {
+      "name": "Whole-number conversion",
+      "description": "Parse each reversed-digit list into a Python integer, add, then extract digits. Big-integer operations and repeated powers grow with digit count.",
+      "time": "O(n²) bit work for straightforward growing-integer conversion",
+      "space": "O(n)"
+    },
+    {
+      "name": "Streaming digit addition",
+      "description": "Walk both lists together until both and the carry are exhausted. Append a freshly allocated result node for each base-ten remainder.",
+      "time": "O(max(m,n))",
+      "space": "O(max(m,n)) output, O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For 2→4→3 plus 5→6→4, first 2+5 gives digit 7 and carry 0.",
+    "Next 4+6 gives 0 with carry 1; then 3+4+1 gives 8. Result: 7→0→8."
+  ],
+  "correctness": "Before each iteration the output contains exactly the low-order digits of the sum already processed, and carry is the remaining overflow into the current digit. divmod by ten extends that invariant; exhaustion leaves the complete sum.",
+  "complexity": {
+    "time": "O(max(m,n))",
+    "space": "O(max(m,n)) output, O(1) auxiliary",
+    "notes": "m and n are input lengths. The result can contain one extra digit. Inputs are not mutated; their digits must be in 0..9."
+  },
+  "pitfalls": [
+    "Continue when both lists end but carry remains.",
+    "Do not omit zeros inside the result."
+  ],
+  "variations": [
+    {
+      "name": "Addition in base b",
+      "description": "Add reversed digit lists in a supplied base >=2. Uses original ListNode; valid digits are assumed.",
+      "intuition": "Carry propagation depends only on divmod(total, base).",
+      "time": "O(max(m,n))",
+      "space": "O(max(m,n)) output",
+      "code": "def add_in_base(first: ListNode | None, second: ListNode | None, base: int) -> ListNode | None:\n    \"\"\"Add reversed digit lists in a supplied base >=2. Uses original ListNode; valid digits are assumed.\"\"\"\n    if base < 2:\n        raise ValueError('base must be at least two')\n    sentinel = tail = ListNode()\n    carry = 0\n    while first or second or carry:\n        total = carry + (first.val if first else 0) + (second.val if second else 0)\n        carry, digit = divmod(total, base)\n        tail.next = ListNode(digit)\n        tail = tail.next\n        first = first.next if first else None\n        second = second.next if second else None\n    return sentinel.next\n",
+      "example": "Binary 1→1 plus 1 gives 0→0→1.",
+      "codeCpp": "#include <stdexcept>\n\nListNode* add_in_base(ListNode* first, ListNode* second, int base) {\n    if (base < 2)\n        throw std::invalid_argument(\"base must be at least two\");\n    ListNode sentinel;\n    auto tail = &sentinel;\n    long long carry = 0;\n    while (first || second || carry) {\n        long long total = carry + (first ? first->val : 0LL) + (second ? second->val : 0LL);\n        carry = total / base;\n        tail->next = new ListNode(static_cast<int>(total % base));\n        tail = tail->next;\n        if (first)\n            first = first->next;\n        if (second)\n            second = second->next;\n    }\n    return sentinel.next;\n}\n",
+      "cppNotes": "m,n are list lengths and digits are in [0,base). base is an int >=2; long long total safely adds two valid int digits and carry. Newly allocated nodes belong to the caller.",
+      "codeExplanation": [
+        "Reject base below two before using division and remainder; every input digit must satisfy 0<=digit<base.",
+        "Use long long for total and carry so adding two int digits in a large valid base does not overflow int before the remainder is taken.",
+        "Append total%base and carry total/base just as decimal addition does. The loop continues for a final carry, and fresh nodes leave both input lists intact."
+      ],
+      "trace": {
+        "input": "first=[1,1], second=[1], base=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "digit0: 1+1",
+            "total=2; append 0, carry=1"
+          ],
+          [
+            "digit1: 1+0+carry1",
+            "total=2; append 0, carry=1"
+          ],
+          [
+            "inputs exhausted, carry=1",
+            "append 1, carry=0; terminate"
+          ]
+        ],
+        "output": "Return binary digits [0,0,1], representing 4."
+      },
+      "walkthrough": [
+        "digit0: 1+1: total=2; append 0, carry=1",
+        "digit1: 1+0+carry1: total=2; append 0, carry=1",
+        "inputs exhausted, carry=1: append 1, carry=0; terminate",
+        "Return binary digits [0,0,1], representing 4."
+      ],
+      "complexityCpp": {
+        "time": "O(max(m,n))",
+        "space": "O(max(m,n)) output; O(1) auxiliary",
+        "notes": "m,n are list lengths and digits are in [0,base). base is an int >=2; long long total safely adds two valid int digits and carry. Newly allocated nodes belong to the caller."
+      }
+    },
+    {
+      "name": "Forward-order digits",
+      "description": "Add lists whose most significant digit is first, without mutating them. Uses original ListNode.",
+      "intuition": "Stacks expose least significant digits; prepend each output digit to restore forward order.",
+      "time": "O(m+n)",
+      "space": "O(m+n)",
+      "code": "def add_forward(first: ListNode | None, second: ListNode | None) -> ListNode | None:\n    \"\"\"Add lists whose most significant digit is first, without mutating them. Uses original ListNode.\"\"\"\n    left, right = ([], [])\n    while first:\n        left.append(first.val)\n        first = first.next\n    while second:\n        right.append(second.val)\n        second = second.next\n    carry = 0\n    head = None\n    while left or right or carry:\n        total = carry + (left.pop() if left else 0) + (right.pop() if right else 0)\n        carry, digit = divmod(total, 10)\n        head = ListNode(digit, head)\n    return head\n",
+      "example": "7→2→4→3 plus 5→6→4 gives 7→8→0→7.",
+      "codeCpp": "#include <vector>\n\nListNode* add_forward(ListNode* first, ListNode* second) {\n    std::vector<int> left, right;\n    for (; first; first = first->next)\n        left.push_back(first->val);\n    for (; second; second = second->next)\n        right.push_back(second->val);\n    int carry = 0;\n    ListNode* head = nullptr;\n    while (!left.empty() || !right.empty() || carry) {\n        int total = carry;\n        if (!left.empty()) {\n            total += left.back();\n            left.pop_back();\n        }\n        if (!right.empty()) {\n            total += right.back();\n            right.pop_back();\n        }\n        carry = total / 10;\n        head = new ListNode(total % 10, head);\n    }\n    return head;\n}\n",
+      "cppNotes": "m,n are input lengths. Two vectors store digits and max(m,n)+1 new nodes form caller-owned output; input links are never changed.",
+      "codeExplanation": [
+        "left and right copy input digits into vectors so back() exposes the least significant remaining digits without reversing the source lists.",
+        "Pop one digit from each available vector and combine with carry. This reproduces ordinary right-to-left arithmetic even though the linked input order runs left to right.",
+        "Prepend each new digit with new ListNode(digit,head). Because lower-place digits were processed earlier, prepending restores most-significant-first result order; any final carry is handled by the loop condition."
+      ],
+      "trace": {
+        "input": "first=[7,2,4,3], second=[5,6,4] (most significant digits first)",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "left=[7,2,4,3], right=[5,6,4]",
+            "Start head=null, carry=0"
+          ],
+          [
+            "pop 3 and 4",
+            "total=7; head=[7]"
+          ],
+          [
+            "pop 4 and 6",
+            "total=10; head=[0,7], carry=1"
+          ],
+          [
+            "pop 2 and 5",
+            "total=8; head=[8,0,7], carry=0"
+          ],
+          [
+            "pop 7 only",
+            "head=[7,8,0,7]; vectors empty"
+          ]
+        ],
+        "output": "Return [7,8,0,7], representing 7807."
+      },
+      "walkthrough": [
+        "left=[7,2,4,3], right=[5,6,4]: Start head=null, carry=0",
+        "pop 3 and 4: total=7; head=[7]",
+        "pop 4 and 6: total=10; head=[0,7], carry=1",
+        "pop 2 and 5: total=8; head=[8,0,7], carry=0",
+        "pop 7 only: head=[7,8,0,7]; vectors empty",
+        "Return [7,8,0,7], representing 7807."
+      ],
+      "complexityCpp": {
+        "time": "O(m+n)",
+        "space": "O(m+n)",
+        "notes": "m,n are input lengths. Two vectors store digits and max(m,n)+1 new nodes form caller-owned output; input links are never changed."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "sentinel and tail build a fresh result list; input pointers advance without modifying any input nodes. Each output node is allocated for the caller to own.",
+    "total combines carry with whichever input digits remain. total%10 is the current result digit, and total/10 becomes the carry for the next position.",
+    "The loop includes carry in its condition, so a final overflow digit is appended after both input lists end. Missing digits are effectively zero, allowing unequal input lengths."
+  ],
+  "trace": {
+    "input": "first=[2,4,3], second=[5,6,4] (least significant digits first)",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "digit0: 2+5+carry0",
+        "total=7; append 7, carry=0"
+      ],
+      [
+        "digit1: 4+6+carry0",
+        "total=10; append 0, carry=1"
+      ],
+      [
+        "digit2: 3+4+carry1",
+        "total=8; append 8, carry=0; inputs exhausted"
+      ]
+    ],
+    "output": "Return [7,0,8], representing 807."
+  },
+  "complexityCpp": {
+    "time": "O(max(m,n))",
+    "space": "O(max(m,n)) output, O(1) auxiliary",
+    "notes": "m,n are input list lengths. At most max(m,n)+1 new output nodes are allocated for the caller; auxiliary arithmetic and pointer state is constant. Digits are 0..9."
+  },
+  "cppNotes": "m,n are input list lengths. At most max(m,n)+1 new output nodes are allocated for the caller; auxiliary arithmetic and pointer state is constant. Digits are 0..9."
+}

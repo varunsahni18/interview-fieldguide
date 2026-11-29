@@ -1,0 +1,187 @@
+{
+  "slug": "longest-substring-without-repeating-characters",
+  "pattern": "Last-seen sliding window",
+  "summary": "Jump the left boundary directly past the last conflicting character.",
+  "intuition": [
+    "A valid window contains each character at most once. When the next character repeats one inside the window, every start through that earlier occurrence becomes invalid.",
+    "A dictionary remembers each character’s latest index. Move left to max(left,last_seen+1), rather than removing characters individually, then record the current window length."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate substrings",
+      "description": "For each start, grow a set until the first duplicate. Starting again for every position repeats overlapping scans.",
+      "time": "O(n²) expected",
+      "space": "O(min(n,A))"
+    },
+    {
+      "name": "Sliding set",
+      "description": "Keep a set for the active window, remove from the left until a duplicate disappears, and add the new character. Each character enters/leaves once.",
+      "time": "O(n) expected",
+      "space": "O(min(n,A))"
+    },
+    {
+      "name": "Last-seen boundary jumps",
+      "description": "Store the latest index per character and move left directly beyond an active duplicate.",
+      "time": "O(n) expected",
+      "space": "O(min(n,A))"
+    }
+  ],
+  "walkthrough": [
+    "For abba, scan a then b to reach best length 2. The second b was last seen at 1, so left jumps to 2.",
+    "The final a was seen at 0, outside the active window. max prevents left from moving backward; answer stays 2."
+  ],
+  "correctness": "Before each insertion the window has no duplicates. Only the incoming character can violate that invariant. Moving left beyond its most recent occurrence removes every conflict with it and discards the minimum necessary prefix; max preserves earlier exclusions. Thus the maintained window is the longest duplicate-free suffix ending at each position, and the maximum across endpoints is the optimal substring length.",
+  "complexity": {
+    "time": "O(n) expected",
+    "space": "O(min(n,A))",
+    "notes": "n is string length and A is alphabet size. Dictionary operations are expected constant time; Python Unicode characters are treated as individual code points, not grapheme clusters."
+  },
+  "pitfalls": [
+    "Never assign left=last_seen[c]+1 unconditionally; an old occurrence outside the window must not move left backward.",
+    "The problem asks for a contiguous substring, not a subsequence."
+  ],
+  "variations": [
+    {
+      "name": "At most k distinct characters",
+      "description": "Return the longest substring length containing at most k distinct code points, where k≥0. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "Repeats are now allowed; only the number of dictionary keys matters. Maintain counts and shrink until the distinct-key count is legal.",
+      "time": "O(n) expected",
+      "space": "O(min(n,A))",
+      "code": "def longest_with_k_distinct(text: str, limit: int) -> int:\n    \"\"\"Find the longest substring using at most limit distinct characters.\"\"\"\n    if limit < 0:\n        raise ValueError('limit must be nonnegative')\n    counts: dict[str, int] = {}\n    left = best = 0\n    for right, character in enumerate(text):\n        counts[character] = counts.get(character, 0) + 1\n        while len(counts) > limit:\n            outgoing = text[left]\n            counts[outgoing] -= 1\n            if counts[outgoing] == 0:\n                del counts[outgoing]\n            left += 1\n        best = max(best, right - left + 1)\n    return best\n",
+      "example": "eceba with k=2 gives 3 for ece.",
+      "codeCpp": "#include <algorithm>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\nint longest_with_k_distinct(const std::u32string& text, int limit) {\n    if (limit < 0)\n        throw std::invalid_argument(\"limit must be nonnegative\");\n    std::unordered_map<char32_t, int> counts;\n    int left = 0, best = 0, distinct = 0;\n    for (int right = 0; right < static_cast<int>(text.size()); ++right) {\n        char32_t character = text[right];\n        if (counts[character]++ == 0)\n            ++distinct;\n        while (distinct > limit) {\n            char32_t outgoing = text[left++];\n            if (--counts[outgoing] == 0) {\n                --distinct;\n                counts.erase(outgoing);\n            }\n        }\n        best = std::max(best, right - left + 1);\n    }\n    return best;\n}\n",
+      "codeExplanation": [
+        "counts tracks code-point frequencies while distinct counts entries whose frequency is positive. Increasing a zero count increments distinct.",
+        "If distinct>limit, remove leftmost characters until an entire character count reaches zero and the distinct count becomes legal again.",
+        "This gives the longest legal suffix for each right. A zero limit shrinks every nonempty window away, yielding best=0; negative limits are rejected."
+      ],
+      "trace": {
+        "input": "text=\"eceba\", limit=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "right=0..2: e,c,e",
+            "Only two distinct code points; keep full window",
+            "left=0,best=3,counts={e:2,c:1}"
+          ],
+          [
+            "right=3: b",
+            "Three distinct; remove first e then c",
+            "left=2,counts={e:1,b:1},best=3"
+          ],
+          [
+            "right=4: a",
+            "Remove e to restore two distinct",
+            "left=3,window=\"ba\"; return best=3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "right=0..2: e,c,e. Only two distinct code points; keep full window left=0,best=3,counts={e:2,c:1}",
+        "right=3: b. Three distinct; remove first e then c left=2,counts={e:1,b:1},best=3",
+        "right=4: a. Remove e to restore two distinct left=3,window=\"ba\"; return best=3"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(min(n,A))",
+        "notes": "n is decoded Unicode code-point count, A alphabet size. Pass u32string/U literals; hash counts retain only active keys and operations are expected constant time."
+      },
+      "cppNotes": "n is decoded Unicode code-point count, A alphabet size. Pass u32string/U literals; hash counts retain only active keys and operations are expected constant time."
+    },
+    {
+      "name": "No character appears more than k times",
+      "description": "Return the longest substring where each character’s frequency is at most k; k=0 returns 0. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "Only the incoming character can exceed its limit. Shrink until that character’s count is restored, while preserving all other bounds.",
+      "time": "O(n) expected",
+      "space": "O(min(n,A))",
+      "code": "def longest_frequency_bounded(text: str, limit: int) -> int:\n    \"\"\"Bound each individual frequency rather than distinct-key count.\"\"\"\n    if limit < 0:\n        raise ValueError('limit must be nonnegative')\n    counts: dict[str, int] = {}\n    left = best = 0\n    for right, character in enumerate(text):\n        counts[character] = counts.get(character, 0) + 1\n        while counts.get(character, 0) > limit:\n            outgoing = text[left]\n            counts[outgoing] -= 1\n            if counts[outgoing] == 0:\n                del counts[outgoing]\n            left += 1\n        best = max(best, right - left + 1)\n    return best\n",
+      "example": "aabbaa with k=2 gives 4 for aabb or abba.",
+      "codeCpp": "#include <algorithm>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\nint longest_frequency_bounded(const std::u32string& text, int limit) {\n    if (limit < 0)\n        throw std::invalid_argument(\"limit must be nonnegative\");\n    std::unordered_map<char32_t, int> counts;\n    int left = 0, best = 0;\n    for (int right = 0; right < static_cast<int>(text.size()); ++right) {\n        char32_t character = text[right];\n        ++counts[character];\n        while (counts[character] > limit)\n            --counts[text[left++]];\n        best = std::max(best, right - left + 1);\n    }\n    return best;\n}\n",
+      "codeExplanation": [
+        "counts stores each active code point’s frequency; only the newly added character can violate the common per-character limit.",
+        "While counts[character]>limit, remove characters from the left, including intervening different characters, until the excessive occurrence is excluded.",
+        "All other counts only decrease during shrinking, so they remain legal. The final active window is the longest legal suffix ending at right, and best records its maximum length."
+      ],
+      "trace": {
+        "input": "text=\"aabbaa\", limit=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "right=0..3",
+            "Counts grow to a:2,b:2 without violations",
+            "left=0,best=4,window=\"aabb\""
+          ],
+          [
+            "right=4: a",
+            "Count a becomes 3; remove text[0]=a",
+            "left=1,window=\"abba\",best=4"
+          ],
+          [
+            "right=5: a",
+            "Again remove one a from the left",
+            "left=2,window=\"bbaa\"; return 4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "right=0..3. Counts grow to a:2,b:2 without violations left=0,best=4,window=\"aabb\"",
+        "right=4: a. Count a becomes 3; remove text[0]=a left=1,window=\"abba\",best=4",
+        "right=5: a. Again remove one a from the left left=2,window=\"bbaa\"; return 4"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(min(n,A))",
+        "notes": "n is decoded Unicode code-point count, A alphabet size. Pass u32string/U literals; zero-frequency entries are retained, so storage is bounded by all distinct input code points. Hash operations are expected O(1)."
+      },
+      "cppNotes": "n is decoded Unicode code-point count, A alphabet size. Pass u32string/U literals; zero-frequency entries are retained, so storage is bounded by all distinct input code points. Hash operations are expected O(1)."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is byte length. A 256-entry last-seen table avoids hashing; ASCII original input uses one byte per character.",
+  "codeExplanation": [
+    "last_seen is a fixed array indexed by unsigned bytes, initialized to -1. It records the latest index of every character before the current right.",
+    "Move left to max(left,last_seen[character]+1), removing an active duplicate while preventing an older occurrence from moving the boundary backward.",
+    "Record the current index only after using its previous occurrence. right-left+1 is then the longest duplicate-free suffix ending here; best_length tracks the maximum."
+  ],
+  "trace": {
+    "input": "s=\"abba\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "right=0,1: a,b",
+        "Both unseen; left stays 0",
+        "last_seen[a]=0,last_seen[b]=1; best_length=2"
+      ],
+      [
+        "right=2: b",
+        "Previous b at 1 forces left=2",
+        "window=\"b\"; best_length=2"
+      ],
+      [
+        "right=3: a",
+        "Previous a at 0 is outside window; max keeps left=2",
+        "window=\"ba\"; best_length=2; return"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is byte length. A 256-entry last-seen table avoids hashing; ASCII original input uses one byte per character."
+  }
+}

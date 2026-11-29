@@ -1,0 +1,181 @@
+{
+  "slug": "spiral-matrix",
+  "pattern": "Shrinking rectangular boundaries",
+  "summary": "Traverse one outer ring, then shrink the unvisited rectangle.",
+  "intuition": [
+    "A clockwise spiral visits the top edge, right edge, bottom edge backward, then left edge upward. Once that ring is consumed, the same traversal applies to the inner rectangle.",
+    "Four boundaries encode all unvisited cells without a visited matrix. After each edge, move its boundary inward and check whether the opposite edge still exists before traversing it."
+  ],
+  "approaches": [
+    {
+      "name": "Simulate with visited cells",
+      "description": "Move in the current direction and turn when the next position is outside or visited. A boolean matrix prevents revisits.",
+      "time": "O(RC)",
+      "space": "O(RC) auxiliary plus output"
+    },
+    {
+      "name": "Shrink bounds",
+      "description": "Read each surviving outer edge and reduce top/right/bottom/left boundaries. Guard the bottom and left passes against an exhausted single row or column.",
+      "time": "O(RC)",
+      "space": "O(1) auxiliary plus O(RC) output"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,2,3],[4,5,6],[7,8,9]], read top [1,2,3], right [6,9], bottom [8,7], and left [4].",
+    "Shrink to the center rectangle containing only 5. The final order is [1,2,3,6,9,8,7,4,5]."
+  ],
+  "correctness": "At the start of each outer loop, exactly the rectangle within the four bounds remains unvisited. The four edge passes visit its perimeter clockwise without overlap because each consumed boundary is moved before later passes. The guards omit nonexistent opposite edges in one-row or one-column cases. The remaining interior again forms a rectangle, establishing the invariant until no cells remain.",
+  "complexity": {
+    "time": "O(RC)",
+    "space": "O(1) auxiliary; O(RC) output",
+    "notes": "R and C are matrix dimensions. No copied matrix, visited flags, recursion, or destructive input changes are needed."
+  },
+  "pitfalls": [
+    "Check top≤bottom before reading the bottom edge and left≤right before reading the left edge.",
+    "A non-square matrix is valid input; row and column bounds must be independent."
+  ],
+  "variations": [
+    {
+      "name": "Generate a filled spiral",
+      "description": "Given nonnegative rows and columns, return a matrix filled clockwise with 1..rows*columns.",
+      "intuition": "Use the same shrinking boundaries, but assign increasing values instead of reading them.",
+      "time": "O(RC)",
+      "space": "O(RC) output; O(1) auxiliary",
+      "code": "def generate_spiral(rows: int, columns: int) -> list[list[int]]:\n    \"\"\"Fill a rectangular matrix by clockwise perimeter layers.\"\"\"\n    if rows < 0 or columns < 0:\n        raise ValueError('dimensions must be nonnegative')\n    result = [[0] * columns for _ in range(rows)]\n    top, bottom, left, right = (0, rows - 1, 0, columns - 1)\n    value = 1\n    while top <= bottom and left <= right:\n        for column in range(left, right + 1):\n            result[top][column] = value\n            value += 1\n        top += 1\n        for row in range(top, bottom + 1):\n            result[row][right] = value\n            value += 1\n        right -= 1\n        if top <= bottom:\n            for column in range(right, left - 1, -1):\n                result[bottom][column] = value\n                value += 1\n            bottom -= 1\n        if left <= right:\n            for row in range(bottom, top - 1, -1):\n                result[row][left] = value\n                value += 1\n            left += 1\n    return result\n",
+      "example": "rows=2, columns=3 gives [[1,2,3],[6,5,4]].",
+      "codeCpp": "#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<std::vector<int>> generate_spiral(int rows, int columns) {\n    if (rows < 0 || columns < 0 ||\n        static_cast<long long>(rows) * columns > std::numeric_limits<int>::max())\n        throw std::invalid_argument(\"dimensions must have an int-sized nonnegative area\");\n    std::vector<std::vector<int>> result(rows, std::vector<int>(columns));\n    int top = 0, bottom = rows - 1, left = 0, right = columns - 1;\n    long long value = 1;\n    while (top <= bottom && left <= right) {\n        for (int column = left; column <= right; ++column)\n            result[top][column] = static_cast<int>(value++);\n        ++top;\n        for (int row = top; row <= bottom; ++row)\n            result[row][right] = static_cast<int>(value++);\n        --right;\n        if (top <= bottom) {\n            for (int column = right; column >= left; --column)\n                result[bottom][column] = static_cast<int>(value++);\n            --bottom;\n        }\n        if (left <= right) {\n            for (int row = bottom; row >= top; --row)\n                result[row][left] = static_cast<int>(value++);\n            ++left;\n        }\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "Allocate result with the requested dimensions, rejecting negative sizes and area above the int output range. value counts the next integer to write.",
+        "Traverse clockwise perimeter edges using top,bottom,left,right, writing value and increasing it at each cell.",
+        "Guard the reverse edges after shrinking bounds so thin final rectangles are not written twice. The empty-dimension case naturally performs no writes."
+      ],
+      "trace": {
+        "input": "rows=2,columns=3",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "top edge row 0",
+            "Write 1,2,3; increment top",
+            "result=[[1,2,3],[0,0,0]],value=4"
+          ],
+          [
+            "right edge column 2",
+            "Write 4 at (1,2); decrement right",
+            "result=[[1,2,3],[0,0,4]],value=5"
+          ],
+          [
+            "bottom edge row 1",
+            "Write 5 at (1,1),6 at (1,0); bounds cross",
+            "result=[[1,2,3],[6,5,4]]"
+          ]
+        ],
+        "output": "[[1,2,3],[6,5,4]]"
+      },
+      "walkthrough": [
+        "top edge row 0. Write 1,2,3; increment top result=[[1,2,3],[0,0,0]],value=4",
+        "right edge column 2. Write 4 at (1,2); decrement right result=[[1,2,3],[0,0,4]],value=5",
+        "bottom edge row 1. Write 5 at (1,1),6 at (1,0); bounds cross result=[[1,2,3],[6,5,4]]"
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(RC) output; O(1) other auxiliary",
+        "notes": "R,C are requested dimensions. Reject negative sizes or area beyond int output values."
+      },
+      "cppNotes": "R,C are requested dimensions. Reject negative sizes or area beyond int output values."
+    },
+    {
+      "name": "Spiral outward from any origin",
+      "description": "Given a positive rectangle and a valid starting cell, walk right/down/left/up in outward-growing spiral legs, returning in-bounds coordinates in visit order. Outside cells are skipped, not blocked.",
+      "intuition": "Leg lengths follow 1,1,2,2,3,3,… . Keep walking even outside the rectangle until every grid cell has been collected.",
+      "time": "O(max(R,C)²) worst-case walk steps",
+      "space": "O(RC) output; O(1) auxiliary",
+      "code": "def outward_spiral(rows: int, columns: int, start_row: int, start_column: int) -> list[tuple[int, int]]:\n    \"\"\"List cells visited by an unbounded clockwise outward spiral.\"\"\"\n    if rows <= 0 or columns <= 0 or (not (0 <= start_row < rows and 0 <= start_column < columns)):\n        raise ValueError('positive dimensions and an in-bounds origin are required')\n    row, column = (start_row, start_column)\n    result = [(row, column)]\n    directions = ((0, 1), (1, 0), (0, -1), (-1, 0))\n    direction = 0\n    leg_length = 1\n    while len(result) < rows * columns:\n        for _ in range(2):\n            dr, dc = directions[direction % 4]\n            for _ in range(leg_length):\n                row += dr\n                column += dc\n                if 0 <= row < rows and 0 <= column < columns:\n                    result.append((row, column))\n            direction += 1\n        leg_length += 1\n    return result\n",
+      "example": "A 1×4 grid starting at (0,0) returns [(0,0),(0,1),(0,2),(0,3)].",
+      "codeCpp": "#include <array>\n#include <cstddef>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> outward_spiral(int rows, int columns, int start_row,\n                                                int start_column) {\n    if (rows <= 0 || columns <= 0 || start_row < 0 || start_row >= rows || start_column < 0 ||\n        start_column >= columns)\n        throw std::invalid_argument(\"invalid rectangle or origin\");\n    long long row = start_row, column = start_column;\n    std::vector<std::pair<int, int>> result{{start_row, start_column}};\n    const std::array<std::pair<int, int>, 4> directions{{{0, 1}, {1, 0}, {0, -1}, {-1, 0}}};\n    int direction = 0;\n    long long leg_length = 1;\n    const auto total = static_cast<std::size_t>(rows) * columns;\n    while (result.size() < total) {\n        for (int leg = 0; leg < 2; ++leg) {\n            auto [dr, dc] = directions[direction];\n            for (long long step = 0; step < leg_length; ++step) {\n                row += dr;\n                column += dc;\n                if (row >= 0 && row < rows && column >= 0 && column < columns)\n                    result.emplace_back(static_cast<int>(row), static_cast<int>(column));\n            }\n            direction = (direction + 1) % 4;\n        }\n        ++leg_length;\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "Keep unbounded row/column coordinates so off-grid steps continue rather than blocking the spiral. result begins with the valid origin.",
+        "directions cycles right,down,left,up, and each leg_length is used twice before incrementing. This produces the outward square spiral without revisiting lattice points.",
+        "Append only in-bounds coordinates and stop once result contains rows*columns cells. Off-grid walking can dominate on thin rectangles, unlike the perimeter-layer traversal."
+      ],
+      "trace": {
+        "input": "rows=2,columns=3,start_row=0,start_column=1",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "start (0,1),leg_length=1",
+            "Right to (0,2),down to (1,2)",
+            "result=[(0,1),(0,2),(1,2)]"
+          ],
+          [
+            "leg_length=2",
+            "Left through (1,1),(1,0); up through (0,0),(-1,0)",
+            "Append in-bounds only; all six cells now collected"
+          ],
+          [
+            "completed pair of legs",
+            "Increase leg length; outer condition sees full result",
+            "return [(0,1),(0,2),(1,2),(1,1),(1,0),(0,0)]"
+          ]
+        ],
+        "output": "[(0,1),(0,2),(1,2),(1,1),(1,0),(0,0)]"
+      },
+      "walkthrough": [
+        "start (0,1),leg_length=1. Right to (0,2),down to (1,2) result=[(0,1),(0,2),(1,2)]",
+        "leg_length=2. Left through (1,1),(1,0); up through (0,0),(-1,0) Append in-bounds only; all six cells now collected",
+        "completed pair of legs. Increase leg length; outer condition sees full result return [(0,1),(0,2),(1,2),(1,1),(1,0),(0,0)]"
+      ],
+      "complexityCpp": {
+        "time": "O(max(R,C)²) worst-case walking",
+        "space": "O(RC) output; O(1) other auxiliary",
+        "notes": "R,C are dimensions. Off-grid steps still consume work, especially for thin rectangles. Widened walking coordinates avoid int overflow near the rectangle."
+      },
+      "cppNotes": "R,C are dimensions. Off-grid steps still consume work, especially for thin rectangles. Widened walking coordinates avoid int overflow near the rectangle."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "top,bottom,left,right bound the unvisited rectangle. Emit its top edge then increase top, and emit its right edge then decrease right.",
+    "Check top<=bottom before emitting the bottom edge, and left<=right before emitting the left edge. These guards prevent revisiting a final single row or column.",
+    "After all four edges, the remaining rectangle is strictly smaller. Each cell is appended once to values and the input is unchanged."
+  ],
+  "trace": {
+    "input": "matrix=[[1,2,3],[4,5,6],[7,8,9]]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "top=0,bottom=2,left=0,right=2",
+        "Emit top 1,2,3; then right 6,9",
+        "values=[1,2,3,6,9]; top=1,right=1"
+      ],
+      [
+        "bottom and left edges",
+        "Emit 8,7; then 4",
+        "values=[1,2,3,6,9,8,7,4]; bottom=1,left=1"
+      ],
+      [
+        "inner rectangle is cell (1,1)",
+        "Emit 5; bounds then cross",
+        "return [1,2,3,6,9,8,7,4,5]"
+      ]
+    ],
+    "output": "[1,2,3,6,9,8,7,4,5]"
+  },
+  "complexityCpp": {
+    "time": "O(RC)",
+    "space": "O(RC) output; O(1) other auxiliary",
+    "notes": "R,C are matrix dimensions. Four bounds delimit unvisited cells; no visited matrix or input copy is used."
+  },
+  "cppNotes": "R,C are matrix dimensions. Four bounds delimit unvisited cells; no visited matrix or input copy is used."
+}

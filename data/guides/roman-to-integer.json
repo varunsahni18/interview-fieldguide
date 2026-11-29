@@ -1,0 +1,181 @@
+{
+  "slug": "roman-to-integer",
+  "pattern": "Local subtractive pairs",
+  "summary": "A symbol contributes negatively exactly when the following symbol is larger.",
+  "intuition": [
+    "In a valid Roman numeral, ordinary symbols add their values. Subtractive notation writes a smaller symbol immediately before a larger symbol, such as IV or CM.",
+    "Look ahead one position: subtract the current symbol if the next is larger, otherwise add it. Validity is a precondition here; numeric evaluation alone is not a Roman grammar validator."
+  ],
+  "approaches": [
+    {
+      "name": "Replace subtractive tokens",
+      "description": "Replace IV,IX,XL,XC,CD,CM with dedicated token values, then sum symbols and tokens. This is linear with a fixed token set but can allocate replacement strings.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Single lookahead scan",
+      "description": "Map symbols to integers and add or subtract each one based on the next symbol’s value.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For MCMXCIV, M contributes +1000 and C before M contributes -100. The next M contributes +1000.",
+    "X before C contributes -10, C contributes +100, I before V contributes -1, and V contributes +5: total 1994."
+  ],
+  "correctness": "Every valid subtractive pair consists of a smaller symbol immediately followed by a larger one; the scan contributes -small+large for that pair. Every other symbol is followed by an equal/smaller value or the end, and is added. These disjoint contributions match the numeral’s intended decomposition, so their sum is the represented integer.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is numeral length; the seven-entry symbol mapping is constant-sized. Valid original numerals represent 1 through 3999."
+  },
+  "pitfalls": [
+    "A rule that only subtracts I misses XL,XC,CD and CM.",
+    "The evaluator will assign a number to invalid strings like IC; validation requires additional grammar or canonical round-trip checks."
+  ],
+  "variations": [
+    {
+      "name": "Strict canonical validation",
+      "description": "Return the integer for a canonical uppercase numeral representing 1..3999, otherwise raise ValueError. Uses the original Solution evaluator.",
+      "intuition": "Evaluation does not check grammar. A canonical regular-expression grammar validates thousands, hundreds, tens and ones independently before evaluation.",
+      "time": "O(n)",
+      "space": "O(1) for bounded numeral grammar",
+      "code": "import re\n_ROMAN_CANONICAL = re.compile('M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})')\n\ndef parse_canonical_roman(text: str) -> int:\n    \"\"\"Validate canonical spelling, then evaluate with the displayed Solution.\"\"\"\n    if not text or _ROMAN_CANONICAL.fullmatch(text) is None:\n        raise ValueError('expected a canonical Roman numeral in 1..3999')\n    return Solution().romanToInt(text)\n",
+      "example": "XLIX returns 49; IC is rejected rather than treated as 99.",
+      "codeCpp": "#include <regex>\n#include <stdexcept>\n#include <string>\n\n// Validates grammar, then reuses the displayed Solution evaluator.\nint parse_canonical_roman(const std::string& text) {\n    static const std::regex grammar(\"M{0,3}(CM|CD|D?C{0,3})(XC|XL|L?X{0,3})(IX|IV|V?I{0,3})\");\n    if (text.empty() || text.size() > 15 || !std::regex_match(text, grammar))\n        throw std::invalid_argument(\"expected canonical Roman numeral in 1..3999\");\n    return Solution{}.romanToInt(text);\n}\n",
+      "codeExplanation": [
+        "grammar encodes thousands, hundreds, tens and ones in canonical descending groups, including only the six legal subtractive pairs.",
+        "Reject empty text and lengths above 15 before regex matching. Canonical numerals in 1..3999 fit this bound, and the grammar otherwise permits an empty match.",
+        "Only after full grammar validation does parse_canonical_roman reuse Solution.romanToInt. Invalid forms such as IC cannot be silently interpreted numerically."
+      ],
+      "trace": {
+        "input": "parse_canonical_roman(\"XLIX\")",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "text length=4",
+            "Nonempty and <=15: proceed",
+            "No early rejection"
+          ],
+          [
+            "grammar groups",
+            "Tens match XL; ones match IX",
+            "Full string matches canonical grammar"
+          ],
+          [
+            "evaluate XLIX",
+            "-10+50-1+10",
+            "return 49; IC would fail grammar"
+          ]
+        ],
+        "output": "49"
+      },
+      "walkthrough": [
+        "text length=4. Nonempty and <=15: proceed No early rejection",
+        "grammar groups. Tens match XL; ones match IX Full string matches canonical grammar",
+        "evaluate XLIX. -10+50-1+10 return 49; IC would fail grammar"
+      ],
+      "complexityCpp": {
+        "time": "O(n) on the bounded grammar",
+        "space": "O(1) bounded grammar/engine state",
+        "notes": "n is input length; length>15 rejects immediately, bounding regex work and storage by constants. One static compiled grammar is shared; this is not a claim about unbounded general regex matching."
+      },
+      "cppNotes": "n is input length; length>15 rejects immediately, bounding regex work and storage by constants. One static compiled grammar is shared; this is not a claim about unbounded general regex matching."
+    },
+    {
+      "name": "Add Roman numerals",
+      "description": "Given two valid canonical numerals whose sum is at most 3999, return their sum in canonical Roman notation. Uses the original Solution evaluator.",
+      "intuition": "Convert operands into integers, add, then greedily emit descending standard and subtractive tokens. This avoids inventing fragile string-level arithmetic rules.",
+      "time": "O(a+b+L)",
+      "space": "O(L) output",
+      "code": "def add_roman(first: str, second: str) -> str:\n    \"\"\"Add valid Roman numerals; reject results outside standard range.\"\"\"\n    total = Solution().romanToInt(first) + Solution().romanToInt(second)\n    if not 1 <= total <= 3999:\n        raise ValueError('Roman sum must be in 1..3999')\n    parts = []\n    for value, token in ((1000, 'M'), (900, 'CM'), (500, 'D'), (400, 'CD'), (100, 'C'), (90, 'XC'), (50, 'L'), (40, 'XL'), (10, 'X'), (9, 'IX'), (5, 'V'), (4, 'IV'), (1, 'I')):\n        count, total = divmod(total, value)\n        parts.append(token * count)\n    return ''.join(parts)\n",
+      "example": "IV + VI returns X; a,b are input lengths and L is output length.",
+      "codeCpp": "#include <array>\n#include <stdexcept>\n#include <string>\n#include <utility>\n\n// Inputs are valid canonical numerals; reuses the original evaluator.\nstd::string add_roman(const std::string& first, const std::string& second) {\n    int total = Solution{}.romanToInt(first) + Solution{}.romanToInt(second);\n    if (total < 1 || total > 3999)\n        throw std::invalid_argument(\"Roman sum must be in 1..3999\");\n    const std::array<std::pair<int, const char*>, 13> tokens{{{1000, \"M\"},\n                                                              {900, \"CM\"},\n                                                              {500, \"D\"},\n                                                              {400, \"CD\"},\n                                                              {100, \"C\"},\n                                                              {90, \"XC\"},\n                                                              {50, \"L\"},\n                                                              {40, \"XL\"},\n                                                              {10, \"X\"},\n                                                              {9, \"IX\"},\n                                                              {5, \"V\"},\n                                                              {4, \"IV\"},\n                                                              {1, \"I\"}}};\n    std::string result;\n    for (auto [value, token] : tokens)\n        while (total >= value) {\n            result += token;\n            total -= value;\n        }\n    return result;\n}\n",
+      "codeExplanation": [
+        "The inputs are assumed canonical; Solution.romanToInt converts both before addition. Reject a total outside the standard 1..3999 output range.",
+        "tokens lists canonical values from largest to smallest, explicitly including subtractive pairs. Repeatedly append any token that fits and subtract its value.",
+        "The remaining total decreases to zero, and descending token order gives canonical output rather than simply concatenating the original numerals."
+      ],
+      "trace": {
+        "input": "first=\"IV\", second=\"VI\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "evaluate both inputs",
+            "IV=4 and VI=6",
+            "total=10"
+          ],
+          [
+            "tokens above 10",
+            "None fits the total",
+            "result=\"\",total=10"
+          ],
+          [
+            "token (10,\"X\")",
+            "Append X and subtract 10",
+            "result=\"X\",total=0; return"
+          ]
+        ],
+        "output": "X"
+      },
+      "walkthrough": [
+        "evaluate both inputs. IV=4 and VI=6 total=10",
+        "tokens above 10. None fits the total result=\"\",total=10",
+        "token (10,\"X\"). Append X and subtract 10 result=\"X\",total=0; return"
+      ],
+      "complexityCpp": {
+        "time": "O(a+b+L)",
+        "space": "O(L) output; O(1) other auxiliary",
+        "notes": "a and b are input lengths, L is output length. Sum must lie in 1..3999, so all are bounded under the canonical contract."
+      },
+      "cppNotes": "a and b are input lengths, L is output length. Sum must lie in 1..3999, so all are bounded under the canonical contract."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "value maps the seven Roman symbols to integer values and rejects unknown symbols.",
+    "At index, compare current with the next symbol’s value when one exists. A smaller current is subtractive, otherwise it contributes positively.",
+    "For valid canonical input, these local subtractive decisions exactly encode the permitted pairs. total accumulates all contributions; this evaluator alone does not validate canonical grammar."
+  ],
+  "trace": {
+    "input": "s=\"MCMXCIV\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "indices 0..2: M,C,M",
+        "+1000,-100,+1000",
+        "total=1900"
+      ],
+      [
+        "indices 3..4: X,C",
+        "-10,+100",
+        "total=1990"
+      ],
+      [
+        "indices 5..6: I,V",
+        "-1,+5; finish",
+        "total=1994"
+      ]
+    ],
+    "output": "1994"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is numeral length. Read-only string reference avoids a copy; valid original numerals represent 1..3999."
+  },
+  "cppNotes": "n is numeral length. Read-only string reference avoids a copy; valid original numerals represent 1..3999."
+}

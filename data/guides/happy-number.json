@@ -1,0 +1,181 @@
+{
+  "slug": "happy-number",
+  "pattern": "Cycle detection in a digit function",
+  "summary": "Repeated digit-square sums eventually enter a cycle; success is the fixed point 1.",
+  "intuition": [
+    "The digit-square-sum transformation is deterministic. If a value repeats before reaching 1, every future value repeats the same cycle and 1 will never appear.",
+    "A set detects repeats using storage proportional to the explored trajectory. Floyd’s slow/fast pointers detect the same cycle with constant stored states."
+  ],
+  "approaches": [
+    {
+      "name": "Remember every state",
+      "description": "Repeatedly compute digit-square sums, returning True at 1 and False when a value is already in a seen set.",
+      "time": "O(d+T) digit work after the initial reduction",
+      "space": "O(T) states"
+    },
+    {
+      "name": "Floyd cycle detection",
+      "description": "Advance slow by one transformation and fast by two until they meet. A happy trajectory ends at the fixed point 1; every other meeting belongs to a nonhappy cycle.",
+      "time": "O(d+T) digit work for standard bounded inputs",
+      "space": "O(1) states"
+    }
+  ],
+  "walkthrough": [
+    "For 19, successive values are 82,68,100,1; once at 1 every later transformation remains 1.",
+    "For 2, the trajectory enters 4→16→37→58→89→145→42→20→4, so the pointers meet away from 1."
+  ],
+  "correctness": "For positive integers, the transformation eventually lies in a finite range because a d-digit value maps to at most 81d, which grows much slower than the value itself. Determinism therefore forces eventual cycling. Floyd’s pointers meet in that cycle. The only happy cycle is the fixed point 1 by definition, and reaching 1 cannot lead elsewhere, so testing whether the meeting value is 1 is equivalent to happiness.",
+  "complexity": {
+    "time": "O(d+T) under fixed-width input bounds",
+    "space": "O(1) stored integer states",
+    "notes": "d is initial decimal digit count and T is the bounded reduced trajectory length under the original n≤2³¹-1 constraint. Each reduced value has at most three digits after the first transform; for arbitrary huge Python integers digit extraction and state bit lengths need explicit bit-complexity accounting."
+  },
+  "pitfalls": [
+    "A nonhappy sequence may cycle indefinitely; a fixed number of arbitrary iterations is not a correctness argument.",
+    "Compute digit squares arithmetically to avoid allocating a string representation."
+  ],
+  "variations": [
+    {
+      "name": "Different base and digit exponent",
+      "description": "For positive n, base≥2 and integer exponent≥1, repeatedly sum digits raised to exponent in that base; return whether the trajectory reaches 1.",
+      "intuition": "Changing the digit system changes the state graph but not its deterministic eventual-cycle structure. A seen set provides a transparent exact solver for arbitrary fixed base/exponent.",
+      "time": "O(total extracted digits · exponentiation cost)",
+      "space": "O(T) stored states",
+      "code": "def generalized_happy(number: int, base: int=10, exponent: int=2) -> bool:\n    \"\"\"Detect happiness for a specified digit-power transformation.\"\"\"\n    if number <= 0 or base < 2 or exponent < 1:\n        raise ValueError('positive number/exponent and base at least two are required')\n    seen: set[int] = set()\n    while number != 1 and number not in seen:\n        seen.add(number)\n        following = 0\n        while number:\n            number, digit = divmod(number, base)\n            following += digit ** exponent\n        number = following\n    return number == 1\n",
+      "example": "In base 2 with exponent 2, 7→3→2→1, so 7 is happy. T counts visited states.",
+      "codeCpp": "#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <unordered_set>\n\nbool generalized_happy(std::uint64_t number, std::uint64_t base = 10, unsigned exponent = 2) {\n    if (number == 0 || base < 2 || exponent < 1)\n        throw std::invalid_argument(\"positive number/exponent and base>=2 required\");\n    std::unordered_set<std::uint64_t> seen;\n    while (number != 1 && seen.insert(number).second) {\n        std::uint64_t following = 0;\n        while (number) {\n            std::uint64_t digit = number % base;\n            number /= base;\n            std::uint64_t power = 1;\n            for (unsigned step = 0; step < exponent; ++step) {\n                if (digit && power > std::numeric_limits<std::uint64_t>::max() / digit)\n                    throw std::overflow_error(\"digit power overflow\");\n                power *= digit;\n            }\n            if (following > std::numeric_limits<std::uint64_t>::max() - power)\n                throw std::overflow_error(\"digit sum overflow\");\n            following += power;\n        }\n        number = following;\n    }\n    return number == 1;\n}\n",
+      "codeExplanation": [
+        "Use number%base and number/=base to obtain digits in the requested base. Multiply each digit exponent times with a uint64_t overflow check before each multiplication.",
+        "seen records each distinct trajectory state. Stop if number reaches 1 or insertion reports a repeated state, then report whether the terminal state is 1.",
+        "following sums checked digit powers; C++ raises overflow_error if an intermediate state cannot fit uint64_t. Python computes the same rule with exact integers."
+      ],
+      "trace": {
+        "input": "number=7,base=2,exponent=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "number=7, binary 111",
+            "Sum 1²+1²+1²",
+            "seen={7}; number=3"
+          ],
+          [
+            "number=3, binary 11",
+            "Sum two unit squares",
+            "seen={7,3}; number=2"
+          ],
+          [
+            "number=2, binary 10",
+            "Sum 1²+0²=1; loop stops",
+            "return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "number=7, binary 111. Sum 1²+1²+1² seen={7}; number=3",
+        "number=3, binary 11. Sum two unit squares seen={7,3}; number=2",
+        "number=2, binary 10. Sum 1²+0²=1; loop stops return true"
+      ],
+      "complexityCpp": {
+        "time": "O(D·e) expected",
+        "space": "O(T)",
+        "notes": "D is total extracted digits, e exponent and T visited states. Digit powers use e checked uint64_t multiplications; C++ throws on overflow while Python accepts unbounded integers. Hash-state lookup is expected O(1)."
+      },
+      "cppNotes": "D is total extracted digits, e exponent and T visited states. Digit powers use e checked uint64_t multiplications; C++ throws on overflow while Python accepts unbounded integers. Hash-state lookup is expected O(1)."
+    },
+    {
+      "name": "Return the trajectory and repeated entry",
+      "description": "Return (states,repeat), where states contains each distinct visited value in order and repeat is the next value already present. This also reports the fixed-point cycle for happy numbers.",
+      "intuition": "A set detects the first repeat while a list preserves the explanatory trace. Stop before appending the repeated value twice.",
+      "time": "O(total extracted decimal digits)",
+      "space": "O(T)",
+      "code": "def happy_trajectory(number: int) -> tuple[list[int], int]:\n    \"\"\"Record the exact finite prefix before the first repeated state.\"\"\"\n    if number <= 0:\n        raise ValueError('number must be positive')\n    seen: set[int] = set()\n    states = []\n    while number not in seen:\n        seen.add(number)\n        states.append(number)\n        following = 0\n        while number:\n            number, digit = divmod(number, 10)\n            following += digit * digit\n        number = following\n    return (states, number)\n",
+      "example": "19 gives ([19,82,68,100,1],1).",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n\nstd::pair<std::vector<std::uint64_t>, std::uint64_t> happy_trajectory(std::uint64_t number) {\n    if (number == 0)\n        throw std::invalid_argument(\"number must be positive\");\n    std::unordered_set<std::uint64_t> seen;\n    std::vector<std::uint64_t> states;\n    while (seen.insert(number).second) {\n        states.push_back(number);\n        std::uint64_t following = 0;\n        while (number) {\n            auto digit = number % 10;\n            number /= 10;\n            following += digit * digit;\n        }\n        number = following;\n    }\n    return {states, number};\n}\n",
+      "codeExplanation": [
+        "states preserves visit order while seen supports membership checks. A state is appended only on its first visit.",
+        "Compute the next decimal digit-square sum after saving the full number; digit extraction may then consume number safely.",
+        "When insertion into seen fails, return states and the repeated number. Continue past the first 1 so the happy fixed point is reported as a repeated entry too."
+      ],
+      "trace": {
+        "input": "number=19",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "visit 19,82",
+            "Append both; next sums are 82 and 68",
+            "states=[19,82]"
+          ],
+          [
+            "visit 68,100,1",
+            "Next sums 100,1,1",
+            "states=[19,82,68,100,1]"
+          ],
+          [
+            "number=1 again",
+            "seen already contains it; do not append again",
+            "return (states,1)"
+          ]
+        ],
+        "output": "([19,82,68,100,1],1)"
+      },
+      "walkthrough": [
+        "visit 19,82. Append both; next sums are 82 and 68 states=[19,82]",
+        "visit 68,100,1. Next sums 100,1,1 states=[19,82,68,100,1]",
+        "number=1 again. seen already contains it; do not append again return (states,1)"
+      ],
+      "complexityCpp": {
+        "time": "O(D) expected",
+        "space": "O(T)",
+        "notes": "D is total extracted decimal digits and T distinct visited states, including output. C++ takes positive uint64_t input; after one transform digit sums are small. Hash lookup is expected constant time."
+      },
+      "cppNotes": "D is total extracted decimal digits and T distinct visited states, including output. C++ takes positive uint64_t input; after one transform digit sums are small. Hash lookup is expected constant time."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "square_digit_sum repeatedly extracts a decimal digit, adds digit*digit, and divides the remaining value by ten.",
+    "slow advances once per loop and fast advances twice, starting one step ahead. A deterministic digit transformation eventually enters a cycle in a small bounded state region.",
+    "When the pointers meet, reaching 1 means the happy fixed point; meeting elsewhere identifies an unhappy cycle. No visited-state set is needed."
+  ],
+  "trace": {
+    "input": "n=19",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "initial state",
+        "slow=19; fast=f(19)=82",
+        "(slow,fast)=(19,82)"
+      ],
+      [
+        "first two iterations",
+        "(82,f(f(82))=100), then (68,f(f(100))=1)",
+        "(slow,fast)=(68,1)"
+      ],
+      [
+        "next two iterations",
+        "slow becomes 100 then 1; fast stays 1",
+        "meet at 1; return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(d+T)",
+    "space": "O(1)",
+    "notes": "d is initial decimal digit count, T reduced trajectory steps. Original positive int bounds make every reduced state at most three digits, so each later transform is bounded constant work."
+  },
+  "cppNotes": "d is initial decimal digit count, T reduced trajectory steps. Original positive int bounds make every reduced state at most three digits, so each later transform is bounded constant work."
+}

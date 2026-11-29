@@ -1,0 +1,187 @@
+{
+  "slug": "jump-game",
+  "pattern": "Reachability frontier",
+  "summary": "All reachable forward positions form a prefix, so only its furthest boundary matters.",
+  "intuition": [
+    "A position with maximum jump j can reach every next position up to i+j. Combining these intervals makes the reachable set a contiguous prefix.",
+    "Process positions inside the prefix and extend its furthest endpoint. Encountering an index beyond that endpoint proves an uncrossable gap; reaching the last index proves success."
+  ],
+  "approaches": [
+    {
+      "name": "Explore jump sequences",
+      "description": "Recursively try every allowable next jump. Different paths repeatedly explore the same index, producing exponential work.",
+      "time": "O(2^n) upper bound",
+      "space": "O(n) recursion"
+    },
+    {
+      "name": "Reachability dynamic programming",
+      "description": "Mark reachable positions, and for each marked position mark every allowed forward destination.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Greedy frontier",
+      "description": "Keep only the maximum reachable index instead of every reachable flag; stop at a gap or once the destination is covered.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [2,3,1,1,4], index 0 reaches through 2. At reachable index 1, the frontier becomes 4.",
+    "The final index lies inside the frontier, so return True without needing to construct a path."
+  ],
+  "correctness": "Inductively every index at most furthest_reachable has a valid path from zero. Processing a reachable index adds its entire interval of destinations, which overlaps the current prefix and therefore only extends its boundary. No unprocessed reachable predecessor can cross a gap once the next index exceeds that boundary, because every predecessor was already considered. Hence the reported success or failure matches reachability.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n≥1 originally; the implementation also returns False for an empty input. Values are nonnegative forward jump limits."
+  },
+  "pitfalls": [
+    "A zero is dangerous only if the frontier cannot already jump beyond it.",
+    "Jump limits allow any distance up to the value; treating them as exact jumps changes the problem."
+  ],
+  "variations": [
+    {
+      "name": "Construct a shortest jump path",
+      "description": "Return indices along a minimum-jump path, or [] if unreachable. Input consists of nonnegative forward jump limits.",
+      "intuition": "A BFS frontier is still an interval. Assign a parent to each newly covered position once; first discovery has minimum jump count.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def shortest_jump_path(nums: list[int]) -> list[int]:\n    \"\"\"Recover a shortest path by assigning parents on first discovery.\"\"\"\n    if not nums:\n        return []\n    parents = [-1] * len(nums)\n    furthest = 0\n    for index, jump_limit in enumerate(nums):\n        if index > furthest:\n            return []\n        new_furthest = min(len(nums) - 1, index + jump_limit)\n        for destination in range(furthest + 1, new_furthest + 1):\n            parents[destination] = index\n        furthest = max(furthest, new_furthest)\n        if furthest == len(nums) - 1:\n            break\n    path = [len(nums) - 1]\n    while path[-1] != 0:\n        path.append(parents[path[-1]])\n    return path[::-1]\n",
+      "example": "[2,3,1,1,4] returns [0,1,4].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nstd::vector<std::size_t> shortest_jump_path(const std::vector<int>& nums) {\n    if (nums.empty())\n        return {};\n    std::vector<std::size_t> parents(nums.size(), 0);\n    std::size_t furthest = 0;\n    for (std::size_t index = 0; index < nums.size(); ++index) {\n        if (index > furthest)\n            return {};\n        const auto reach =\n            index + std::min(static_cast<std::size_t>(nums[index]), nums.size() - 1 - index);\n        for (std::size_t destination = furthest + 1; destination <= reach; ++destination)\n            parents[destination] = index;\n        furthest = std::max(furthest, reach);\n        if (furthest == nums.size() - 1)\n            break;\n    }\n    std::vector<std::size_t> path{nums.size() - 1};\n    while (path.back() != 0)\n        path.push_back(parents[path.back()]);\n    std::reverse(path.begin(), path.end());\n    return path;\n}\n",
+      "codeExplanation": [
+        "parents stores the first earlier index that reaches each newly discovered destination. furthest ensures each destination receives a parent only once.",
+        "Indices are scanned in increasing order. The current reachable layer is therefore processed before the next, giving the first discovery of every position a minimum-jump parent.",
+        "When the last index is discovered, follow parents backward from it to zero, then reverse path. An index beyond furthest signals unreachable input."
+      ],
+      "trace": {
+        "input": "nums=[2,3,1,1,4]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=0,furthest=0",
+            "Assign parents[1]=0 and parents[2]=0",
+            "furthest=2"
+          ],
+          [
+            "index=1",
+            "New destinations 3,4 receive parent 1",
+            "furthest=4; stop scan"
+          ],
+          [
+            "path=[4]",
+            "Follow 4→1→0 and reverse",
+            "path=[0,1,4]"
+          ]
+        ],
+        "output": "[0,1,4]"
+      },
+      "walkthrough": [
+        "index=0,furthest=0. Assign parents[1]=0 and parents[2]=0 furthest=2",
+        "index=1. New destinations 3,4 receive parent 1 furthest=4; stop scan",
+        "path=[4]. Follow 4→1→0 and reverse path=[0,1,4]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) auxiliary and output",
+        "notes": "n is input length. Each newly discovered index receives one parent; reconstructing a path takes at most n steps."
+      },
+      "cppNotes": "n is input length. Each newly discovered index receives one parent; reconstructing a path takes at most n steps."
+    },
+    {
+      "name": "Exact bidirectional jumps to a zero",
+      "description": "From start, jump exactly nums[i] positions left or right; return whether any zero-valued index is reachable.",
+      "intuition": "The reachable set no longer forms a prefix. Use graph search with a visited set so bidirectional cycles cannot loop forever.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def can_reach_zero(nums: list[int], start: int) -> bool:\n    \"\"\"Search an implicit graph with two exact-jump neighbors per node.\"\"\"\n    pending = [start]\n    seen: set[int] = set()\n    while pending:\n        index = pending.pop()\n        if not 0 <= index < len(nums) or index in seen:\n            continue\n        if nums[index] == 0:\n            return True\n        seen.add(index)\n        pending.append(index - nums[index])\n        pending.append(index + nums[index])\n    return False\n",
+      "example": "[4,2,3,0,3,1,2], start=5 can reach index 3.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <vector>\n\nbool can_reach_zero(const std::vector<int>& nums, int start) {\n    std::vector<std::int64_t> pending{start};\n    std::vector<bool> seen(nums.size(), false);\n    while (!pending.empty()) {\n        const auto index = pending.back();\n        pending.pop_back();\n        if (index < 0 || static_cast<std::size_t>(index) >= nums.size() ||\n            seen[static_cast<std::size_t>(index)])\n            continue;\n        const auto position = static_cast<std::size_t>(index);\n        if (nums[position] == 0)\n            return true;\n        seen[position] = true;\n        pending.push_back(index - nums[position]);\n        pending.push_back(index + nums[position]);\n    }\n    return false;\n}\n",
+      "codeExplanation": [
+        "pending is an explicit depth-first stack of candidate indices; seen prevents revisiting cycles. int64_t candidate arithmetic safely accommodates int jump lengths.",
+        "Discard out-of-bounds or already-seen candidates before indexing nums. A zero at a valid index immediately succeeds.",
+        "For every other index, mark seen and push index-nums[position] and index+nums[position]. These are exactly the two permitted edges, so exhaustion proves no reachable zero exists."
+      ],
+      "trace": {
+        "input": "nums=[4,2,3,0,3,1,2], start=5",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "pending=[5]",
+            "Pop 5 (value 1); push 4 and 6",
+            "pending=[4,6]; seen={5}"
+          ],
+          [
+            "pop 6,then 8,then 4",
+            "8 is out of range; 4 pushes 1 and 7",
+            "pending=[4,1,7]; seen includes 4,5,6"
+          ],
+          [
+            "pop 7,then 1",
+            "Discard 7; 1 pushes -1 and 3; pop 3",
+            "nums[3]=0; return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "pending=[5]. Pop 5 (value 1); push 4 and 6 pending=[4,6]; seen={5}",
+        "pop 6,then 8,then 4. 8 is out of range; 4 pushes 1 and 7 pending=[4,1,7]; seen includes 4,5,6",
+        "pop 7,then 1. Discard 7; 1 pushes -1 and 3; pop 3 nums[3]=0; return true"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is number of indices. Each valid index expands once; at most two edges are pushed per expansion, including invalid/duplicate candidates."
+      },
+      "cppNotes": "n is number of indices. Each valid index expands once; at most two edges are pushed per expansion, including invalid/duplicate candidates."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "furthest summarizes every reachable index because each jump may choose any distance up to its limit; reachable positions form a prefix.",
+    "If index exceeds furthest, no earlier reachable position can bridge the gap. Otherwise extend furthest by the current reach, clipped to the last index.",
+    "Return true immediately once furthest reaches the end. Clipping nums[index] before adding index also avoids overflowing a large jump sum."
+  ],
+  "trace": {
+    "input": "nums=[2,3,1,1,4]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0,furthest=0",
+        "Reach 0+2",
+        "furthest=2"
+      ],
+      [
+        "index=1<=2",
+        "Reach 1+3=4",
+        "furthest=4"
+      ],
+      [
+        "furthest=last index",
+        "Stop without inspecting later jumps",
+        "return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is vector length. Reach is clipped before index addition. Official values are nonnegative."
+  },
+  "cppNotes": "n is vector length. Reach is clipped before index addition. Official values are nonnegative."
+}

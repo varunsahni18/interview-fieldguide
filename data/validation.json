@@ -1,0 +1,30 @@
+{
+  "sourceDigest": "2204be813c2bcd20f42ed132303e78833de679a926e65b439088688c62a68529",
+  "passed": true,
+  "checkedAt": "2026-11-29T02:03:48.341715+00:00",
+  "problems": 150,
+  "solvedVariations": 300,
+  "languages": [
+    "C++17",
+    "Python 3.10+"
+  ],
+  "cppOriginalScenarios": 471,
+  "cppVariationScenarios": 300,
+  "cppCompiledProblems": 150,
+  "cppOfficialExampleScenarios": 270,
+  "cppOfficialProblemCount": 107,
+  "originalCodeExplanations": 150,
+  "variationCodeExplanations": 300,
+  "executionTraces": 450,
+  "statementDiagrams": 90,
+  "originalScenarios": 468,
+  "variationScenarios": 391,
+  "unittestMethods": 437,
+  "subtests": 767,
+  "publicExampleScenarios": 367,
+  "failures": 0,
+  "errors": 0,
+  "skipped": 0,
+  "label": "All 150 original implementations and 300 solved variations passed local checks in C++17 and Python. C++: 471 original scenarios and 300 variation checks. Python: 468 original scenarios, 391 variation checks, and 367 official examples, plus differential checks.",
+  "scope": "Local tests only; no LeetCode hidden judge submissions were performed."
+}

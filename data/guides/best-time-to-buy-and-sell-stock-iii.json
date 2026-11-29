@@ -1,0 +1,181 @@
+{
+  "slug": "best-time-to-buy-and-sell-stock-iii",
+  "pattern": "Four-state transaction DP",
+  "summary": "Summarize all trading histories with the best cash after each of four actions: buy, sell, buy, sell.",
+  "intuition": [
+    "At most two completed transactions produce four action states; a later buy depends on the cash from the preceding sell.",
+    "For each price, every state either keeps its prior value or performs its action at today’s price. Constant many states replace all day-pair enumeration."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate transaction endpoints",
+      "description": "Try every ordered quadruple buy1<sell1<buy2<sell2, also considering fewer transactions. This repeats the same best earlier profits.",
+      "time": "O(n⁴)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Four rolling action states",
+      "description": "Track cash and holding balances for each of the first and second transaction stages. Update stages in reverse order so each action uses the prior day’s predecessor: second sale, second buy, first sale, first buy. Keep the prior state when no action improves it.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,3,5,0,0,3,1,4], a first trade can buy at 0 and sell at 3 for profit 3.",
+    "A second trade buys at 1 and sells at 4 for another 3, totaling 6; the states retain this history without storing its endpoints."
+  ],
+  "correctness": "Each state represents the maximum balance achievable after its action count, allowing earlier states to skip days. An optimal state on a day either already existed before today or is created by performing its final action today from the preceding state. Taking those maxima exhausts all valid histories, and second_cash includes solutions using fewer transactions.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is price count. Sequential updates may allow zero-profit same-day actions, which do not improve or invalidate an at-most-two-transactions optimum. Prices are never used for short selling."
+  },
+  "pitfalls": [
+    "The second buy costs price minus the first transaction’s profit, rather than being optimized independently.",
+    "At-most-two permits no trade; initialize sold cash to zero rather than forcing a loss."
+  ],
+  "variations": [
+    {
+      "name": "At most k transactions",
+      "description": "Return maximum profit for arbitrary k≥0 completed transactions.",
+      "intuition": "Generalize action states to k holding/sold pairs, updating transaction counts backward to preserve prior-day predecessors.",
+      "time": "O(nk)",
+      "space": "O(k)",
+      "code": "from __future__ import annotations\n\ndef profit_k_transactions(prices: list[int], k: int) -> int:\n    \"\"\"Generalize the two-transaction state chain.\"\"\"\n    cash = [0] * (k + 1)\n    hold = [float('-inf')] * (k + 1)\n    for price in prices:\n        for transaction in range(k, 0, -1):\n            cash[transaction] = max(cash[transaction], hold[transaction] + price)\n            hold[transaction] = max(hold[transaction], cash[transaction - 1] - price)\n    return int(cash[k])\n",
+      "example": "[2,4,1,5], k=2 gives 6.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <limits>\n#include <vector>\n\nlong long profit_k_transactions(const std::vector<int>& prices, int k) {\n    std::vector<long long> cash(static_cast<std::size_t>(k) + 1, 0);\n    std::vector<long long> hold(cash.size(), std::numeric_limits<long long>::min() / 4);\n    for (int price : prices) {\n        for (int transaction = k; transaction > 0; --transaction) {\n            cash[transaction] = std::max(cash[transaction], hold[transaction] + price);\n            hold[transaction] = std::max(hold[transaction], cash[transaction - 1] - price);\n        }\n    }\n    return cash[k];\n}\n",
+      "codeExplanation": [
+        "cash[t] is the best balance after at most t completed sales, while hold[t] represents a share held for the tth sale.",
+        "Descending transaction order lets cash[t] read old hold[t] and hold[t] read previous-day cash[t-1], avoiding same-day dependency contamination.",
+        "Each price updates all k stages, giving O(nk) time and O(k) memory. Zero cash initialization permits fewer than k trades."
+      ],
+      "trace": {
+        "input": "prices=[2,4,1,5],k=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "After prices2,4",
+            "Both budgets can complete profit2",
+            "cash=[0,2,2],hold=[unreachable,-2,-2]"
+          ],
+          [
+            "Price1",
+            "Buy first at-1; buy second from prior cash1=2",
+            "cash=[0,2,2],hold=[unreachable,-1,1]"
+          ],
+          [
+            "Price5",
+            "Sell second holding1 for6",
+            "cash=[0,4,6]; return6"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "After prices2,4; Both budgets can complete profit2; cash=[0,2,2],hold=[unreachable,-2,-2].",
+        "Price1; Buy first at-1; buy second from prior cash1=2; cash=[0,2,2],hold=[unreachable,-1,1].",
+        "Price5; Sell second holding1 for6; cash=[0,4,6]; return6."
+      ],
+      "complexityCpp": {
+        "time": "O(nk)",
+        "space": "O(k)",
+        "notes": "n is price count and k>=0 transaction budget. Cash/hold balances must fit signed64; unlike original stock-IV, this snippet has no unlimited-trade shortcut."
+      },
+      "cppNotes": "n is price count and k>=0 transaction budget. Cash/hold balances must fit signed64; unlike original stock-IV, this snippet has no unlimited-trade shortcut."
+    },
+    {
+      "name": "Unlimited trades with cooldown",
+      "description": "After a sale, the next day cannot be a buy; return maximum profit with unlimited trades.",
+      "intuition": "Separate held, sold-today and resting states. Only prior resting cash may fund a buy; prior sold cash becomes resting one day later.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef profit_with_cooldown(prices: list[int]) -> int:\n    \"\"\"Prevent buying on the day immediately following a sale.\"\"\"\n    hold = sold = float('-inf')\n    rest = 0\n    for price in prices:\n        hold, sold, rest = (max(hold, rest - price), hold + price, max(rest, sold))\n    return int(max(rest, sold))\n",
+      "example": "[1,2,3,0,2] gives 3 with one cooldown day.",
+      "codeCpp": "#include <algorithm>\n#include <limits>\n#include <vector>\n\nlong long profit_with_cooldown(const std::vector<int>& prices) {\n    const long long unreachable = std::numeric_limits<long long>::min() / 4;\n    long long hold = unreachable;\n    long long sold = unreachable;\n    long long rest = 0;\n    for (int price : prices) {\n        const auto nextHold = std::max(hold, rest - price);\n        const auto nextSold = hold + price;\n        const auto nextRest = std::max(rest, sold);\n        hold = nextHold;\n        sold = nextSold;\n        rest = nextRest;\n    }\n    return std::max(rest, sold);\n}\n",
+      "codeExplanation": [
+        "hold means a share is held, sold means a sale happened today, and rest means not holding and free to buy.",
+        "nextHold can buy only from old rest; old sold becomes nextRest, enforcing a full day after sale before another buy.",
+        "All next states are computed before assignment. The final answer excludes hold and takes max(rest,sold), allowing no trade for declining prices."
+      ],
+      "trace": {
+        "input": "prices=[1,2,3,0,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "After prices1,2",
+            "Buy1 then sell2",
+            "hold=-1,sold=1,rest=0"
+          ],
+          [
+            "After prices3,0",
+            "Day2 sold2; day3 may buy only using rest1",
+            "hold=1,sold=-1,rest=2"
+          ],
+          [
+            "Final price2",
+            "Sell hold1+2; rest remains2",
+            "sold=3; return3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "After prices1,2; Buy1 then sell2; hold=-1,sold=1,rest=0.",
+        "After prices3,0; Day2 sold2; day3 may buy only using rest1; hold=1,sold=-1,rest=2.",
+        "Final price2; Sell hold1+2; rest remains2; sold=3; return3."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is price count. Three signed64 states enforce cooldown; bounded nonnegative int prices and signed64 total profit."
+      },
+      "cppNotes": "n is price count. Three signed64 states enforce cooldown; bounded nonnegative int prices and signed64 total profit."
+    }
+  ],
+  "testNotes": "Checks two profitable trades, monotone rises, no-profit declines and one day; seeded price histories are compared with exhaustive memoized trading states. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "firstBuy,firstSell,secondBuy,secondSell summarize the best balance after each of the four possible action stages.",
+    "Updates run backward from secondSell to firstBuy so each transition reads the previous day’s predecessor state.",
+    "Zero sell states permit fewer than two completed trades; negative buy sentinels represent unavailable holdings until a buy is possible. secondSell is the at-most-two-trade answer."
+  ],
+  "trace": {
+    "input": "prices=[2,4,1,5]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Days0..1,prices2,4",
+        "Buy2 then sell4",
+        "firstBuy=-2,firstSell=2,secondBuy=-2,secondSell=2"
+      ],
+      [
+        "Day2,price1",
+        "Buy first at1 or buy second using prior profit2",
+        "firstBuy=-1,firstSell=2,secondBuy=1,secondSell=2"
+      ],
+      [
+        "Day3,price5",
+        "Sell second holding for1+5",
+        "firstSell=4,secondSell=6; return6"
+      ]
+    ],
+    "output": "6"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is price count. Backward stage updates use previous-day states; official price/profit bounds fit int."
+  },
+  "cppNotes": "n is price count. Backward stage updates use previous-day states; official price/profit bounds fit int."
+}

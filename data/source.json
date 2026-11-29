@@ -1,0 +1,9 @@
+{
+  "studyPlanUrl": "https://leetcode.com/studyplan/top-interview-150/",
+  "endpoint": "https://leetcode.com/graphql/",
+  "fetchedAt": "2026-11-22T05:55:34.415977+00:00",
+  "problemCount": 150,
+  "categoryCount": 23,
+  "source": "LeetCode public GraphQL API",
+  "testcaseScope": "Public examples and API exampleTestcases/sampleTestCase only. Hidden judge tests are not available."
+}

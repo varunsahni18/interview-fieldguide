@@ -1,0 +1,171 @@
+{
+  "slug": "number-of-islands",
+  "pattern": "Connected-component flood fill",
+  "summary": "Every unvisited land cell starts exactly one new connected component.",
+  "intuition": [
+    "Starting a fresh reachability search at every land cell repeatedly explores the same island.",
+    "Mark land when scheduled, so no cell can be added to the worklist twice."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated reachability sets",
+      "description": "For each land cell independently find all reachable land, then deduplicate the resulting component sets.",
+      "time": "O((rc)²)",
+      "space": "O((rc)²) stored component sets"
+    },
+    {
+      "name": "Iterative flood fill",
+      "description": "Scan cells; on land increment the count, mark it water, and flood its four-neighbor component with an explicit stack.",
+      "time": "O(rc)",
+      "space": "O(rc) worst-case worklist"
+    }
+  ],
+  "walkthrough": [
+    "For rows 110,010,001, the first cell floods the upper-left three-cell component.",
+    "The final bottom-right 1 remains untouched and starts a second island."
+  ],
+  "correctness": "A flood reaches exactly the land connected to its seed by four-neighbor paths and marks all of it. The scan therefore selects one seed per island and cannot count that island again.",
+  "complexity": {
+    "time": "O(rc)",
+    "space": "O(rc) worst-case worklist",
+    "notes": "r,c are grid dimensions. The original grid is changed to water; an explicit stack handles a long snake-shaped island without recursion overflow."
+  },
+  "pitfalls": [
+    "Diagonal contact does not connect islands under this contract.",
+    "Mark on push, not on pop, to avoid duplicate scheduling."
+  ],
+  "variations": [
+    {
+      "name": "Largest island area",
+      "description": "Return the maximum four-connected component size; empty or all-water gives zero. Integer 0/1 grid is consumed.",
+      "intuition": "The same flood accumulates an area rather than merely counting its seed.",
+      "time": "O(rc)",
+      "space": "O(rc)",
+      "code": "def largest_island_area(grid: list[list[int]]) -> int:\n    \"\"\"Return the maximum four-connected component size; empty or all-water gives zero. Integer 0/1 grid is consumed.\"\"\"\n    rows, columns = (len(grid), len(grid[0]) if grid else 0)\n    best = 0\n    for row in range(rows):\n        for column in range(columns):\n            if grid[row][column] != 1:\n                continue\n            grid[row][column] = 0\n            pending = [(row, column)]\n            area = 0\n            while pending:\n                r, c = pending.pop()\n                area += 1\n                for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n                    nr, nc = (r + dr, c + dc)\n                    if 0 <= nr < rows and 0 <= nc < columns and (grid[nr][nc] == 1):\n                        grid[nr][nc] = 0\n                        pending.append((nr, nc))\n            best = max(best, area)\n    return best\n",
+      "example": "[[1,1,0],[0,1,0],[0,0,1]] gives 3.",
+      "codeCpp": "#include <algorithm>\n#include <utility>\n#include <vector>\n\nint largest_island_area(std::vector<std::vector<int>>& grid) {\n    int rows = static_cast<int>(grid.size()), columns = rows ? static_cast<int>(grid[0].size()) : 0;\n    int best = 0;\n    const int directions[5] = {1, 0, -1, 0, 1};\n    for (int row = 0; row < rows; ++row) {\n        for (int column = 0; column < columns; ++column) {\n            if (grid[row][column] != 1)\n                continue;\n            grid[row][column] = 0;\n            std::vector<std::pair<int, int>> pending{{row, column}};\n            int area = 0;\n            while (!pending.empty()) {\n                auto [r, c] = pending.back();\n                pending.pop_back();\n                ++area;\n                for (int direction = 0; direction < 4; ++direction) {\n                    int nr = r + directions[direction], nc = c + directions[direction + 1];\n                    if (nr >= 0 && nr < rows && nc >= 0 && nc < columns && grid[nr][nc] == 1) {\n                        grid[nr][nc] = 0;\n                        pending.emplace_back(nr, nc);\n                    }\n                }\n            }\n            best = std::max(best, area);\n        }\n    }\n    return best;\n}\n",
+      "cppNotes": "r,c are grid dimensions. Land is marked at discovery, counted once on pop, and consumed; worklist can hold O(rc) coordinates.",
+      "codeExplanation": [
+        "The component flood still consumes discovered land, but area resets for each seed and increments on every popped cell.",
+        "Mark on discovery rather than on pop so each node contributes exactly once to its component area.",
+        "After one component’s pending stack empties, update best=max(best,area). Return zero when there are no land seeds, including an empty grid."
+      ],
+      "trace": {
+        "input": "grid=[[1,1,0],[0,0,1]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "seed(0,0)",
+            "Set0; area=0, best=0"
+          ],
+          [
+            "pop(0,0), then discovered(0,1)",
+            "area=2; component finishes; best=2"
+          ],
+          [
+            "seed(1,2)",
+            "Singleton area1; best stays2; scan finishes"
+          ]
+        ],
+        "output": "Return 2; the integer grid is consumed."
+      },
+      "walkthrough": [
+        "seed(0,0): Set0; area=0, best=0",
+        "pop(0,0), then discovered(0,1): area=2; component finishes; best=2",
+        "seed(1,2): Singleton area1; best stays2; scan finishes",
+        "Return 2; the integer grid is consumed."
+      ],
+      "complexityCpp": {
+        "time": "O(rc)",
+        "space": "O(rc)",
+        "notes": "r,c are grid dimensions. Land is marked at discovery, counted once on pop, and consumed; worklist can hold O(rc) coordinates."
+      }
+    },
+    {
+      "name": "Eight-neighbor islands without mutation",
+      "description": "Count components with diagonal adjacency allowed; preserve a string 0/1 grid.",
+      "intuition": "Change the neighborhood and use a visited set instead of erasing source cells.",
+      "time": "O(rc) expected",
+      "space": "O(rc)",
+      "code": "def diagonal_islands(grid: list[list[str]]) -> int:\n    \"\"\"Count components with diagonal adjacency allowed; preserve a string 0/1 grid.\"\"\"\n    rows, columns = (len(grid), len(grid[0]) if grid else 0)\n    seen = set()\n    count = 0\n    for row in range(rows):\n        for column in range(columns):\n            if grid[row][column] != '1' or (row, column) in seen:\n                continue\n            count += 1\n            seen.add((row, column))\n            pending = [(row, column)]\n            while pending:\n                r, c = pending.pop()\n                for dr in (-1, 0, 1):\n                    for dc in (-1, 0, 1):\n                        nr, nc = (r + dr, c + dc)\n                        if 0 <= nr < rows and 0 <= nc < columns and (grid[nr][nc] == '1') and ((nr, nc) not in seen):\n                            seen.add((nr, nc))\n                            pending.append((nr, nc))\n    return count\n",
+      "example": "[[1,0],[0,1]] has one diagonal island.",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nint diagonal_islands(const std::vector<std::vector<char>>& grid) {\n    int rows = static_cast<int>(grid.size()), columns = rows ? static_cast<int>(grid[0].size()) : 0;\n    std::vector<std::vector<bool>> seen(rows, std::vector<bool>(columns, false));\n    int count = 0;\n    for (int row = 0; row < rows; ++row) {\n        for (int column = 0; column < columns; ++column) {\n            if (grid[row][column] != '1' || seen[row][column])\n                continue;\n            ++count;\n            seen[row][column] = true;\n            std::vector<std::pair<int, int>> pending{{row, column}};\n            while (!pending.empty()) {\n                auto [r, c] = pending.back();\n                pending.pop_back();\n                for (int dr = -1; dr <= 1; ++dr) {\n                    for (int dc = -1; dc <= 1; ++dc) {\n                        int nr = r + dr, nc = c + dc;\n                        if (nr >= 0 && nr < rows && nc >= 0 && nc < columns &&\n                            grid[nr][nc] == '1' && !seen[nr][nc]) {\n                            seen[nr][nc] = true;\n                            pending.emplace_back(nr, nc);\n                        }\n                    }\n                }\n            }\n        }\n    }\n    return count;\n}\n",
+      "cppNotes": "r,c are grid dimensions. A value-owned bool matrix provides worst-case O(1) visited access, unlike a hash set; eight offsets plus self are constant work per discovered cell. The char grid is preserved.",
+      "codeExplanation": [
+        "The grid is const and seen stores visited coordinates separately. Row-major seeds increment count only for land not yet seen.",
+        "Explore dr and dc in -1..1, covering diagonal moves as well as cardinal ones. The self-offset is harmless because the current coordinate is already marked seen.",
+        "Set seen before pushing so each land cell is processed once. Diagonal connectivity can merge components separated under the original four-neighbor definition."
+      ],
+      "trace": {
+        "input": "grid=[\"10\",\"01\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "seed(0,0)",
+            "count=1; seen[0][0]=true"
+          ],
+          [
+            "expand(0,0)",
+            "dr=1,dc=1 reaches land(1,1); mark and push it"
+          ],
+          [
+            "expand(1,1), then finish scan",
+            "Both land cells already seen; no second component"
+          ]
+        ],
+        "output": "Return 1; source grid remains [\"10\",\"01\"]."
+      },
+      "walkthrough": [
+        "seed(0,0): count=1; seen[0][0]=true",
+        "expand(0,0): dr=1,dc=1 reaches land(1,1); mark and push it",
+        "expand(1,1), then finish scan: Both land cells already seen; no second component",
+        "Return 1; source grid remains [\"10\",\"01\"]."
+      ],
+      "complexityCpp": {
+        "time": "O(rc)",
+        "space": "O(rc)",
+        "notes": "r,c are grid dimensions. A value-owned bool matrix provides worst-case O(1) visited access, unlike a hash set; eight offsets plus self are constant work per discovered cell. The char grid is preserved."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer. C++ boundary checks additionally include a 10,000-node/cell/course chain to exercise iterative depth safety.",
+  "codeExplanation": [
+    "The row-major scan starts a new island only at a remaining land marker. Increment islands once and immediately change that seed to water.",
+    "pending floods four-neighbor land using a direction array. Mark neighbors when discovered, before pushing them, so multiple neighboring cells cannot schedule the same land twice.",
+    "After a flood, every cell of that component is water. Later scan positions skip it, yielding exactly one count per component while consuming the input grid."
+  ],
+  "trace": {
+    "input": "grid=[\"110\",\"001\"]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "scan(0,0)",
+        "islands=1; mark water; pending=[(0,0)]"
+      ],
+      [
+        "flood component",
+        "Discover(0,1), mark it; component exhausted; top row now000"
+      ],
+      [
+        "scan reaches(1,2)",
+        "New remaining land; islands=2; mark and flood singleton; finish"
+      ]
+    ],
+    "output": "Return 2; grid has become all water."
+  },
+  "complexityCpp": {
+    "time": "O(rc)",
+    "space": "O(rc) worst-case worklist",
+    "notes": "r,c are grid dimensions. Every cell is scanned and each discovered land cell is pushed once because it is marked before enqueue. The input is consumed and an O(rc) worklist replaces recursive flooding."
+  },
+  "cppNotes": "r,c are grid dimensions. Every cell is scanned and each discovered land cell is pushed once because it is marked before enqueue. The input is consumed and an O(rc) worklist replaces recursive flooding."
+}

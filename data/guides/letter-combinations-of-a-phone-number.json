@@ -1,0 +1,181 @@
+{
+  "slug": "letter-combinations-of-a-phone-number",
+  "pattern": "Cartesian product / backtracking",
+  "summary": "Turn independent digit choices into a product of small alphabets, and account for the cost of materializing every answer.",
+  "intuition": [
+    "Each position chooses one letter from its digit; a complete result contains exactly one choice per input digit.",
+    "Do not enumerate arbitrary strings and filter them. Expand only letters allowed at the next digit; every constructed leaf is valid."
+  ],
+  "approaches": [
+    {
+      "name": "Generate and filter",
+      "description": "Enumerate all 26^d lowercase strings of length d, then reject strings whose positions do not match the keypad. Almost all candidates are wasted.",
+      "time": "O(d · 26^d)",
+      "space": "O(d), excluding output"
+    },
+    {
+      "name": "Valid-prefix expansion",
+      "description": "Maintain the list of prefixes. For each digit append each of its keypad letters to every current prefix. This iterative product avoids recursion and emits exactly the valid strings.",
+      "time": "O(d · P)",
+      "space": "O(d · P)"
+    }
+  ],
+  "walkthrough": [
+    "For \"23\", start with the empty prefix. Digit 2 expands it to a, b, c.",
+    "Digit 3 expands a into ad, ae, af, and similarly b and c: nine results."
+  ],
+  "correctness": "After processing i digits, the prefix list contains each valid length-i string exactly once. Appending every permitted next letter preserves validity and covers every possible extension uniquely. The final list is therefore precisely the requested combinations.",
+  "complexity": {
+    "time": "O(d · P)",
+    "space": "O(d · P)",
+    "notes": "d is the number of digits and P is the product of their alphabet sizes (at most 4^d). The bound includes the output strings and Python string copies. The iterative frontier itself can be output-sized; empty input returns [], not [\"\"]."
+  },
+  "pitfalls": [
+    "Digits 0 and 1 have no alphabet under the original contract.",
+    "Returning [\"\"] for empty input changes the specified API."
+  ],
+  "variations": [
+    {
+      "name": "Count without generating",
+      "description": "Return only the number of combinations for digits 2–9; empty input returns 0.",
+      "intuition": "The choices are independent, so multiply alphabet sizes instead of allocating strings.",
+      "time": "O(d) arithmetic operations",
+      "space": "O(1) integer slots; O(d) result bits",
+      "code": "from __future__ import annotations\n\ndef count_keypad(digits: str) -> int:\n    \"\"\"Count results without constructing them.\"\"\"\n    if not digits:\n        return 0\n    count = 1\n    for digit in digits:\n        count *= 4 if digit in '79' else 3\n    return count\n",
+      "example": "\"79\" gives 16 combinations.",
+      "codeCpp": "#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <string>\n\nstd::uint64_t count_keypad(const std::string& digits) {\n    if (digits.empty())\n        return 0;\n    std::uint64_t result = 1;\n    for (char digit : digits) {\n        const std::uint64_t choices = digit == '7' || digit == '9' ? 4 : 3;\n        if (result > std::numeric_limits<std::uint64_t>::max() / choices)\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        result *= choices;\n    }\n    return result;\n}\n",
+      "cppNotes": "d is digit count. uint64_t multiplication is checked; empty input has count zero.",
+      "codeExplanation": [
+        "count_keypad returns zero for empty digits, matching the original enumeration contract.",
+        "choices is four for 7 or 9 and three otherwise; multiplying result counts independent choices without allocating strings.",
+        "The division guard checks uint64_t capacity before multiplication and throws overflow_error rather than returning a wrapped count."
+      ],
+      "trace": {
+        "input": "digits=\"279\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "digit=2",
+            "choices=3; multiply result=1",
+            "result=3"
+          ],
+          [
+            "digit=7",
+            "choices=4; multiply result=3",
+            "result=12"
+          ],
+          [
+            "digit=9",
+            "choices=4; multiply result=12",
+            "result=48; return"
+          ]
+        ],
+        "output": "48"
+      },
+      "walkthrough": [
+        "digit=2; choices=3; multiply result=1; result=3.",
+        "digit=7; choices=4; multiply result=3; result=12.",
+        "digit=9; choices=4; multiply result=12; result=48; return."
+      ],
+      "complexityCpp": {
+        "time": "O(d)",
+        "space": "O(1)",
+        "notes": "d is digit count. uint64_t multiplication is checked; empty input has count zero."
+      }
+    },
+    {
+      "name": "Dictionary words only",
+      "description": "Return the words from a supplied dictionary that exactly match the digit string, preserving dictionary order and duplicates.",
+      "intuition": "Map each candidate letter back to its digit and filter words; no Cartesian product is needed.",
+      "time": "O(W · d)",
+      "space": "O(W · d) output in the worst case; O(d) temporary",
+      "code": "from __future__ import annotations\n\ndef matching_words(digits: str, words: list[str]) -> list[str]:\n    \"\"\"Filter dictionary words against the phone signature.\"\"\"\n    encoding = {letter: digit for digit, letters in zip('23456789', ('abc', 'def', 'ghi', 'jkl', 'mno', 'pqrs', 'tuv', 'wxyz')) for letter in letters}\n    return [word for word in words if len(word) == len(digits) and ''.join((encoding.get(letter, '?') for letter in word)) == digits]\n",
+      "example": "Digits \"23\" and [\"ad\", \"be\", \"cat\"] give [\"ad\", \"be\"].",
+      "codeCpp": "#include <array>\n#include <cstddef>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> matching_words(const std::string& digits,\n                                        const std::vector<std::string>& words) {\n    const std::array<std::string, 8> groups{\"abc\", \"def\",  \"ghi\", \"jkl\",\n                                            \"mno\", \"pqrs\", \"tuv\", \"wxyz\"};\n    std::array<char, 26> encoding{};\n    for (std::size_t group = 0; group < groups.size(); ++group)\n        for (char letter : groups[group])\n            encoding[static_cast<std::size_t>(letter - 'a')] = static_cast<char>('2' + group);\n    std::vector<std::string> result;\n    for (const auto& word : words) {\n        if (word.size() != digits.size())\n            continue;\n        bool matches = true;\n        for (std::size_t index = 0; index < word.size(); ++index) {\n            const char letter = word[index];\n            if (letter < 'a' || letter > 'z' ||\n                encoding[static_cast<std::size_t>(letter - 'a')] != digits[index]) {\n                matches = false;\n                break;\n            }\n        }\n        if (matches)\n            result.push_back(word);\n    }\n    return result;\n}\n",
+      "cppNotes": "W is dictionary size, d digit count, and S total characters in returned words. The fixed 26-entry table is constant auxiliary space; each matching word is copied.",
+      "codeExplanation": [
+        "groups builds encoding, a constant-size lowercase-letter-to-digit table, so matching needs no generated combinations.",
+        "Words of the wrong length are skipped. matches becomes false at the first invalid letter or signature mismatch.",
+        "Each matching word is copied into result in input order; no deduplication occurs, preserving dictionary duplicates."
+      ],
+      "trace": {
+        "input": "digits=\"23\", words=[\"ad\",\"be\",\"cat\"]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "word=ad",
+            "encoding[a]=2 and encoding[d]=3",
+            "result=[ad]"
+          ],
+          [
+            "word=be",
+            "encoding[b]=2 and encoding[e]=3",
+            "result=[ad,be]"
+          ],
+          [
+            "word=cat",
+            "Length 3 differs from digits length 2",
+            "Skip; return [ad,be]"
+          ]
+        ],
+        "output": "[ad,be]"
+      },
+      "walkthrough": [
+        "word=ad; encoding[a]=2 and encoding[d]=3; result=[ad].",
+        "word=be; encoding[b]=2 and encoding[e]=3; result=[ad,be].",
+        "word=cat; Length 3 differs from digits length 2; Skip; return [ad,be]."
+      ],
+      "complexityCpp": {
+        "time": "O(Wd + S)",
+        "space": "O(S)",
+        "notes": "W is dictionary size, d digit count, and S total characters in returned words. The fixed 26-entry table is constant auxiliary space; each matching word is copied."
+      }
+    }
+  ],
+  "testNotes": "Checks empty input, a three-letter key, four-letter keys and distinct two-key outputs; variations check product counts and dictionary filtering. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "d is digit count; P is the product of keypad group sizes. Prefix string copies and both live expansion layers are included.",
+  "codeExplanation": [
+    "keypad maps each digit to its possible letters; the empty-input guard prevents returning a single empty combination.",
+    "prefixes contains exactly the strings for the digits already consumed. For each prefix, expanded appends every letter of the next keypad group.",
+    "Moving expanded into prefixes discards the previous layer after all its extensions are built; returning the final layer produces every choice sequence once."
+  ],
+  "trace": {
+    "input": "digits=\"23\"",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Initial",
+        "prefixes starts with the empty string",
+        "prefixes=[\"\"]"
+      ],
+      [
+        "digit=2",
+        "Append a, b and c to each prefix",
+        "prefixes=[a,b,c]"
+      ],
+      [
+        "digit=3",
+        "Append d, e and f to each of a,b,c",
+        "prefixes=[ad,ae,af,bd,be,bf,cd,ce,cf]; stop"
+      ]
+    ],
+    "output": "[ad,ae,af,bd,be,bf,cd,ce,cf]"
+  },
+  "complexityCpp": {
+    "time": "O(dP)",
+    "space": "O(dP)",
+    "notes": "d is digit count; P is the product of keypad group sizes. Prefix string copies and both live expansion layers are included."
+  }
+}

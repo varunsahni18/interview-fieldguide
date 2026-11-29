@@ -1,0 +1,352 @@
+{
+  "minimum-number-of-arrows-to-burst-balloons": [
+    "auto points=std::vector<std::vector<int>>{{10,16},{2,8},{1,6},{7,12}}; check(Solution().findMinArrowShots(points)==2);",
+    "auto points=std::vector<std::vector<int>>{{1,2},{2,3}}; check(Solution().findMinArrowShots(points)==1);",
+    "auto points=std::vector<std::vector<int>>{}; check(Solution().findMinArrowShots(points)==0);",
+    "check(arrow_positions({{1,2},{2,3},{4,5}})==std::vector<int>{2,5});",
+    "check(minimum_removals({{1,3},{2,4},{3,5}})==1);"
+  ],
+  "valid-parentheses": [
+    "check(Solution().isValid(\"([{}])\"));",
+    "check(!Solution().isValid(\"([)]\"));",
+    "check(!Solution().isValid(\"(\") && Solution().isValid(\"\"));",
+    "check(minimum_additions(\"()))((\")==4);",
+    "check(longest_valid_parentheses(\")()())\")==4);"
+  ],
+  "simplify-path": [
+    "check(Solution().simplifyPath(\"/a/./b/../../c/\")==\"/c\");",
+    "check(Solution().simplifyPath(\"/../../\")==\"/\");",
+    "check(Solution().simplifyPath(\"/...//x/../\")==\"/...\");",
+    "check(normalize_relative(\"../../a/../b\")==\"../../b\");",
+    "check(resolve_path(\"/a/b\",\"../c\")==\"/a/c\");"
+  ],
+  "min-stack": [
+    "MinStack s; s.push(-2); s.push(0); s.push(-3); check(s.getMin()==-3); s.pop(); check(s.top()==0 && s.getMin()==-2);",
+    "MinStack s; s.push(2); s.push(2); s.pop(); check(s.getMin()==2);",
+    "MinStack s; s.push(9); s.pop(); s.push(-7); check(s.top()==-7 && s.getMin()==-7);",
+    "MinMaxStack s; for(int value : {3,1,5}) s.push(value); check(s.minimum()==1 && s.maximum()==5);",
+    "MinQueue q; for(int value : {3,1,2}) q.enqueue(value); check(q.dequeue()==3 && q.minimum()==1);"
+  ],
+  "evaluate-reverse-polish-notation": [
+    "auto t=std::vector<std::string>{\"2\",\"1\",\"+\",\"3\",\"*\"}; check(Solution().evalRPN(t)==9);",
+    "auto t=std::vector<std::string>{\"-7\",\"3\",\"/\"}; check(Solution().evalRPN(t)==-2);",
+    "auto t=std::vector<std::string>{\"42\"}; check(Solution().evalRPN(t)==42);",
+    "check(evaluate_variables({\"x\",\"2\",\"*\"},{{\"x\",7}})==14);",
+    "check(postfix_to_infix({\"2\",\"1\",\"+\",\"3\",\"*\"})==\"((2+1)*3)\");"
+  ],
+  "basic-calculator": [
+    "check(Solution().calculate(\"1-(2-3)\")==2);",
+    "check(Solution().calculate(\"-(3+(4-2))\")==-5);",
+    "check(Solution().calculate(\" 42 \")==42);",
+    "check(calculate_with_variables(\"1-(x+y)\",{{\"x\",-3},{\"y\",5}})==-1);",
+    "check(calculate_precedence(\"3+5 / 2\")==5);"
+  ],
+  "linked-list-cycle": [
+    "auto h=makeList<ListNode>({3,2,0,-4}); h->next->next->next->next=h->next; check(Solution().hasCycle(h));",
+    "check(!Solution().hasCycle(makeList<ListNode>({1,1,1})));",
+    "auto h=makeList<ListNode>({7}); h->next=h; check(Solution().hasCycle(h) && !Solution().hasCycle(nullptr));",
+    "auto h=makeList<ListNode>({1,2,3}); h->next->next->next=h->next; check(cycle_entry(h)==h->next);",
+    "auto h=makeList<ListNode>({1,2,3}); h->next->next->next=h->next; check(cycle_length(h)==2);"
+  ],
+  "add-two-numbers": [
+    "auto r=Solution().addTwoNumbers(makeList<ListNode>({2,4,3}),makeList<ListNode>({5,6,4})); check(values(r)==std::vector<int>{7,0,8}); destroyList(r);",
+    "auto r=Solution().addTwoNumbers(makeList<ListNode>({9,9}),makeList<ListNode>({1})); check(values(r)==std::vector<int>{0,0,1}); destroyList(r);",
+    "auto r=Solution().addTwoNumbers(makeList<ListNode>({0}),makeList<ListNode>({0})); check(values(r)==std::vector<int>{0}); destroyList(r);",
+    "auto r=add_in_base(makeList<ListNode>({1,1}),makeList<ListNode>({1}),2); check(values(r)==std::vector<int>{0,0,1}); destroyList(r);",
+    "auto r=add_forward(makeList<ListNode>({7,2,4,3}),makeList<ListNode>({5,6,4})); check(values(r)==std::vector<int>{7,8,0,7}); destroyList(r);"
+  ],
+  "merge-two-sorted-lists": [
+    "check(values(Solution().mergeTwoLists(makeList<ListNode>({1,2,4}),makeList<ListNode>({1,3,4})))==std::vector<int>{1,1,2,3,4,4});",
+    "check(values(Solution().mergeTwoLists(nullptr,makeList<ListNode>({0})))==std::vector<int>{0});",
+    "check(Solution().mergeTwoLists(nullptr,nullptr)==nullptr);",
+    "auto a=makeList<ListNode>({1,3}); auto b=makeList<ListNode>({2,4}); auto r=merge_copy(a,b); check(values(r)==std::vector<int>{1,2,3,4} && values(a)==std::vector<int>{1,3} && r!=a); destroyList(r);",
+    "check(sorted_intersection(makeList<ListNode>({1,2,2,4}),makeList<ListNode>({2,2,3}))==std::vector<int>{2});"
+  ],
+  "copy-list-with-random-pointer": [
+    "auto a=fixture<Node>(7); auto b=fixture<Node>(13); a->next=b; b->random=a; auto c=Solution().copyRandomList(a); check(c!=a && c->val==7 && c->next->val==13 && c->next->random==c && a->next==b); destroyList(c);",
+    "auto a=fixture<Node>(1); a->random=a; auto c=Solution().copyRandomList(a); check(c->random==c && a->random==a); destroyList(c);",
+    "check(Solution().copyRandomList(nullptr)==nullptr);",
+    "auto a=fixture<Node>(2); a->random=a; auto c=copy_without_mutation(a); check(c!=a && c->random==c && a->next==nullptr); destroyList(c);",
+    "auto a=fixture<Node>(1); auto b=fixture<Node>(2); a->next=b; b->next=a; auto c=copy_pointer_graph(a); check(c!=a && c->next->next==c); auto second=c->next; delete c; delete second;"
+  ],
+  "reverse-linked-list-ii": [
+    "assert_check(values(Solution().reverseBetween(makeList<ListNode>({1,2,3,4,5}),2,4))==std::vector<int>{1,4,3,2,5});",
+    "assert_check(values(Solution().reverseBetween(makeList<ListNode>({1,2}),1,2))==std::vector<int>{2,1});",
+    "assert_check(values(Solution().reverseBetween(makeList<ListNode>({5}),1,1))==std::vector<int>{5});",
+    "assert_check(values(reverse_all(makeList<ListNode>({1,2,3})))==std::vector<int>{3,2,1});",
+    "assert_check(values(reverse_prefix(makeList<ListNode>({1,2,3,4}),3))==std::vector<int>{3,2,1,4});"
+  ],
+  "reverse-nodes-in-k-group": [
+    "assert_check(values(Solution().reverseKGroup(makeList<ListNode>({1,2,3,4,5}),2))==std::vector<int>{2,1,4,3,5});",
+    "assert_check(values(Solution().reverseKGroup(makeList<ListNode>({1,2}),3))==std::vector<int>{1,2});",
+    "assert_check(values(Solution().reverseKGroup(makeList<ListNode>({1}),1))==std::vector<int>{1});",
+    "assert_check(values(reverse_all_groups(makeList<ListNode>({1,2,3,4,5}),3))==std::vector<int>{3,2,1,5,4});",
+    "assert_check(values(swap_pairs(makeList<ListNode>({1,2,3})))==std::vector<int>{2,1,3});"
+  ],
+  "remove-nth-node-from-end-of-list": [
+    "assert_check(values(Solution().removeNthFromEnd(makeList<ListNode>({1,2,3,4,5}),2))==std::vector<int>{1,2,3,5});",
+    "assert_check(Solution().removeNthFromEnd(makeList<ListNode>({1}),1)==nullptr);",
+    "assert_check(values(Solution().removeNthFromEnd(makeList<ListNode>({1,2}),2))==std::vector<int>{2});",
+    "auto head=makeList<ListNode>({1,2,3}); assert_check(kth_from_end(head,2)==head->next);",
+    "assert_check(values(remove_value(makeList<ListNode>({2,2,1,2}),2))==std::vector<int>{1});"
+  ],
+  "remove-duplicates-from-sorted-list-ii": [
+    "assert_check(values(Solution().deleteDuplicates(makeList<ListNode>({1,2,3,3,4,4,5})))==std::vector<int>{1,2,5});",
+    "assert_check(Solution().deleteDuplicates(makeList<ListNode>({1,1,1}))==nullptr);",
+    "assert_check(values(Solution().deleteDuplicates(makeList<ListNode>({1,2})))==std::vector<int>{1,2});",
+    "assert_check(values(keep_one(makeList<ListNode>({1,1,2,3,3})))==std::vector<int>{1,2,3});",
+    "assert_check(values(keep_frequency(makeList<ListNode>({1,1,2,3,3,3}),2))==std::vector<int>{1,1});"
+  ],
+  "rotate-list": [
+    "assert_check(values(Solution().rotateRight(makeList<ListNode>({1,2,3,4,5}),2))==std::vector<int>{4,5,1,2,3});",
+    "assert_check(values(Solution().rotateRight(makeList<ListNode>({1,2}),100))==std::vector<int>{1,2});",
+    "assert_check(Solution().rotateRight(nullptr,3)==nullptr);",
+    "assert_check(values(rotate_left(makeList<ListNode>({1,2,3,4}),1))==std::vector<int>{2,3,4,1});",
+    "auto parts=split_parts(makeList<ListNode>({1,2,3,4,5}),3); assert_check(parts.size()==3 && values(parts[0])==std::vector<int>{1,2} && values(parts[1])==std::vector<int>{3,4} && values(parts[2])==std::vector<int>{5});"
+  ],
+  "partition-list": [
+    "assert_check(values(Solution().partition(makeList<ListNode>({1,4,3,2,5,2}),3))==std::vector<int>{1,2,2,4,3,5});",
+    "assert_check(values(Solution().partition(makeList<ListNode>({3,4}),2))==std::vector<int>{3,4});",
+    "assert_check(Solution().partition(nullptr,0)==nullptr);",
+    "assert_check(values(partition_three(makeList<ListNode>({3,1,2,3,2}),2))==std::vector<int>{1,2,2,3,3});",
+    "assert_check(values(odd_even_positions(makeList<ListNode>({1,2,3,4,5})))==std::vector<int>{1,3,5,2,4});"
+  ],
+  "lru-cache": [
+    "LRUCache c(2); c.put(1,1); c.put(2,2); assert_check(c.get(1)==1); c.put(3,3); assert_check(c.get(2)==-1);",
+    "LRUCache c(1); c.put(1,1); c.put(1,7); assert_check(c.get(1)==7); c.put(2,2); assert_check(c.get(1)==-1);",
+    "LRUCache c(0); c.put(1,1); assert_check(c.get(1)==-1);",
+    "ResizableLRU c(2); c.put(1,1); c.put(2,2); c.resize(1); assert_check(c.get(1)==-1 && c.get(2)==2);",
+    "FIFOCache c(2); c.put(1,1); c.put(2,2); c.get(1); c.put(3,3); assert_check(c.get(1)==-1 && c.get(2)==2);"
+  ],
+  "maximum-depth-of-binary-tree": [
+    "assert_check(Solution().maxDepth(makeTree<TreeNode>({3,9,20,N,N,15,7}))==3);",
+    "assert_check(Solution().maxDepth(nullptr)==0);",
+    "assert_check(Solution().maxDepth(makeTree<TreeNode>({1,N,2,N,3}))==3);",
+    "assert_check(minimum_depth(makeTree<TreeNode>({1,2,3,4}))==2);",
+    "assert_check(tree_diameter(makeTree<TreeNode>({1,2,3,4,5}))==3);"
+  ],
+  "same-tree": [
+    "assert_check(Solution().isSameTree(makeTree<TreeNode>({1,2,3}),makeTree<TreeNode>({1,2,3})));",
+    "assert_check(!Solution().isSameTree(makeTree<TreeNode>({1,2}),makeTree<TreeNode>({1,N,2})));",
+    "assert_check(Solution().isSameTree(nullptr,nullptr) && !Solution().isSameTree(makeTree<TreeNode>({1}),nullptr));",
+    "assert_check(same_shape(makeTree<TreeNode>({1,2}),makeTree<TreeNode>({9,8})));",
+    "assert_check(contains_subtree(makeTree<TreeNode>({3,4,5,1,2}),makeTree<TreeNode>({4,1,2})));"
+  ],
+  "invert-binary-tree": [
+    "assert_check(levels(Solution().invertTree(makeTree<TreeNode>({4,2,7,1,3,6,9})))==std::vector<std::optional<int>>{4,7,2,9,6,3,1});",
+    "assert_check(Solution().invertTree(nullptr)==nullptr);",
+    "auto r=makeTree<TreeNode>({1,2}); assert_check(Solution().invertTree(r)==r && levels(r)==std::vector<std::optional<int>>{1,N,2});",
+    "auto r=makeTree<TreeNode>({1,2,3}); auto c=mirrored_copy(r); assert_check(levels(c)==std::vector<std::optional<int>>{1,3,2} && levels(r)==std::vector<std::optional<int>>{1,2,3} && c!=r); destroyTree(c);",
+    "assert_check(are_mirrors(makeTree<TreeNode>({1,2,3}),makeTree<TreeNode>({1,3,2})));"
+  ],
+  "symmetric-tree": [
+    "assert_check(Solution().isSymmetric(makeTree<TreeNode>({1,2,2,3,4,4,3})));",
+    "assert_check(!Solution().isSymmetric(makeTree<TreeNode>({1,2,2,N,3,N,3})));",
+    "assert_check(Solution().isSymmetric(nullptr) && Solution().isSymmetric(makeTree<TreeNode>({1})));",
+    "assert_check(symmetric_shape(makeTree<TreeNode>({1,2,9})));",
+    "assert_check(symmetry_value_edits(makeTree<TreeNode>({1,2,3}))==1);"
+  ],
+  "construct-binary-tree-from-preorder-and-inorder-traversal": [
+    "std::vector<int> pre{3,9,20,15,7}, in{9,3,15,20,7}; auto r=Solution().buildTree(pre,in); assert_check(levels(r)==std::vector<std::optional<int>>{3,9,20,N,N,15,7}); destroyTree(r);",
+    "std::vector<int> pre{1,2,3},in{1,2,3}; auto r=Solution().buildTree(pre,in); assert_check(levels(r)==std::vector<std::optional<int>>{1,N,2,N,3}); destroyTree(r);",
+    "std::vector<int> empty; assert_check(Solution().buildTree(empty,empty)==nullptr);",
+    "assert_check(recovered_postorder({1,2,3},{2,1,3})==std::vector<int>{2,3,1});",
+    "assert_check(reconstruction_signature({1,2},{2,1})==std::vector<std::optional<int>>{1,2,N,N,N});"
+  ],
+  "construct-binary-tree-from-inorder-and-postorder-traversal": [
+    "std::vector<int> in{9,3,15,20,7},post{9,15,7,20,3}; auto r=Solution().buildTree(in,post); assert_check(levels(r)==std::vector<std::optional<int>>{3,9,20,N,N,15,7}); destroyTree(r);",
+    "std::vector<int> in{1,2,3},post{3,2,1}; auto r=Solution().buildTree(in,post); assert_check(levels(r)==std::vector<std::optional<int>>{1,N,2,N,3}); destroyTree(r);",
+    "std::vector<int> empty; assert_check(Solution().buildTree(empty,empty)==nullptr);",
+    "assert_check(recovered_preorder({2,1,3},{2,3,1})==std::vector<int>{1,2,3});",
+    "assert_check(reconstructed_height({1,2,3},{3,2,1})==3);"
+  ],
+  "populating-next-right-pointers-in-each-node-ii": [
+    "auto r=makeTree<Node>({1,2,3,4,5,N,7}); Solution().connect(r); assert_check(r->left->next==r->right && r->left->right->next==r->right->right && r->right->right->next==nullptr);",
+    "assert_check(Solution().connect(nullptr)==nullptr);",
+    "auto r=makeTree<Node>({1}); r->next=r; assert_check(Solution().connect(r)->next==nullptr);",
+    "assert_check(horizontal_levels(makeTree<Node>({1,2,3,4,N,N,7}))==std::vector<std::vector<int>>{{1},{2,3},{4,7}});",
+    "auto r=connect_circular(makeTree<Node>({1,2,3})); assert_check(r->next==r && r->left->next==r->right && r->right->next==r->left);"
+  ],
+  "flatten-binary-tree-to-linked-list": [
+    "auto r=makeTree<TreeNode>({1,2,5,3,4,N,6}); Solution().flatten(r); assert_check(chain(r)==std::vector<int>{1,2,3,4,5,6});",
+    "Solution().flatten(nullptr); assert_check(true);",
+    "auto r=makeTree<TreeNode>({1,2,N,3}); Solution().flatten(r); assert_check(chain(r)==std::vector<int>{1,2,3});",
+    "auto r=makeTree<TreeNode>({1,2,3}); auto c=flattened_copy(r); assert_check(chain(c)==std::vector<int>{1,2,3} && levels(r)==std::vector<std::optional<int>>{1,2,3} && c!=r); destroyTree(c);",
+    "assert_check(chain(flatten_inorder(makeTree<TreeNode>({2,1,3})))==std::vector<int>{1,2,3});"
+  ],
+  "path-sum": [
+    "assert_check(Solution().hasPathSum(makeTree<TreeNode>({5,4,8,11,N,13,4,7,2,N,N,N,1}),22));",
+    "assert_check(!Solution().hasPathSum(makeTree<TreeNode>({1,2}),1));",
+    "assert_check(!Solution().hasPathSum(nullptr,0) && Solution().hasPathSum(makeTree<TreeNode>({-2,N,-3}),-5));",
+    "assert_check(matching_paths(makeTree<TreeNode>({1,2,3}),3)==std::vector<std::vector<int>>{{1,2}});",
+    "assert_check(count_downward_paths(makeTree<TreeNode>({1,1,1}),1)==3);"
+  ],
+  "sum-root-to-leaf-numbers": [
+    "assert_check(Solution().sumNumbers(makeTree<TreeNode>({1,2,3}))==25);",
+    "assert_check(Solution().sumNumbers(makeTree<TreeNode>({4,9,0,5,1}))==1026);",
+    "assert_check(Solution().sumNumbers(nullptr)==0 && Solution().sumNumbers(makeTree<TreeNode>({0}))==0);",
+    "assert_check(sum_in_base(makeTree<TreeNode>({1,0,1}),2)==5);",
+    "assert_check(sum_modulo(makeTree<TreeNode>({1,2,3}),7)==4);"
+  ],
+  "binary-tree-maximum-path-sum": [
+    "assert_check(Solution().maxPathSum(makeTree<TreeNode>({-10,9,20,N,N,15,7}))==42);",
+    "assert_check(Solution().maxPathSum(makeTree<TreeNode>({-3}))==-3);",
+    "assert_check(Solution().maxPathSum(makeTree<TreeNode>({2,-1}))==2);",
+    "assert_check(maximum_root_leaf(makeTree<TreeNode>({-1,-2,-3}))==-3);",
+    "assert_check(maximum_downward(makeTree<TreeNode>({-10,9,20,N,N,15,7}))==35);"
+  ],
+  "binary-search-tree-iterator": [
+    "BSTIterator i(makeTree<TreeNode>({7,3,15,N,N,9,20})); std::vector<int> result; while(i.hasNext()) result.push_back(i.next()); assert_check(result==std::vector<int>{3,7,9,15,20});",
+    "BSTIterator i(nullptr); assert_check(!i.hasNext());",
+    "BSTIterator i(makeTree<TreeNode>({1})); assert_check(i.hasNext() && i.next()==1 && !i.hasNext());",
+    "ReverseBSTIterator i(makeTree<TreeNode>({2,1,3})); assert_check(i.next()==3 && i.next()==2 && i.next()==1 && !i.hasNext());",
+    "RangeBSTIterator i(makeTree<TreeNode>({4,2,6,1,3,5,7}),3,5); std::vector<int> result; while(i.hasNext()) result.push_back(i.next()); assert_check(result==std::vector<int>{3,4,5});"
+  ],
+  "count-complete-tree-nodes": [
+    "assert_check(Solution().countNodes(makeTree<TreeNode>({1,2,3,4,5,6}))==6);",
+    "assert_check(Solution().countNodes(makeTree<TreeNode>({1}))==1);",
+    "assert_check(Solution().countNodes(nullptr)==0 && Solution().countNodes(makeTree<TreeNode>({1,2,3,4,5,6,7}))==7);",
+    "assert_check(count_arbitrary(makeTree<TreeNode>({1,N,2,N,3}))==3);",
+    "assert_check(is_complete(makeTree<TreeNode>({1,2,3,4,5,6})) && !is_complete(makeTree<TreeNode>({1,N,2})));"
+  ],
+  "lowest-common-ancestor-of-a-binary-tree": [
+    "auto r=makeTree<TreeNode>({3,5,1,6,2,0,8}); assert_check(Solution().lowestCommonAncestor(r,r->left,r->right)==r);",
+    "auto r=makeTree<TreeNode>({1,2}); assert_check(Solution().lowestCommonAncestor(r,r,r->left)==r);",
+    "auto r=makeTree<TreeNode>({1}); assert_check(Solution().lowestCommonAncestor(r,r,r)==r);",
+    "auto r=makeTree<TreeNode>({1,2,3}); TreeNode absent(2); assert_check(optional_lca(r,r->left,&absent)==nullptr && optional_lca(r,r->left,r->right)==r);",
+    "auto r=makeTree<TreeNode>({1,2,3,4}); assert_check(node_distance(r,r->left->left,r->right)==3);"
+  ],
+  "binary-tree-right-side-view": [
+    "assert_check(Solution().rightSideView(makeTree<TreeNode>({1,2,3,N,5,N,4}))==std::vector<int>{1,3,4});",
+    "assert_check(Solution().rightSideView(nullptr).empty());",
+    "assert_check(Solution().rightSideView(makeTree<TreeNode>({1,2,N,3}))==std::vector<int>{1,2,3});",
+    "assert_check(left_side_view(makeTree<TreeNode>({1,2,3,N,5,N,4}))==std::vector<int>{1,2,5});",
+    "assert_check(level_maxima(makeTree<TreeNode>({-1,-2,-3}))==std::vector<int>{-1,-2});"
+  ],
+  "average-of-levels-in-binary-tree": [
+    "assert_check(Solution().averageOfLevels(makeTree<TreeNode>({3,9,20,N,N,15,7}))==std::vector<double>{3,14.5,11});",
+    "assert_check(Solution().averageOfLevels(nullptr).empty());",
+    "assert_check(Solution().averageOfLevels(makeTree<TreeNode>({2147483647,2147483647,2147483647}))==std::vector<double>{2147483647,2147483647});",
+    "assert_check(level_sums(makeTree<TreeNode>({1,2,3,4}))==std::vector<long long>{1,5,4});",
+    "assert_check(maximum_sum_level(makeTree<TreeNode>({5,2,3}))==1 && maximum_sum_level(nullptr)==0);"
+  ],
+  "binary-tree-level-order-traversal": [
+    "assert_check(Solution().levelOrder(makeTree<TreeNode>({3,9,20,N,N,15,7}))==std::vector<std::vector<int>>{{3},{9,20},{15,7}});",
+    "assert_check(Solution().levelOrder(nullptr).empty());",
+    "assert_check(Solution().levelOrder(makeTree<TreeNode>({1,N,2}))==std::vector<std::vector<int>>{{1},{2}});",
+    "assert_check(bottom_up_levels(makeTree<TreeNode>({1,2,3,4}))==std::vector<std::vector<int>>{{4},{2,3},{1}});",
+    "assert_check(values_at_depth(makeTree<TreeNode>({1,2,3,4}),1)==std::vector<int>{2,3} && values_at_depth(nullptr,0).empty());"
+  ],
+  "binary-tree-zigzag-level-order-traversal": [
+    "assert_check(Solution().zigzagLevelOrder(makeTree<TreeNode>({3,9,20,N,N,15,7}))==std::vector<std::vector<int>>{{3},{20,9},{15,7}});",
+    "assert_check(Solution().zigzagLevelOrder(nullptr).empty());",
+    "assert_check(Solution().zigzagLevelOrder(makeTree<TreeNode>({1,2,N,3}))==std::vector<std::vector<int>>{{1},{2},{3}});",
+    "assert_check(right_first_zigzag(makeTree<TreeNode>({1,2,3,4,5,6,7}))==std::vector<std::vector<int>>{{1},{2,3},{7,6,5,4}});",
+    "assert_check(flat_zigzag(makeTree<TreeNode>({1,2,3,4}))==std::vector<int>{1,3,2,4});"
+  ],
+  "minimum-absolute-difference-in-bst": [
+    "assert_check(Solution().getMinimumDifference(makeTree<TreeNode>({4,2,6,1,3}))==1);",
+    "assert_check(Solution().getMinimumDifference(makeTree<TreeNode>({1,N,8}))==7);",
+    "assert_check(Solution().getMinimumDifference(makeTree<TreeNode>({100,0,1000,N,90}))==10);",
+    "assert_check(arbitrary_minimum_gap(makeTree<TreeNode>({10,30,12}))==2);",
+    "assert_check(closest_value(makeTree<TreeNode>({4,2,6,1,3}),3.5)==3);"
+  ],
+  "kth-smallest-element-in-a-bst": [
+    "assert_check(Solution().kthSmallest(makeTree<TreeNode>({3,1,4,N,2}),2)==2);",
+    "assert_check(Solution().kthSmallest(makeTree<TreeNode>({1}),1)==1);",
+    "assert_check(Solution().kthSmallest(makeTree<TreeNode>({3,1,4,N,2}),4)==4);",
+    "assert_check(kth_largest(makeTree<TreeNode>({3,1,4,N,2}),2)==3);",
+    "assert_check(rank_less_than(makeTree<TreeNode>({3,1,4,N,2}),3)==2);"
+  ],
+  "validate-binary-search-tree": [
+    "assert_check(Solution().isValidBST(makeTree<TreeNode>({2,1,3})));",
+    "assert_check(!Solution().isValidBST(makeTree<TreeNode>({5,1,4,N,N,3,6})));",
+    "assert_check(Solution().isValidBST(nullptr) && !Solution().isValidBST(makeTree<TreeNode>({2,2,3})));",
+    "assert_check(valid_duplicates_right(makeTree<TreeNode>({2,1,2})) && !valid_duplicates_right(makeTree<TreeNode>({2,2,3})));",
+    "assert_check(first_bst_violation(makeTree<TreeNode>({5,1,4,N,N,3,6}))==std::make_optional(std::make_pair(5,3)));"
+  ],
+  "number-of-islands": [
+    "auto g=std::vector<std::vector<char>>{{'1','1','0'},{'0','0','1'}}; assert_check(Solution().numIslands(g)==2 && g[0][0]=='0');",
+    "std::vector<std::vector<char>> g; assert_check(Solution().numIslands(g)==0);",
+    "auto g=std::vector<std::vector<char>>{{'1','1','1'}}; assert_check(Solution().numIslands(g)==1);",
+    "auto g=std::vector<std::vector<int>>{{1,1,0},{0,0,1}}; assert_check(largest_island_area(g)==2);",
+    "auto g=std::vector<std::vector<char>>{{'1','0'},{'0','1'}}; assert_check(diagonal_islands(g)==1 && g[0][0]=='1');"
+  ],
+  "surrounded-regions": [
+    "auto b=std::vector<std::vector<char>>{{'X','X','X'},{'X','O','X'},{'X','X','X'}}; Solution().solve(b); assert_check(b[1][1]=='X');",
+    "auto b=std::vector<std::vector<char>>{{'O','O'}}; Solution().solve(b); assert_check(b[0][0]=='O' && b[0][1]=='O');",
+    "std::vector<std::vector<char>> b; Solution().solve(b); assert_check(b.empty());",
+    "auto b=std::vector<std::vector<char>>{{'X','X','X'},{'X','O','X'},{'X','X','X'}}; assert_check(captured_cell_count(b)==1 && b[1][1]=='O');",
+    "assert_check(enclave_land_count({{0,0,0},{0,1,0},{0,0,0}})==1);"
+  ],
+  "clone-graph": [
+    "Node a(1),b(2); a.neighbors={&b}; b.neighbors={&a}; auto c=Solution().cloneGraph(&a); assert_check(c!=&a && c->neighbors[0]!=&b && c->neighbors[0]->neighbors[0]==c); destroyGraph(c);",
+    "assert_check(Solution().cloneGraph(nullptr)==nullptr);",
+    "Node a(7); a.neighbors={&a}; auto c=Solution().cloneGraph(&a); assert_check(c->neighbors[0]==c); destroyGraph(c);",
+    "Node a(1),b(2); a.neighbors={&b}; auto c=clone_roots({&a,&b,nullptr}); assert_check(c[0]->neighbors[0]==c[1] && c[2]==nullptr); destroyGraph(c[0]);",
+    "Node a(1),b(2); a.neighbors={&b}; auto c=clone_allowed(&a,{&a}); assert_check(c && c->neighbors.empty() && clone_allowed(&b,{&a})==nullptr); destroyGraph(c);"
+  ],
+  "evaluate-division": [
+    "std::vector<std::vector<std::string>> e{{\"a\",\"b\"},{\"b\",\"c\"}},q{{\"a\",\"c\"},{\"b\",\"a\"},{\"x\",\"x\"}}; std::vector<double> v{2,3}; auto r=Solution().calcEquation(e,v,q); assert_check(std::abs(r[0]-6)<1e-9 && std::abs(r[1]-.5)<1e-9 && r[2]==-1);",
+    "RatioUnionFind r; r.add_equation(\"a\",\"b\",2); assert_check(r.ratio(\"a\",\"a\")==1 && r.ratio(\"a\",\"x\")==-1);",
+    "RatioUnionFind r; r.add_equation(\"a\",\"b\",2); r.add_equation(\"c\",\"d\",4); r.add_equation(\"b\",\"d\",3); assert_check(std::abs(r.ratio(\"a\",\"c\")-1.5)<1e-9);",
+    "assert_check(online_ratios({{\"query\",\"a\",\"b\",0},{\"add\",\"a\",\"b\",2},{\"query\",\"a\",\"b\",0}})==std::vector<double>{-1,2});",
+    "assert_check(!equations_consistent({{\"a\",\"b\",2},{\"b\",\"c\",3},{\"a\",\"c\",7}}) && equations_consistent({{\"a\",\"b\",2},{\"b\",\"c\",3},{\"a\",\"c\",6}}));"
+  ],
+  "course-schedule": [
+    "std::vector<std::vector<int>> p{{1,0}}; assert_check(Solution().canFinish(2,p));",
+    "std::vector<std::vector<int>> p{{1,0},{0,1}}; assert_check(!Solution().canFinish(2,p));",
+    "std::vector<std::vector<int>> p; assert_check(Solution().canFinish(4,p));",
+    "assert_check(minimum_semesters(4,{{2,0},{2,1},{3,2}})==3 && minimum_semesters(2,{{1,0},{0,1}})==-1);",
+    "assert_check(course_completion_time({3,2,5,4},{{2,0},{2,1},{3,2}})==12);"
+  ],
+  "course-schedule-ii": [
+    "std::vector<std::vector<int>> p{{1,0},{2,0},{3,1},{3,2}}; assert_check(Solution().findOrder(4,p)==std::vector<int>{0,1,2,3});",
+    "std::vector<std::vector<int>> p{{0,1},{1,0}}; assert_check(Solution().findOrder(2,p).empty());",
+    "std::vector<std::vector<int>> p; assert_check(Solution().findOrder(1,p)==std::vector<int>{0});",
+    "assert_check(lexical_course_order(4,{{1,0},{3,1}})==std::vector<int>{0,1,2,3});",
+    "assert_check(unique_course_order(3,{{1,0},{2,1}}) && !unique_course_order(3,{{1,0},{2,0}}));"
+  ],
+  "snakes-and-ladders": [
+    "std::vector<std::vector<int>> b{{-1,-1},{-1,-1}}; assert_check(Solution().snakesAndLadders(b)==1);",
+    "std::vector<std::vector<int>> b(3,std::vector<int>(3,-1)); assert_check(Solution().snakesAndLadders(b)==2);",
+    "std::vector<std::vector<int>> b{{1,1},{-1,1}}; assert_check(Solution().snakesAndLadders(b)==-1);",
+    "assert_check(track_throws(10,{{2,8}},2)==2 && track_throws(1,{},2)==0);",
+    "assert_check(shortest_track_route(10,{{2,8}})==std::vector<int>{1,8,10});"
+  ],
+  "minimum-genetic-mutation": [
+    "std::vector<std::string> b{\"AACCGGTA\",\"AACCGCTA\",\"AAACGGTA\"}; assert_check(Solution().minMutation(\"AACCGGTT\",\"AAACGGTA\",b)==2);",
+    "std::vector<std::string> b; assert_check(Solution().minMutation(\"AACCGGTT\",\"AACCGGTA\",b)==-1);",
+    "std::vector<std::string> b; assert_check(Solution().minMutation(\"AACCGGTT\",\"AACCGGTT\",b)==0);",
+    "assert_check(mutation_sequence(\"AAA\",\"ACC\",{\"AAC\",\"ACC\"})==std::vector<std::string>{\"AAA\",\"AAC\",\"ACC\"});",
+    "std::map<std::pair<char,char>,int> c; for(char a:std::string(\"ACGT\")) for(char b:std::string(\"ACGT\")) if(a!=b) c[{a,b}]=1; c[{'A','C'}]=5; assert_check(minimum_mutation_cost(\"A\",\"C\",{\"G\",\"C\"},c)==2);"
+  ],
+  "word-ladder": [
+    "std::vector<std::string> w{\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"}; assert_check(Solution().ladderLength(\"hit\",\"cog\",w)==5);",
+    "std::vector<std::string> w{\"hot\"}; assert_check(Solution().ladderLength(\"hit\",\"cog\",w)==0);",
+    "std::vector<std::string> w; assert_check(Solution().ladderLength(\"hit\",\"hit\",w)==1);",
+    "auto p=word_ladder_path(\"hit\",\"cog\",{\"hot\",\"dot\",\"dog\",\"cog\"}); assert_check(p==std::vector<std::string>{\"hit\",\"hot\",\"dot\",\"dog\",\"cog\"});",
+    "assert_check(count_shortest_ladders(\"hit\",\"cog\",{\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"})==2);"
+  ],
+  "implement-trie-prefix-tree": [
+    "Trie t; t.insert(\"apple\"); assert_check(t.search(\"apple\") && !t.search(\"app\") && t.startsWith(\"app\"));",
+    "Trie t; t.insert(\"app\"); t.insert(\"apple\"); assert_check(t.search(\"app\") && !t.startsWith(\"apx\"));",
+    "Trie t; assert_check(t.startsWith(\"\")); t.insert(\"\"); assert_check(t.search(\"\"));",
+    "CountingTrie t; t.insert(\"app\"); t.insert(\"apple\"); t.insert(\"app\"); assert_check(t.count_prefix(\"app\")==3 && t.count_prefix(\"\")==3);",
+    "Trie t; t.insert(\"app\"); t.insert(\"apple\"); assert_check(erase_word(t,\"app\") && !t.search(\"app\") && t.search(\"apple\") && !erase_word(t,\"app\"));"
+  ],
+  "design-add-and-search-words-data-structure": [
+    "WordDictionary d; for(auto s:{\"bad\",\"dad\",\"mad\"}) d.addWord(s); assert_check(d.search(\".ad\") && d.search(\"b..\") && !d.search(\"pad\"));",
+    "WordDictionary d; d.addWord(\"a\"); assert_check(!d.search(\"..\") && d.search(\".\"));",
+    "WordDictionary d; assert_check(!d.search(\"\")); d.addWord(\"\"); assert_check(d.search(\"\"));",
+    "WordDictionary d; assert_check(!wildcard_prefix_exists(d,\"\")); d.addWord(\"apple\"); assert_check(wildcard_prefix_exists(d,\"a.p\") && !d.search(\"a.p\"));",
+    "WordDictionary d; d.addWord(\"apple\"); assert_check(glob_word_search(d,\"a*e\") && glob_word_search(d,\"*..\") && !glob_word_search(d,\"a*d\"));"
+  ],
+  "word-search-ii": [
+    "std::vector<std::vector<char>> b{{'a','b'},{'c','d'}}; std::vector<std::string> w{\"ab\",\"ac\",\"ad\",\"aba\"}; auto before=b; auto r=Solution().findWords(b,w); std::sort(r.begin(),r.end()); assert_check(r==std::vector<std::string>{\"ab\",\"ac\"} && b==before);",
+    "std::vector<std::vector<char>> b{{'a'}}; std::vector<std::string> w{\"a\",\"aa\",\"a\"}; assert_check(Solution().findWords(b,w)==std::vector<std::string>{\"a\"});",
+    "std::vector<std::vector<char>> b; std::vector<std::string> w{\"a\"}; assert_check(Solution().findWords(b,w).empty());",
+    "assert_check(word_coordinate_path({{'a','b'},{'c','d'}},\"abd\")==std::vector<std::pair<int,int>>{{0,0},{0,1},{1,1}});",
+    "assert_check(diagonal_words({{'a','b'},{'c','d'}},{\"ad\",\"aba\",\"ad\"})==std::vector<std::string>{\"ad\"});"
+  ]
+}

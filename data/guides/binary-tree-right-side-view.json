@@ -1,0 +1,171 @@
+{
+  "slug": "binary-tree-right-side-view",
+  "pattern": "Level boundary observation",
+  "summary": "The final node in each left-to-right BFS level is the one visible from the right.",
+  "intuition": [
+    "Keeping all level values is unnecessary when only one value per depth is required.",
+    "Read a fixed queue-length batch for each depth and record its last value."
+  ],
+  "approaches": [
+    {
+      "name": "Full level-order materialization",
+      "description": "Store every level’s values, then select the final value of each list.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "BFS last-per-level",
+      "description": "Process the queue in level-sized batches, enqueue left then right children, and append the last popped value of each batch.",
+      "time": "O(n)",
+      "space": "O(w) auxiliary plus O(h) output"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,null,5,null,4], level one ends at 1.",
+    "The following levels end at 3 and 4, so the view is [1,3,4]."
+  ],
+  "correctness": "The queue starts each batch with exactly one level in left-to-right order. Its final element is therefore the rightmost existing node at that depth, including nodes reached through left subtrees when the right side is shorter.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(w) auxiliary plus O(h) output",
+    "notes": "n is node count, w maximum width, h height. deque popleft avoids linear shifting of a Python list."
+  },
+  "pitfalls": [
+    "The view is not simply the root’s right-child chain.",
+    "Freeze level size before adding children."
+  ],
+  "variations": [
+    {
+      "name": "Left side view",
+      "description": "Return the leftmost existing value at every depth. Uses original TreeNode.",
+      "intuition": "Take the first node of each left-to-right level instead of the last.",
+      "time": "O(n)",
+      "space": "O(w) auxiliary plus O(h) output",
+      "code": "from collections import deque\n\ndef left_side_view(root: TreeNode | None) -> list[int]:\n    \"\"\"Return the leftmost existing value at every depth. Uses original TreeNode.\"\"\"\n    queue = deque([root]) if root else deque()\n    result = []\n    while queue:\n        result.append(queue[0].val)\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            for child in (node.left, node.right):\n                if child:\n                    queue.append(child)\n    return result\n",
+      "example": "[1,2,3,null,5,null,4] gives [1,2,5].",
+      "codeCpp": "#include <cstddef>\n#include <queue>\n#include <vector>\n\nstd::vector<int> left_side_view(TreeNode* root) {\n    std::queue<TreeNode*> pending;\n    if (root)\n        pending.push(root);\n    std::vector<int> result;\n    while (!pending.empty()) {\n        result.push_back(pending.front()->val);\n        const auto count = pending.size();\n        for (std::size_t index = 0; index < count; ++index) {\n            auto node = pending.front();\n            pending.pop();\n            if (node->left)\n                pending.push(node->left);\n            if (node->right)\n                pending.push(node->right);\n        }\n    }\n    return result;\n}\n",
+      "cppNotes": "n is node count,w width,h height. Leftmost selection reads the queue front once per level; O(w) queue plus O(h) output.",
+      "codeExplanation": [
+        "pending.front() is the leftmost existing node of the current level because children are appended left before right.",
+        "Append that front value before processing the level, then snapshot count and pop exactly those current-level nodes.",
+        "Child enqueues cannot change the captured count, so each output value belongs to a distinct depth. Sparse trees are handled by queue occupancy rather than complete-tree positions."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,null,5,null,4]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "level0 pending=[1]",
+            "Append1; process root and enqueue2,3"
+          ],
+          [
+            "level1 pending=[2,3]",
+            "Append2; process both and enqueue5,4"
+          ],
+          [
+            "level2 pending=[5,4]",
+            "Append5; process both; queue empty"
+          ]
+        ],
+        "output": "Return [1,2,5]."
+      },
+      "walkthrough": [
+        "level0 pending=[1]: Append1; process root and enqueue2,3",
+        "level1 pending=[2,3]: Append2; process both and enqueue5,4",
+        "level2 pending=[5,4]: Append5; process both; queue empty",
+        "Return [1,2,5]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(w) auxiliary plus O(h) output",
+        "notes": "n is node count,w width,h height. Leftmost selection reads the queue front once per level; O(w) queue plus O(h) output."
+      }
+    },
+    {
+      "name": "Maximum value at each depth",
+      "description": "Return the largest value per level, irrespective of its position. Uses original TreeNode.",
+      "intuition": "Keep the level boundary but replace the positional selection with a maximum reduction.",
+      "time": "O(n)",
+      "space": "O(w) auxiliary plus O(h) output",
+      "code": "from collections import deque\n\ndef level_maxima(root: TreeNode | None) -> list[int]:\n    \"\"\"Return the largest value per level, irrespective of its position. Uses original TreeNode.\"\"\"\n    queue = deque([root]) if root else deque()\n    result = []\n    while queue:\n        maximum = float('-inf')\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            maximum = max(maximum, node.val)\n            for child in (node.left, node.right):\n                if child:\n                    queue.append(child)\n        result.append(maximum)\n    return result\n",
+      "example": "[1,9,3,4,5] gives [1,9,5].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <queue>\n#include <utility>\n#include <vector>\n\nstd::vector<std::vector<int>> tree_levels(TreeNode* root) {\n    std::queue<TreeNode*> pending;\n    if (root)\n        pending.push(root);\n    std::vector<std::vector<int>> result;\n    while (!pending.empty()) {\n        const auto count = pending.size();\n        std::vector<int> row;\n        for (std::size_t index = 0; index < count; ++index) {\n            auto node = pending.front();\n            pending.pop();\n            row.push_back(node->val);\n            if (node->left)\n                pending.push(node->left);\n            if (node->right)\n                pending.push(node->right);\n        }\n        result.push_back(std::move(row));\n    }\n    return result;\n}\nstd::vector<int> level_maxima(TreeNode* root) {\n    std::vector<int> result;\n    for (const auto& row : tree_levels(root))\n        result.push_back(*std::max_element(row.begin(), row.end()));\n    return result;\n}\n",
+      "cppNotes": "Unlike the Python direct reducer, C++ tree_levels materializes n node values before max_element reduces each row. Queue width w<=n, and final output has h maxima.",
+      "codeExplanation": [
+        "tree_levels first captures every BFS row with a queue-size snapshot. This C++ helper intentionally materializes all levels before reducing them, so its peak auxiliary storage is linear.",
+        "For each row, max_element finds the greatest value. Rows are nonempty, so dereferencing that iterator is safe, including when all values are negative.",
+        "Append one maximum per depth. The changed contract selects by value rather than horizontal position; using a default maximum zero would incorrectly reject negative-only levels."
+      ],
+      "trace": {
+        "input": "tree=[-1,-2,-3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "tree_levels processes root",
+            "First row=[-1]"
+          ],
+          [
+            "tree_levels processes children",
+            "Second row=[-2,-3]; full rows=[[-1],[-2,-3]]"
+          ],
+          [
+            "reduce rows",
+            "max_element gives -1 then -2; result=[-1,-2]"
+          ]
+        ],
+        "output": "Return [-1,-2]."
+      },
+      "walkthrough": [
+        "tree_levels processes root: First row=[-1]",
+        "tree_levels processes children: Second row=[-2,-3]; full rows=[[-1],[-2,-3]]",
+        "reduce rows: max_element gives -1 then -2; result=[-1,-2]",
+        "Return [-1,-2]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) auxiliary plus O(h) output",
+        "notes": "Unlike the Python direct reducer, C++ tree_levels materializes n node values before max_element reduces each row. Queue width w<=n, and final output has h maxima."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "pending is a FIFO queue; count snapshots its size before processing a level. Enqueued children belong to the next level and must not extend the current loop.",
+    "Children are queued left before right, making the last popped node the rightmost existing node at that depth. last is overwritten for each current-level node.",
+    "Append last once after exactly count pops. Empty input never enters the outer loop; sparse levels work without assuming right children exist along a single root-to-leaf chain."
+  ],
+  "trace": {
+    "input": "tree=[1,2,3,null,5,null,4]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "level0 count1",
+        "Pop1; last=1; enqueue2,3; result=[1]"
+      ],
+      [
+        "level1 count2",
+        "Pop2 then3; last=3; enqueue5,4; result=[1,3]"
+      ],
+      [
+        "level2 count2",
+        "Pop5 then4; last=4; queue empty; result=[1,3,4]"
+      ]
+    ],
+    "output": "Return [1,3,4]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(w) auxiliary plus O(h) output",
+    "notes": "n is node count, w maximum occupied width, h number of levels. The queue uses O(w); the returned side-view vector uses O(h). Queue-size snapshots keep child nodes out of their parents’ batch."
+  },
+  "cppNotes": "n is node count, w maximum occupied width, h number of levels. The queue uses O(w); the returned side-view vector uses O(h). Queue-size snapshots keep child nodes out of their parents’ batch."
+}

@@ -1,0 +1,171 @@
+{
+  "slug": "design-add-and-search-words-data-structure",
+  "pattern": "Wildcard trie frontier",
+  "summary": "A literal follows one child; a dot branches to all children at that prefix.",
+  "intuition": [
+    "Scanning every stored word repeats literal-prefix comparisons across words.",
+    "A trie prunes impossible prefixes early, while an iterative frontier represents every prefix compatible with the wildcard pattern."
+  ],
+  "approaches": [
+    {
+      "name": "Scan stored words",
+      "description": "Store a word set and, for each search, compare every same-length word character by character with dot treated as any character.",
+      "time": "O(WL) per search",
+      "space": "O(S)"
+    },
+    {
+      "name": "Iterative trie pattern matching",
+      "description": "Insert as a standard trie. For each pattern character, build the next matching node frontier; after all characters accept only a terminal node.",
+      "time": "O(L) expected insertion; O(S) worst-case search",
+      "space": "O(S) total trie; O(W) search frontier"
+    }
+  ],
+  "walkthrough": [
+    "After adding bad,dad,mad, pattern .ad first branches to b,d,m.",
+    "The literal a then d follows each branch; terminal nodes remain, so the search succeeds."
+  ],
+  "correctness": "After processing i pattern characters, the frontier contains exactly trie nodes whose root paths match that pattern prefix. Literal and wildcard transitions preserve this equivalence; a terminal node after the entire pattern is therefore exactly a stored matching word.",
+  "complexity": {
+    "time": "O(L) expected insertion; O(S) worst-case search",
+    "space": "O(S) total trie; O(W) search frontier",
+    "notes": "S is total trie nodes and W stored words. A literal-only search is O(L). With d dots and alphabet size A, branching can reach O(A^d) compatible prefixes, capped by the actual trie."
+  },
+  "pitfalls": [
+    "Dot matches exactly one character, not an arbitrary suffix.",
+    "A matching prefix is insufficient unless its final node is terminal."
+  ],
+  "variations": [
+    {
+      "name": "Wildcard prefix existence",
+      "description": "Return whether a dot-pattern matches the beginning of any stored word. Uses original WordDictionary. Empty prefix is true only when a word exists. The C++ implementation uses the original lowercase a–z alphabet.",
+      "intuition": "A compatible trie node need not be terminal if a suffix is allowed; check for any terminal descendant when necessary.",
+      "time": "O(P+S) worst case",
+      "space": "O(S)",
+      "code": "def wildcard_prefix_exists(dictionary: WordDictionary, pattern: str) -> bool:\n    \"\"\"Return whether a dot-pattern matches the beginning of any stored word. Uses original WordDictionary. Empty prefix is true only when a word exists.\"\"\"\n    frontier = [dictionary._root]\n    for character in pattern:\n        following = []\n        for node in frontier:\n            if character == '.':\n                following.extend(node.children.values())\n            elif character in node.children:\n                following.append(node.children[character])\n        frontier = following\n    pending = frontier.copy()\n    while pending:\n        node = pending.pop()\n        if node.terminal:\n            return True\n        pending.extend(node.children.values())\n    return False\n",
+      "example": "Stored apple matches wildcard prefix .pp.",
+      "codeCpp": "#include <string>\n#include <utility>\n#include <vector>\n\nbool wildcard_prefix_exists(const WordDictionary& dictionary, const std::string& pattern) {\n    std::vector<int> frontier{0};\n    for (char character : pattern) {\n        std::vector<int> following;\n        for (int node : frontier) {\n            if (character == '.') {\n                for (int child : dictionary.nodes[node].children)\n                    if (child != -1)\n                        following.push_back(child);\n            } else {\n                int child = dictionary.nodes[node].children[character - 'a'];\n                if (child != -1)\n                    following.push_back(child);\n            }\n        }\n        frontier = std::move(following);\n    }\n    while (!frontier.empty()) {\n        int node = frontier.back();\n        frontier.pop_back();\n        if (dictionary.nodes[node].terminal)\n            return true;\n        for (int child : dictionary.nodes[node].children)\n            if (child != -1)\n                frontier.push_back(child);\n    }\n    return false;\n}\n",
+      "cppNotes": "P is pattern length and S trie size. The implementation scans all P pattern characters even after its frontier empties; compatible transitions plus terminal-descendant search visit O(S) nodes. Frontier storage is O(S).",
+      "codeExplanation": [
+        "Build the compatible frontier using the same literal/dot transitions as full-word search, but do not require a terminal immediately at the pattern end.",
+        "After matching the prefix, reuse frontier as a DFS stack over all descendant nodes. Finding any terminal proves some stored word begins with a compatible prefix.",
+        "An empty dictionary has no terminal descendant, so even the empty pattern returns false there. With no deletion, prefix reachability often suffices, but the explicit terminal search enforces the complete stated contract."
+      ],
+      "trace": {
+        "input": "dictionary contains \"apple\"; pattern=\"a.p\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pattern a",
+            "Reach prefix a"
+          ],
+          [
+            "pattern . then p",
+            "Dot reaches ap; literal p reaches app, which is nonterminal"
+          ],
+          [
+            "descendant search",
+            "Visit appl then terminal apple; return true"
+          ]
+        ],
+        "output": "Return true; ordinary search(\"a.p\") remains false because app is not a stored whole word."
+      },
+      "walkthrough": [
+        "pattern a: Reach prefix a",
+        "pattern . then p: Dot reaches ap; literal p reaches app, which is nonterminal",
+        "descendant search: Visit appl then terminal apple; return true",
+        "Return true; ordinary search(\"a.p\") remains false because app is not a stored whole word."
+      ],
+      "complexityCpp": {
+        "time": "O(P+S) worst case",
+        "space": "O(S)",
+        "notes": "P is pattern length and S trie size. The implementation scans all P pattern characters even after its frontier empties; compatible transitions plus terminal-descendant search visit O(S) nodes. Frontier storage is O(S)."
+      }
+    },
+    {
+      "name": "Glob star wildcard",
+      "description": "Support . for one character and * for zero or more characters, requiring a whole-word match. Uses original WordDictionary. The C++ implementation uses the original lowercase a–z alphabet.",
+      "intuition": "Search product states (trie node, pattern index): star either advances the pattern without consuming or consumes a child while staying on star. Memoize states.",
+      "time": "O(SP) worst case",
+      "space": "O(SP)",
+      "code": "def glob_word_search(dictionary: WordDictionary, pattern: str) -> bool:\n    \"\"\"Support . for one character and * for zero or more characters, requiring a whole-word match. Uses original WordDictionary.\"\"\"\n    pending = [(dictionary._root, 0)]\n    seen = set()\n    while pending:\n        node, index = pending.pop()\n        if (node, index) in seen:\n            continue\n        seen.add((node, index))\n        if index == len(pattern):\n            if node.terminal:\n                return True\n            continue\n        character = pattern[index]\n        if character == '*':\n            pending.append((node, index + 1))\n            pending.extend(((child, index) for child in node.children.values()))\n        elif character == '.':\n            pending.extend(((child, index + 1) for child in node.children.values()))\n        elif character in node.children:\n            pending.append((node.children[character], index + 1))\n    return False\n",
+      "example": "Stored apple matches a*e; stored app does not match a*d.",
+      "codeCpp": "#include <cstddef>\n#include <set>\n#include <string>\n#include <utility>\n#include <vector>\n\nbool glob_word_search(const WordDictionary& dictionary, const std::string& pattern) {\n    using State = std::pair<int, std::size_t>;\n    std::vector<State> pending{{0, 0}};\n    std::set<State> seen;\n    while (!pending.empty()) {\n        auto [node, index] = pending.back();\n        pending.pop_back();\n        if (!seen.emplace(node, index).second)\n            continue;\n        if (index == pattern.size()) {\n            if (dictionary.nodes[node].terminal)\n                return true;\n            continue;\n        }\n        char character = pattern[index];\n        if (character == '*') {\n            pending.emplace_back(node, index + 1);\n            for (int child : dictionary.nodes[node].children)\n                if (child != -1)\n                    pending.emplace_back(child, index);\n        } else if (character == '.') {\n            for (int child : dictionary.nodes[node].children)\n                if (child != -1)\n                    pending.emplace_back(child, index + 1);\n        } else {\n            int child = dictionary.nodes[node].children[character - 'a'];\n            if (child != -1)\n                pending.emplace_back(child, index + 1);\n        }\n    }\n    return false;\n}\n",
+      "cppNotes": "S is trie node count and P pattern length. Product states are deduplicated in std::set, whose lookups/insertion add a logarithmic factor. Fixed 26-child scans are constant per expanded product state.",
+      "codeExplanation": [
+        "Search product states (node,index), starting at the root and first pattern position. seen suppresses repeated states reached by different star-consumption histories.",
+        "A star can match zero characters by advancing index at the same node, or consume one child while staying at the star. A dot consumes any one child and advances, while a literal follows its matching edge.",
+        "Accept only when index reaches pattern.size() at a terminal node. The ordered set gives deterministic state membership with logarithmic lookup overhead, reflected in complexityCpp rather than claiming constant-time memoization."
+      ],
+      "trace": {
+        "input": "dictionary contains \"apple\"; pattern=\"a*e\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "literal a at(root,0)",
+            "Reach prefix a at index1, the star"
+          ],
+          [
+            "star consumes p,p,l while staying index1",
+            "Reach prefix appl; zero-consume transition advances to index2"
+          ],
+          [
+            "literal e at(appl,2)",
+            "Reach terminal apple at index3=pattern.size(); accept"
+          ]
+        ],
+        "output": "Return true; one accepting state sequence lets * match ppl."
+      },
+      "walkthrough": [
+        "literal a at(root,0): Reach prefix a at index1, the star",
+        "star consumes p,p,l while staying index1: Reach prefix appl; zero-consume transition advances to index2",
+        "literal e at(appl,2): Reach terminal apple at index3=pattern.size(); accept",
+        "Return true; one accepting state sequence lets * match ppl."
+      ],
+      "complexityCpp": {
+        "time": "O(SP log(SP+1)) worst case",
+        "space": "O(SP)",
+        "notes": "S is trie node count and P pattern length. Product states are deduplicated in std::set, whose lookups/insertion add a logarithmic factor. Fixed 26-child scans are constant per expanded product state."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: 300 random glob patterns are compared with a direct word-scan oracle. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "addWord creates indexed lowercase trie transitions and marks terminal only at complete word ends. Value-owned nodes keep internal ownership automatic.",
+    "search frontier stores every prefix node compatible with the pattern processed so far. A literal follows one edge, while a dot appends all existing children.",
+    "Replace frontier after each character and reject if empty. After the pattern ends, require any frontier node terminal; reaching a nonterminal prefix alone does not satisfy a whole-word search."
+  ],
+  "trace": {
+    "input": "addWord(\"bad\"), addWord(\"dad\"), addWord(\"mad\"), search(\".ad\")",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "frontier initially root",
+        "Pattern . expands to prefixes b,d,m"
+      ],
+      [
+        "pattern a",
+        "Follow a from each compatible prefix; frontier=ba,da,ma"
+      ],
+      [
+        "pattern d",
+        "frontier=bad,dad,mad; each is terminal; finish"
+      ]
+    ],
+    "output": "Return true."
+  },
+  "complexityCpp": {
+    "time": "O(L) amortized insertion; O(S) worst-case search",
+    "space": "O(S) total trie; O(W) search frontier",
+    "notes": "L is input length, S total trie nodes, W number of distinct stored words. Fixed-array transitions are O(1); insertion is amortized O(L), while wildcard search visits compatible nodes, O(S) in the worst case. The search frontier uses O(W), and O(S) value-owned nodes store the dictionary."
+  },
+  "cppNotes": "L is input length, S total trie nodes, W number of distinct stored words. Fixed-array transitions are O(1); insertion is amortized O(L), while wildcard search visits compatible nodes, O(S) in the worst case. The search frontier uses O(W), and O(S) value-owned nodes store the dictionary."
+}

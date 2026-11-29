@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f4f7f8">
+  <meta name="description" content="A personal fieldguide to LeetCode’s Top Interview 150. Study the intuition, tradeoffs, C++ and Python, and 300 solved variations.">
+  <title>Interview Fieldguide · Top Interview 150</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='none' stroke='%231b6c80' stroke-width='3' d='m12 7-8 9 8 9M20 7l8 9-8 9M18 5l-4 22'/%3E%3C/svg%3E">
+  <!-- STYLES -->
+</head>
+<body>
+  <a href="#main" class="skip-link">Skip to content</a>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar" aria-label="Study library navigation">
+      <a class="brand" href="#" aria-label="Interview Fieldguide home"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="m11 8-7 8 7 8m10-16 7 8-7 8M18 5l-4 22"/></svg><span>Interview<br><strong>Fieldguide</strong></span></a>
+      <div class="scope">Top Interview 150 <span>C++ 17</span><span>Python 3</span></div>
+      <nav class="primary-nav" aria-label="Collections">
+        <button data-scope="all" class="nav-button active">Problem library <span id="library-count">150</span></button>
+        <button data-scope="bookmarked" class="nav-button">Bookmarks <span id="bookmark-count">0</span></button>
+        <button data-scope="review" class="nav-button">To review <span id="review-count">0</span></button>
+        <button data-scope="solved" class="nav-button">Completed <span id="solved-count">0</span></button>
+      </nav>
+      <div class="nav-heading">Study plan categories</div>
+      <nav id="category-nav" class="category-nav" aria-label="Problem categories"></nav>
+      <div class="sidebar-footer"><button id="about-button" class="text-button">Sources &amp; guide</button><button id="backup-button" class="text-button">Back up progress</button><button id="restore-button" class="text-button">Restore progress</button><input type="file" id="restore-file" accept="application/json,.json" hidden><p>Notes &amp; progress stay in this browser.</p></div>
+    </aside>
+    <div class="workspace">
+      <header class="topbar"><button class="menu-button" id="menu-button" aria-expanded="false" aria-controls="sidebar" aria-label="Open navigation"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14"/></svg></button><div class="breadcrumb"><span>Fieldguide</span><span aria-hidden="true">/</span><span id="breadcrumb-label">Problem library</span></div><div class="topbar-end"><span id="save-state">Local study library</span><button id="random-button" class="text-button">Pick a problem</button></div></header>
+      <main id="main" class="sheet" tabindex="-1">
+        <section id="library-view" aria-label="Problem library">
+          <div class="title-row"><div><h1 id="library-title">Problem library</h1><p class="subtitle" id="library-subtitle">150 problems. Understand the reasoning, then make it your own.</p></div><button id="continue-button" class="button primary">Start studying</button></div>
+          <section class="study-progress" aria-label="Study progress"><div class="progress-heading"><div><span class="progress-value" id="progress-value">0 <span>/ 150</span></span><span class="progress-caption">completed</span></div><span class="muted small" id="progress-hint">One square, one problem. Your map starts here.</span></div><div id="progress-map" class="progress-map" aria-label="All 150 problems in study plan order. Use arrow keys to navigate and Enter to open a problem."></div><div class="map-legend"><span><i></i>Not completed</span><span><i class="completed"></i>Completed</span><span id="category-summary">23 categories · 300 solved variations</span></div></section>
+          <div class="library-tabs" aria-label="Study status"><button class="library-tab active" data-tab="all" aria-pressed="true">All problems</button><button class="library-tab" data-tab="unstarted" aria-pressed="false">Not started</button><button class="library-tab" data-tab="review" aria-pressed="false">To review</button><button class="library-tab" data-tab="solved" aria-pressed="false">Completed</button></div>
+          <div class="toolbar"><div class="search-wrap"><svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="5.5"/><path d="m13 13 4 4"/></svg><label for="search" class="sr-only">Search problems, patterns, and explanations</label><input id="search" type="search" placeholder="Search problems, patterns, explanations…" autocomplete="off"><kbd>/</kbd></div><div class="filter-controls"><label class="sr-only" for="difficulty">Difficulty</label><select id="difficulty"><option value="">All difficulties</option><option>Easy</option><option>Medium</option><option>Hard</option></select><label class="sr-only" for="topic">Topic or personal tag</label><select id="topic"><option value="">All topics &amp; tags</option></select><label class="sr-only" for="sort">Sort problems</label><select id="sort"><option value="plan">Study plan order</option><option value="title">Title A–Z</option><option value="difficulty">Difficulty</option><option value="id">LeetCode number</option></select></div></div>
+          <div class="results-meta"><span id="results-count" role="status" aria-live="polite">150 problems</span><button id="clear-filters" class="text-button" hidden>Clear filters</button></div>
+          <div id="problem-list" class="problem-list"></div>
+          <div id="empty-state" class="empty-state" hidden><h2>No matching problems</h2><p>Try a shorter search or clear the filters.</p><button id="empty-clear" class="button">Clear filters</button></div>
+          <footer class="library-footer"><span>Statements &amp; examples: LeetCode. Explanations &amp; code: original to this guide.</span><a href="fieldguide-source.zip" download>Download source &amp; tests</a><a href="https://leetcode.com/studyplan/top-interview-150/" target="_blank" rel="noopener noreferrer">Official study plan</a></footer>
+        </section>
+        <article id="problem-view" hidden></article>
+      </main>
+    </div>
+  </div>
+  <button id="drawer-backdrop" class="drawer-backdrop" aria-label="Close navigation" hidden></button>
+  <dialog id="about-dialog"><div class="dialog-header"><h2>About this fieldguide</h2><button class="close-dialog button" aria-label="Close dialog">Close</button></div><div id="about-content"></div></dialog>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <noscript><p class="noscript">Enable JavaScript to search and read the study library. The source files also include all statements, guides, Python implementations, and tests.</p></noscript>
+  <!-- DATA -->
+  <!-- SCRIPT -->
+</body>
+</html>

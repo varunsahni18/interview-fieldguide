@@ -1,0 +1,182 @@
+{
+  "slug": "unique-paths-ii",
+  "pattern": "Obstacle-reset rolling path counts",
+  "summary": "Count incoming paths at each cell, and erase the count immediately when an obstacle blocks it.",
+  "intuition": [
+    "Every valid path to a cell ends with a down move from above or a right move from the left; those alternatives are disjoint.",
+    "A blocked cell has zero paths regardless of prior counts. Resetting its slot prevents stale above-paths from leaking past an obstacle.",
+    "For C++ fixed-width storage, a small final answer does not imply small intermediate counts: many routes can later hit a blocked destination. Saturate at INT_MAX because nonnegative addition and obstacle resets preserve every result below that cap; the official final-answer bound then guarantees exact output."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate valid routes",
+      "description": "Recursively branch right and down, stopping on obstacles or boundaries and counting arrivals at the goal.",
+      "time": "O(2^(R+C)) upper bound",
+      "space": "O(R+C) recursion"
+    },
+    {
+      "name": "One-row counting DP",
+      "description": "Seed the first slot with one path, scan row-major, set obstacle slots to zero, and otherwise add the already-updated left count to the old above count. View the matrix transposed if that makes the rolling dimension shorter; axes swap but the recurrence is unchanged.",
+      "time": "O(RC) arithmetic operations",
+      "space": "O(min(R,C))"
+    }
+  ],
+  "walkthrough": [
+    "For a 3×3 grid blocked only at the center, the first row counts are [1,1,1].",
+    "The second row becomes [1,0,1], and the third [1,1,2], leaving two valid routes."
+  ],
+  "correctness": "The slot before update counts paths from above and the left slot counts paths from the left. An obstacle permits neither, so zero is exact. A free cell’s sum is exact because every path has exactly one of those final moves. The initial seed represents the one empty path entering an unblocked start.",
+  "complexity": {
+    "time": "O(RC) arithmetic operations",
+    "space": "O(min(R,C))",
+    "notes": "R,C are grid dimensions. The original answer is bounded, but generalized path counts may require Θ(R+C) bits per value. The input grid remains unchanged. A blocked start or goal naturally yields zero. The implementation scans a virtual transpose when columns outnumber rows, so the working row uses min(R,C) entries without copying the matrix."
+  },
+  "pitfalls": [
+    "Reset an obstacle to zero rather than skipping its update.",
+    "The first row and first column become unreachable after their first obstacle."
+  ],
+  "variations": [
+    {
+      "name": "Remove at most one obstacle",
+      "description": "Count right/down routes that pass through at most one blocked cell, including blocked endpoints if removed.",
+      "intuition": "Maintain two counts per cell: no removal used and one removal used. Entering a blocked cell transfers only the unused count to the used state.",
+      "time": "O(RC) arithmetic operations",
+      "space": "O(C) integer slots",
+      "code": "from __future__ import annotations\n\ndef paths_one_removal(grid: list[list[int]]) -> int:\n    \"\"\"Count paths while tracking whether an obstacle was consumed.\"\"\"\n    cols = len(grid[0])\n    unused = [0] * cols\n    used = [0] * cols\n    for row_index, row in enumerate(grid):\n        for col, blocked in enumerate(row):\n            if row_index == col == 0:\n                unused[col], used[col] = (0, 1) if blocked else (1, 0)\n                continue\n            incoming_unused = unused[col] + (unused[col - 1] if col else 0)\n            incoming_used = used[col] + (used[col - 1] if col else 0)\n            if blocked:\n                unused[col], used[col] = (0, incoming_unused)\n            else:\n                unused[col], used[col] = (incoming_unused, incoming_used)\n    return unused[-1] + used[-1]\n",
+      "example": "[[0,1],[1,0]] has two routes after one removal.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t paths_one_removal(const std::vector<std::vector<int>>& grid) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    std::vector<std::uint64_t> unused(grid[0].size(), 0);\n    std::vector<std::uint64_t> used(grid[0].size(), 0);\n    for (std::size_t row = 0; row < grid.size(); ++row) {\n        for (std::size_t col = 0; col < grid[0].size(); ++col) {\n            if (row == 0 && col == 0) {\n                unused[col] = grid[row][col] ? 0 : 1;\n                used[col] = grid[row][col] ? 1 : 0;\n                continue;\n            }\n            const auto incomingUnused = add(unused[col], col > 0 ? unused[col - 1] : 0);\n            const auto incomingUsed = add(used[col], col > 0 ? used[col - 1] : 0);\n            unused[col] = grid[row][col] ? 0 : incomingUnused;\n            used[col] = grid[row][col] ? incomingUnused : incomingUsed;\n        }\n    }\n    return add(unused.back(), used.back());\n}\n",
+      "codeExplanation": [
+        "unused and used count paths that have consumed zero or one obstacle, respectively. A blocked start seeds used=1 instead of unused.",
+        "incomingUnused and incomingUsed combine above and left predecessor counts with checked uint64_t addition.",
+        "A free cell preserves both states; a blocked cell converts only incomingUnused into used and clears unused, excluding paths needing a second removal."
+      ],
+      "trace": {
+        "input": "grid=[[0,1],[1,0]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Start(0,0)",
+            "Free start seeds unused1,used0",
+            "unused=[1,0],used=[0,0]"
+          ],
+          [
+            "Cells(0,1) and(1,0)",
+            "Each blocked landing consumes its first removal",
+            "unused=[0,0],used=[1,1] after row1,col0"
+          ],
+          [
+            "Destination(1,1)",
+            "Add used paths from above and left",
+            "unused0,used2; return2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "Start(0,0); Free start seeds unused1,used0; unused=[1,0],used=[0,0].",
+        "Cells(0,1) and(1,0); Each blocked landing consumes its first removal; unused=[0,0],used=[1,1] after row1,col0.",
+        "Destination(1,1); Add used paths from above and left; unused0,used2; return2."
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(C)",
+        "notes": "R,C are grid dimensions. Two rolling rows track zero/one consumed obstacles; checked uint64_t totals throw on any intermediate count overflow."
+      },
+      "cppNotes": "R,C are grid dimensions. Two rolling rows track zero/one consumed obstacles; checked uint64_t totals throw on any intermediate count overflow."
+    },
+    {
+      "name": "No obstacles, exact combinatorial count",
+      "description": "Return the number of right/down paths on a free R×C grid.",
+      "intuition": "Every path chooses the R-1 down-move positions among R+C-2 steps, giving a binomial coefficient without visiting every cell.",
+      "time": "O(min(R,C)) arithmetic operations with multiplicative binomial",
+      "space": "O(log(answer)) bits",
+      "code": "from __future__ import annotations\nfrom math import comb\n\ndef unobstructed_paths(rows: int, cols: int) -> int:\n    \"\"\"Count step-position choices exactly using a binomial coefficient.\"\"\"\n    return comb(rows + cols - 2, rows - 1)\n",
+      "example": "3×7 gives C(8,2)=28.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <numeric>\n#include <stdexcept>\n\nstd::uint64_t unobstructed_paths(int rows, int cols) {\n    if (rows < 1 || cols < 1) {\n        throw std::invalid_argument(\"Grid dimensions must be positive\");\n    }\n    const std::uint64_t total = static_cast<std::uint64_t>(rows) + cols - 2;\n    const int choices = std::min(rows - 1, cols - 1);\n    std::uint64_t count = 1;\n    for (int index = 1; index <= choices; ++index) {\n        std::uint64_t numerator = total - choices + index;\n        std::uint64_t denominator = index;\n        auto divisor = std::gcd(numerator, denominator);\n        numerator /= divisor;\n        denominator /= divisor;\n        divisor = std::gcd(count, denominator);\n        count /= divisor;\n        denominator /= divisor;\n        if (denominator != 1) {\n            throw std::logic_error(\"Binomial cancellation failed\");\n        }\n        if (count > std::numeric_limits<std::uint64_t>::max() / numerator) {\n            throw std::overflow_error(\"Path count exceeds uint64_t\");\n        }\n        count *= numerator;\n    }\n    return count;\n}\n",
+      "codeExplanation": [
+        "A free-grid route chooses rows-1 down-step positions among rows+cols-2 steps; choices uses the smaller symmetric binomial argument.",
+        "For each factor, gcd cancels denominator pieces against numerator and count before multiplication, avoiding an oversized intermediate when the final count fits.",
+        "The remaining denominator must be one, and checked multiplication throws overflow_error for a path count beyond uint64_t."
+      ],
+      "trace": {
+        "input": "rows=3,cols=7",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Setup",
+            "total=8,choices=2,count=1",
+            "Compute C(8,2)"
+          ],
+          [
+            "index1",
+            "Multiply by7/1",
+            "count=7"
+          ],
+          [
+            "index2",
+            "Cancel8/2 to4 then multiply7*4",
+            "count=28; return"
+          ]
+        ],
+        "output": "28"
+      },
+      "walkthrough": [
+        "Setup; total=8,choices=2,count=1; Compute C(8,2).",
+        "index1; Multiply by7/1; count=7.",
+        "index2; Cancel8/2 to4 then multiply7*4; count=28; return."
+      ],
+      "complexityCpp": {
+        "time": "O(min(R,C) log(R+C)) arithmetic iterations",
+        "space": "O(1)",
+        "notes": "R,C>=1 are int grid dimensions. Multiplicative binomial factors use Euclidean gcd cancellation and checked uint64_t multiplication."
+      },
+      "cppNotes": "R,C>=1 are int grid dimensions. Multiplicative binomial factors use Euclidean gcd cancellation and checked uint64_t multiplication."
+    }
+  ],
+  "testNotes": "Checks central obstacles, blocked/free starts and a blocked first-row suffix; seeded obstacle grids are compared with memoized route counting. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "transpose makes the rolling ways vector use the shorter grid dimension. ways[0]=1 seeds the start, and obstacles reset their state to zero.",
+    "For a free cell, old ways[position] counts incoming paths from the preceding scan row and updated ways[position-1] counts paths from the preceding position.",
+    "C++ caps sums at INT_MAX: some dead-end intermediate cells can have huge counts even though the official final answer fits int. Nonnegative addition and obstacle resets commute with this cap, so a bounded final answer remains exact."
+  ],
+  "trace": {
+    "input": "obstacleGrid=[[0,0,0],[0,1,0],[0,0,0]]; transpose=false",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "scanIndex0",
+        "Seed1 propagates across free first row",
+        "ways=[1,1,1]"
+      ],
+      [
+        "scanIndex1",
+        "Middle obstacle zeroes ways[1]",
+        "ways=[1,0,1]"
+      ],
+      [
+        "scanIndex2",
+        "Add above and updated left paths",
+        "ways=[1,1,2]; return2"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(RC)",
+    "space": "O(min(R,C))",
+    "notes": "R,C are nonempty grid dimensions. C++ saturates intermediate counts at INT_MAX; nonnegative addition and obstacle resets preserve every final answer guaranteed to fit int. This avoids overflow in large regions that cannot reach the destination."
+  },
+  "cppNotes": "R,C are nonempty grid dimensions. C++ saturates intermediate counts at INT_MAX; nonnegative addition and obstacle resets preserve every final answer guaranteed to fit int. This avoids overflow in large regions that cannot reach the destination."
+}

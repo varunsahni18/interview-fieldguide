@@ -1,0 +1,187 @@
+{
+  "slug": "set-matrix-zeroes",
+  "pattern": "First-row and first-column markers",
+  "summary": "Use existing boundary cells to remember which rows and columns must be zeroed.",
+  "intuition": [
+    "Writing zeroes immediately when a zero is found causes newly written zeroes to trigger extra changes. First remember only positions of original zeroes, then apply them.",
+    "The first cell of each row and column can act as a marker. Because their intersection would conflate two facts, save separate booleans for whether the original first row and first column contain zeroes."
+  ],
+  "approaches": [
+    {
+      "name": "Copy original matrix",
+      "description": "Read original zeroes from an untouched copy while zeroing corresponding rows and columns in the input.",
+      "time": "O(RC(R+C)) naive repeated writing",
+      "space": "O(RC)"
+    },
+    {
+      "name": "Row and column sets",
+      "description": "Collect row/column indices containing original zeroes, then rewrite the matrix in one pass.",
+      "time": "O(RC)",
+      "space": "O(R+C)"
+    },
+    {
+      "name": "In-matrix markers",
+      "description": "Store row/column flags in the first column/row, apply them only to interior cells, then handle the saved boundary flags.",
+      "time": "O(RC)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,1,1],[1,0,1],[1,1,1]], mark matrix[1][0]=0 and matrix[0][1]=0 after seeing the center zero.",
+    "Zero interior cells whose row or column marker is zero, then leave the original first-row/first-column flags false. Result is [[1,0,1],[0,0,0],[1,0,1]]."
+  ],
+  "correctness": "The saved flags preserve exactly the original boundary-zero facts before any marker writes. During marking, every interior original zero sets its row and column markers; markers are outside the interior being scanned, so they cannot create spurious interior triggers. The application pass zeroes exactly cells whose row or column had an original zero. Finally the saved flags correctly restore the boundary rows and columns.",
+  "complexity": {
+    "time": "O(RC)",
+    "space": "O(1)",
+    "notes": "R and C are dimensions. Marker storage reuses the matrix; the two booleans are constant auxiliary storage."
+  },
+  "pitfalls": [
+    "Compute first-row and first-column flags before writing markers.",
+    "Apply interior changes before zeroing boundary markers, or needed marker information is destroyed."
+  ],
+  "variations": [
+    {
+      "name": "Predicate-triggered row and column replacement",
+      "description": "Given a predicate and replacement value, replace every cell in a row or column containing an original predicate-matching cell. The predicate is evaluated exactly once per original cell.",
+      "intuition": "The fixed zero sentinel can no longer safely encode arbitrary trigger/replacement rules. Separate row and column sets preserve original trigger information.",
+      "time": "O(RC) predicate calls",
+      "space": "O(R+C)",
+      "code": "from collections.abc import Callable\n\ndef replace_triggered(matrix: list[list[int]], predicate: Callable[[int], bool], replacement: int) -> None:\n    \"\"\"Apply row/column replacement based only on original cell values.\"\"\"\n    marked_rows: set[int] = set()\n    marked_columns: set[int] = set()\n    for row, values in enumerate(matrix):\n        for column, value in enumerate(values):\n            if predicate(value):\n                marked_rows.add(row)\n                marked_columns.add(column)\n    for row, values in enumerate(matrix):\n        for column in range(len(values)):\n            if row in marked_rows or column in marked_columns:\n                values[column] = replacement\n",
+      "example": "Replacing rows/columns containing negatives in [[1,-1],[2,3]] with 9 yields [[9,9],[2,9]].",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <vector>\n\nvoid replace_triggered(std::vector<std::vector<int>>& matrix,\n                       const std::function<bool(int)>& predicate, int replacement) {\n    if (matrix.empty() || matrix.front().empty())\n        return;\n    std::vector<bool> marked_rows(matrix.size()), marked_columns(matrix.front().size());\n    for (std::size_t row = 0; row < matrix.size(); ++row)\n        for (std::size_t column = 0; column < matrix.front().size(); ++column) {\n            if (predicate(matrix[row][column])) {\n                marked_rows[row] = true;\n                marked_columns[column] = true;\n            }\n        }\n    for (std::size_t row = 0; row < matrix.size(); ++row)\n        for (std::size_t column = 0; column < matrix.front().size(); ++column) {\n            if (marked_rows[row] || marked_columns[column])\n                matrix[row][column] = replacement;\n        }\n}\n",
+      "codeExplanation": [
+        "marked_rows and marked_columns record predicate matches without touching input during discovery. The predicate is called exactly once for each original cell.",
+        "After discovery, a separate pass writes replacement where either marker is set. Replacement values cannot create further triggers because the predicate is no longer evaluated.",
+        "Unlike the zero-specific marker trick, separate Boolean arrays work for any predicate and replacement, even if replacement itself satisfies the predicate."
+      ],
+      "trace": {
+        "input": "matrix=[[1,-1],[2,3]], predicate=v<0, replacement=9",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "scan original first row",
+            "Only -1 matches",
+            "marked_rows=[true,false],marked_columns=[false,true]"
+          ],
+          [
+            "scan second row",
+            "Neither value matches; four total predicate calls",
+            "Markers unchanged"
+          ],
+          [
+            "replacement pass",
+            "Replace row 0 and column 1",
+            "matrix=[[9,9],[2,9]]"
+          ]
+        ],
+        "output": "[[9,9],[2,9]]"
+      },
+      "walkthrough": [
+        "scan original first row. Only -1 matches marked_rows=[true,false],marked_columns=[false,true]",
+        "scan second row. Neither value matches; four total predicate calls Markers unchanged",
+        "replacement pass. Replace row 0 and column 1 matrix=[[9,9],[2,9]]"
+      ],
+      "complexityCpp": {
+        "time": "O(RC) predicate calls plus O(RC) writes",
+        "space": "O(R+C)",
+        "notes": "R,C are dimensions. Time is O(RC) if predicate is O(1); marked Boolean vectors are additional storage, and each original cell is evaluated once."
+      },
+      "cppNotes": "R,C are dimensions. Time is O(RC) if predicate is O(1); marked Boolean vectors are additional storage, and each original cell is evaluated once."
+    },
+    {
+      "name": "Zero intersecting diagonals",
+      "description": "Every original zero triggers its complete main-diagonal and anti-diagonal lines instead of its row/column. Zero only within matrix bounds.",
+      "intuition": "Cells share a main diagonal when row-column agrees and an anti-diagonal when row+column agrees. Record those identities first and apply them in a separate pass.",
+      "time": "O(RC) expected",
+      "space": "O(R+C)",
+      "code": "def zero_diagonals(matrix: list[list[int]]) -> None:\n    \"\"\"Zero diagonals passing through any original zero.\"\"\"\n    descending: set[int] = set()\n    ascending: set[int] = set()\n    for row, values in enumerate(matrix):\n        for column, value in enumerate(values):\n            if value == 0:\n                descending.add(row - column)\n                ascending.add(row + column)\n    for row, values in enumerate(matrix):\n        for column in range(len(values)):\n            if row - column in descending or row + column in ascending:\n                values[column] = 0\n",
+      "example": "A center zero in a 3×3 matrix zeroes both diagonals, leaving the four edge centers unchanged.",
+      "codeCpp": "#include <cstddef>\n#include <unordered_set>\n#include <vector>\n\nvoid zero_diagonals(std::vector<std::vector<int>>& matrix) {\n    std::unordered_set<long long> descending, ascending;\n    for (std::size_t row = 0; row < matrix.size(); ++row)\n        for (std::size_t column = 0; column < matrix[row].size(); ++column) {\n            if (matrix[row][column] == 0) {\n                descending.insert(static_cast<long long>(row) - static_cast<long long>(column));\n                ascending.insert(static_cast<long long>(row) + static_cast<long long>(column));\n            }\n        }\n    for (std::size_t row = 0; row < matrix.size(); ++row)\n        for (std::size_t column = 0; column < matrix[row].size(); ++column) {\n            if (descending.count(static_cast<long long>(row) - static_cast<long long>(column)) ||\n                ascending.count(static_cast<long long>(row) + static_cast<long long>(column)))\n                matrix[row][column] = 0;\n        }\n}\n",
+      "codeExplanation": [
+        "A main diagonal is identified by row-column and an anti-diagonal by row+column. Record both keys for every original zero.",
+        "Store keys in descending and ascending before any mutations so newly written zeros do not trigger additional lines.",
+        "In a second pass, clear a cell when either of its diagonal keys was recorded. Widen coordinate arithmetic before subtraction to avoid unsigned underflow."
+      ],
+      "trace": {
+        "input": "matrix=[[1,2,3],[4,0,6],[7,8,9]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "discover (1,1)=0",
+            "Record 1-1 and 1+1",
+            "descending={0},ascending={2}"
+          ],
+          [
+            "apply to row 0 and row 1",
+            "Keys select (0,0),(0,2),(1,1)",
+            "first rows become [0,2,0],[4,0,6]"
+          ],
+          [
+            "apply to row 2",
+            "Keys select (2,0),(2,2)",
+            "matrix=[[0,2,0],[4,0,6],[0,8,0]]"
+          ]
+        ],
+        "output": "[[0,2,0],[4,0,6],[0,8,0]]"
+      },
+      "walkthrough": [
+        "discover (1,1)=0. Record 1-1 and 1+1 descending={0},ascending={2}",
+        "apply to row 0 and row 1. Keys select (0,0),(0,2),(1,1) first rows become [0,2,0],[4,0,6]",
+        "apply to row 2. Keys select (2,0),(2,2) matrix=[[0,2,0],[4,0,6],[0,8,0]]"
+      ],
+      "complexityCpp": {
+        "time": "O(RC) expected",
+        "space": "O(R+C)",
+        "notes": "R,C are dimensions. There are at most R+C-1 diagonal keys of either slope; hash membership is expected O(1). Widen coordinates before arithmetic."
+      },
+      "cppNotes": "R,C are dimensions. There are at most R+C-1 diagonal keys of either slope; hash membership is expected O(1). Widen coordinates before arithmetic."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "first_row_zero and first_column_zero preserve whether the original border itself requires clearing; they must be saved before using that border as marker storage.",
+    "Scan interior zeros and mark matrix[row][0] and matrix[0][column]. A later interior pass zeros cells whose row or column marker is zero.",
+    "Clear the first row/column only at the end using the saved flags. This prevents marker writes from creating new triggers while retaining constant extra space."
+  ],
+  "trace": {
+    "input": "matrix=[[1,1,1],[1,0,1],[1,1,1]]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "save border flags",
+        "No original border zero",
+        "first_row_zero=false,first_column_zero=false"
+      ],
+      [
+        "interior (1,1)=0",
+        "Mark row 1 and column 1 at borders",
+        "matrix=[[1,0,1],[0,0,1],[1,1,1]]"
+      ],
+      [
+        "apply markers",
+        "Zero (1,2) and (2,1); flags leave borders otherwise intact",
+        "matrix=[[1,0,1],[0,0,0],[1,0,1]]"
+      ]
+    ],
+    "output": "[[1,0,1],[0,0,0],[1,0,1]]"
+  },
+  "complexityCpp": {
+    "time": "O(RC)",
+    "space": "O(1)",
+    "notes": "R,C are dimensions. The first row/column store markers; only two saved border flags are additional."
+  },
+  "cppNotes": "R,C are dimensions. The first row/column store markers; only two saved border flags are additional."
+}

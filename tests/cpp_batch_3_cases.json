@@ -1,0 +1,552 @@
+{
+  "letter-combinations-of-a-phone-number": {
+    "original": [
+      "assert(Solution{}.letterCombinations(\"\").empty());\n{ assert(Solution{}.letterCombinations(\"23\").size()==9); }",
+      "assert(Solution{}.letterCombinations(\"2\").size() == 3);",
+      "assert(Solution{}.letterCombinations(\"79\").size() == 16);"
+    ],
+    "variations": [
+      "assert(count_keypad(\"79\") == 16);\n{ assert(count_keypad(\"279\")==48); }",
+      "assert((matching_words(\"23\", {\"ad\",\"be\",\"cat\"}) == std::vector<std::string>{\"ad\",\"be\"}));"
+    ]
+  },
+  "combinations": {
+    "original": [
+      "assert(Solution{}.combine(4,2).size() == 6);",
+      "assert((Solution{}.combine(1,1) == std::vector<std::vector<int>>{{1}}));",
+      "assert((Solution{}.combine(3,3) == std::vector<std::vector<int>>{{1,2,3}}));"
+    ],
+    "variations": [
+      "assert(count_combinations(5,2) == 10 && count_combinations(4,0) == 1);",
+      "assert((combinations_with_replacement(2,2) == std::vector<std::vector<int>>{{1,1},{1,2},{2,2}}));"
+    ]
+  },
+  "permutations": {
+    "original": [
+      "assert(Solution{}.permute({7}).size() == 1);",
+      "assert(Solution{}.permute({0,1}).size() == 2);",
+      "assert(Solution{}.permute({1,2,3}).size() == 6);"
+    ],
+    "variations": [
+      "assert(unique_permutations({1,1,2}).size() == 3);",
+      "std::vector<int> values{1,3,2}; next_permutation(values); assert((values == std::vector<int>{2,1,3}));"
+    ]
+  },
+  "combination-sum": {
+    "original": [
+      "assert((Solution{}.combinationSum({2,3,6,7},7) == std::vector<std::vector<int>>{{2,2,3},{7}}));",
+      "assert(Solution{}.combinationSum({2},1).empty());",
+      "assert((Solution{}.combinationSum({3},9) == std::vector<std::vector<int>>{{3,3,3}}));"
+    ],
+    "variations": [
+      "assert((bounded_combinations({1,1,2},2) == std::vector<std::vector<int>>{{1,1},{2}}));",
+      "assert(count_sums({1,2},4) == 3);"
+    ]
+  },
+  "n-queens-ii": {
+    "original": [
+      "assert(Solution{}.totalNQueens(1) == 1);",
+      "assert(Solution{}.totalNQueens(4) == 2);",
+      "assert(Solution{}.totalNQueens(8) == 92 && Solution{}.totalNQueens(2) == 0);"
+    ],
+    "variations": [
+      "assert(queens_boards(4).size() == 2);",
+      "assert(count_blocked_queens(4,{{0,1}}) == 1);"
+    ]
+  },
+  "generate-parentheses": {
+    "original": [
+      "assert((Solution{}.generateParenthesis(1) == std::vector<std::string>{\"()\"}));",
+      "assert(Solution{}.generateParenthesis(2).size() == 2);",
+      "assert(Solution{}.generateParenthesis(3).size() == 5);"
+    ],
+    "variations": [
+      "assert((bounded_parentheses(3,1) == std::vector<std::string>{\"()()()\"}));",
+      "assert(count_parentheses(3) == 5);"
+    ]
+  },
+  "word-search": {
+    "original": [
+      "assert(Solution{}.exist({{'A'}},\"A\"));",
+      "assert(!Solution{}.exist({{'A','B'}},\"ABA\"));",
+      "assert(Solution{}.exist({{'A','B'},{'C','D'}},\"ABD\"));"
+    ],
+    "variations": [
+      "assert((word_path({{'A','B'},{'C','D'}},\"ABD\") == std::vector<std::pair<int,int>>{{0,0},{0,1},{1,1}}));",
+      "assert(reusable_word({{'A','B'}},\"ABA\"));"
+    ]
+  },
+  "convert-sorted-array-to-binary-search-tree": {
+    "original": [
+      "assert(Solution{}.sortedArrayToBST({}) == nullptr);",
+      "auto* root=Solution{}.sortedArrayToBST({1}); assert(root->val == 1 && !root->left && !root->right); delete root;",
+      "auto* root=Solution{}.sortedArrayToBST({1,2,3}); assert(root->val == 2 && root->left->val == 1 && root->right->val == 3); delete root->left; delete root->right; delete root;"
+    ],
+    "variations": [
+      "ListNode third(3),second(2,&third),first(1,&second); auto* root=sorted_list_tree(&first); assert(root->val == 2 && root->left->val == 1 && root->right->val == 3); delete root->left; delete root->right; delete root;",
+      "auto* root=unsorted_keys_tree({3,1,2}); assert(root->val == 2); delete root->left; delete root->right; delete root;"
+    ]
+  },
+  "sort-list": {
+    "original": [
+      "assert(Solution{}.sortList(nullptr) == nullptr);",
+      "ListNode node(5); assert(Solution{}.sortList(&node) == &node);",
+      "ListNode third(1),second(2,&third),first(4,&second); auto* root=Solution{}.sortList(&first); assert(root == &third && root->next == &second && second.next == &first && !first.next);"
+    ],
+    "variations": [
+      "ListNode second(1),first(3,&second); auto* root=sorted_copy(&first); assert(root->val == 1 && root->next->val == 3 && first.val == 3 && first.next == &second); delete root->next; delete root;",
+      "ListNode third(1),second(0,&third),first(2,&second); auto* root=sort_three_values(&first); assert(root == &second && root->next == &third && third.next == &first && !first.next);"
+    ]
+  },
+  "construct-quad-tree": {
+    "original": [
+      "auto* root=Solution{}.construct({{1}}); assert(root->isLeaf && root->val); delete root;",
+      "auto* root=Solution{}.construct({{0,0},{0,0}}); assert(root->isLeaf && !root->val); delete root;",
+      "auto* root=Solution{}.construct({{1,0},{0,1}}); assert(!root->isLeaf && root->topLeft->val && !root->topRight->val); delete root->topLeft; delete root->topRight; delete root->bottomLeft; delete root->bottomRight; delete root;"
+    ],
+    "variations": [
+      "Node root(true,true); assert((decode_quad(&root,2) == std::vector<std::vector<int>>{{1,1},{1,1}}));\n{ Node a(true,true),b(false,true),d(false,true),e(true,true),root(false,false,&a,&b,&d,&e); assert((decode_quad(&root,2)==std::vector<std::vector<int>>{{1,0},{0,1}})); }",
+      "Node root(true,true); assert(count_quad_ones(&root,8) == 64);\n{ Node a(true,true),b(false,true),d(false,true),e(true,true),root(false,false,&a,&b,&d,&e); assert(count_quad_ones(&root,2)==2); }"
+    ]
+  },
+  "merge-k-sorted-lists": {
+    "original": [
+      "assert(Solution{}.mergeKLists({}) == nullptr);",
+      "assert(Solution{}.mergeKLists({nullptr,nullptr}) == nullptr);",
+      "ListNode last(4),first(1,&last),other(2); auto* result=Solution{}.mergeKLists({&first,&other}); assert(result == &first && first.next == &other && other.next == &last);"
+    ],
+    "variations": [
+      "assert((merge_arrays({{1,3},{},{2,2}}) == std::vector<int>{1,2,2,3}));",
+      "ListNode third(2),second(1,&third),first(1); auto* head=merge_unique({&first,&second}); assert(head->val == 1 && head->next == &third && !third.next);"
+    ]
+  },
+  "maximum-subarray": {
+    "original": [
+      "assert(Solution{}.maxSubArray({-3,-1,-2}) == -1);\n{ assert(Solution{}.maxSubArray({-2,3,4,-8})==7); }",
+      "assert(Solution{}.maxSubArray({5}) == 5);",
+      "assert(Solution{}.maxSubArray({-2,1,-3,4,-1,2,1,-5,4}) == 6);"
+    ],
+    "variations": [
+      "assert((max_subarray_range({-2,3,4,-8}) == std::make_tuple(7LL,std::size_t{1},std::size_t{3})));",
+      "assert(max_subarray_one_deletion({1,-2,0,3}) == 4);"
+    ]
+  },
+  "maximum-sum-circular-subarray": {
+    "original": [
+      "assert(Solution{}.maxSubarraySumCircular({5,-3,5}) == 10);",
+      "assert(Solution{}.maxSubarraySumCircular({-3,-2,-3}) == -2);",
+      "assert(Solution{}.maxSubarraySumCircular({7}) == 7);"
+    ],
+    "variations": [
+      "assert(minimum_circular({-5,3,-5}) == -10);",
+      "assert(fixed_circular_sum({5,-3,5},2) == 10);"
+    ]
+  },
+  "search-insert-position": {
+    "original": [
+      "assert(Solution{}.searchInsert({1,3,5,6},5) == 2);",
+      "assert(Solution{}.searchInsert({1,3,5,6},2) == 1);",
+      "assert(Solution{}.searchInsert({1},2) == 1 && Solution{}.searchInsert({1},0) == 0);"
+    ],
+    "variations": [
+      "assert(upper_bound({1,2,2,4},2) == 3);",
+      "assert(nearest_value({1,3,7},5) == 3);"
+    ]
+  },
+  "search-a-2d-matrix": {
+    "original": [
+      "assert(Solution{}.searchMatrix({{1,3,5},{7,9,11}},9));",
+      "assert(!Solution{}.searchMatrix({{1,3,5},{7,9,11}},6));",
+      "assert(Solution{}.searchMatrix({{1}},1) && !Solution{}.searchMatrix({},1));"
+    ],
+    "variations": [
+      "assert(search_row_column_sorted({{1,4},{2,5}},2));",
+      "assert(count_matrix_less({{1,2},{2,5}},3) == 3);"
+    ]
+  },
+  "find-peak-element": {
+    "original": [
+      "assert(Solution{}.findPeakElement({1}) == 0);",
+      "assert(Solution{}.findPeakElement({1,2,3,1}) == 2);",
+      "std::vector<int> nums{1,2,1,3,5,6,4}; int index=Solution{}.findPeakElement(nums); assert((index == 0 || nums[index] > nums[index-1]) && (index+1 == static_cast<int>(nums.size()) || nums[index] > nums[index+1]));"
+    ],
+    "variations": [
+      "assert((all_peaks({1,3,2,4,1}) == std::vector<std::size_t>{1,3}));",
+      "auto peak=matrix_peak({{1,4},{3,2}}); assert((peak == std::make_pair(0,1) || peak == std::make_pair(1,0)));\n{ assert((matrix_peak({{1,2},{3,4},{5,6}})==std::make_pair(2,1))); }"
+    ]
+  },
+  "search-in-rotated-sorted-array": {
+    "original": [
+      "assert(Solution{}.search({4,5,6,7,0,1,2},0) == 4);",
+      "assert(Solution{}.search({4,5,6,7,0,1,2},3) == -1);",
+      "assert(Solution{}.search({1},1) == 0 && Solution{}.search({1},0) == -1);"
+    ],
+    "variations": [
+      "assert(rotated_contains({1,0,1,1,1},0) && !rotated_contains({1,1,1},2));",
+      "assert(rotation_index({4,5,1,2,3}) == 2);"
+    ]
+  },
+  "find-first-and-last-position-of-element-in-sorted-array": {
+    "original": [
+      "assert((Solution{}.searchRange({5,7,7,8,8,10},8) == std::vector<int>{3,4}));",
+      "assert((Solution{}.searchRange({},0) == std::vector<int>{-1,-1}));",
+      "assert((Solution{}.searchRange({2,2,2},2) == std::vector<int>{0,2}));"
+    ],
+    "variations": [
+      "assert(count_occurrences({1,2,2,2,4},2) == 3);",
+      "assert((descending_range({9,7,7,3},7) == std::vector<int>{1,2}));"
+    ]
+  },
+  "find-minimum-in-rotated-sorted-array": {
+    "original": [
+      "assert(Solution{}.findMin({3,4,5,1,2}) == 1);",
+      "assert(Solution{}.findMin({1,2,3}) == 1);",
+      "assert(Solution{}.findMin({2,1}) == 1 && Solution{}.findMin({8}) == 8);"
+    ],
+    "variations": [
+      "assert(rotated_min_duplicates({2,2,2,0,1}) == 0);",
+      "assert(rotated_maximum({3,4,1,2}) == 4);"
+    ]
+  },
+  "median-of-two-sorted-arrays": {
+    "original": [
+      "assert(Solution{}.findMedianSortedArrays({1,3},{2}) == 2.0);",
+      "assert(Solution{}.findMedianSortedArrays({1,2},{3,4}) == 2.5);",
+      "assert(Solution{}.findMedianSortedArrays({},{1}) == 1.0);"
+    ],
+    "variations": [
+      "assert(kth_two_sorted({1,4},{2,3,5},4) == 4);",
+      "assert(median_many({{1,5},{2,4},{3}}) == 3.0 && median_many({{1},{2}}) == 1.5);"
+    ]
+  },
+  "kth-largest-element-in-an-array": {
+    "original": [
+      "assert(Solution{}.findKthLargest({3,2,1,5,6,4},2)==5);",
+      "assert(Solution{}.findKthLargest({2,2,2},2)==2);",
+      "assert(Solution{}.findKthLargest({-1},1)==-1); std::vector<int> values{3,1,2}; assert(Solution{}.findKthLargest(values,2)==2); assert((values==std::vector<int>{3,1,2})); for(int n=1;n<=25;++n){std::vector<int> a; for(int i=0;i<n;++i){a.push_back((i*7)%9-4);} auto b=a; std::sort(b.begin(),b.end()); for(int k=1;k<=n;++k){assert(Solution{}.findKthLargest(a,k)==b[n-k]);}}"
+    ],
+    "variations": [
+      "assert(kth_distinct({5,5,4,3},2)==4); bool raised=false; try{kth_distinct({1,1},2);}catch(const std::invalid_argument&){raised=true;} assert(raised);",
+      "assert((stream_kth({4,5,2,10},2)==std::vector<std::optional<int>>{std::nullopt,4,4,5}));"
+    ]
+  },
+  "ipo": {
+    "original": [
+      "assert(Solution{}.findMaximizedCapital(2,0,{1,2,3},{0,1,1})==4);",
+      "assert(Solution{}.findMaximizedCapital(4,0,{1},{1})==0);",
+      "assert(Solution{}.findMaximizedCapital(0,10,{5},{0})==10);"
+    ],
+    "variations": [
+      "assert((select_projects(2,0,{1,2,3},{0,1,1})==std::make_pair(4LL,std::vector<int>{0,2})));",
+      "assert(projects_to_goal(0,4,{1,2,3},{0,1,1})==2); assert(projects_to_goal(0,5,{0},{0})==-1);"
+    ]
+  },
+  "find-k-pairs-with-smallest-sums": {
+    "original": [
+      "assert((Solution{}.kSmallestPairs({1,7,11},{2,4,6},3)==std::vector<std::vector<int>>{{1,2},{1,4},{1,6}}));",
+      "assert(Solution{}.kSmallestPairs({},{1},2).empty());",
+      "assert(Solution{}.kSmallestPairs({1,1},{1},5).size()==2);"
+    ],
+    "variations": [
+      "assert((largest_pairs({1,3},{2,4},3)==std::vector<std::vector<int>>{{3,4},{3,2},{1,4}}));",
+      "assert(count_pairs_at_most({1,3},{2,4},5)==3);"
+    ]
+  },
+  "find-median-from-data-stream": {
+    "original": [
+      "MedianFinder f; f.addNum(1); assert(f.findMedian()==1);",
+      "MedianFinder f; f.addNum(1); f.addNum(2); assert(f.findMedian()==1.5); f.addNum(3); assert(f.findMedian()==2);",
+      "MedianFinder f; f.addNum(std::numeric_limits<int>::max()); f.addNum(std::numeric_limits<int>::min()); assert(f.findMedian()==-0.5);"
+    ],
+    "variations": [
+      "BoundedMedian f; f.add(10); f.add(30); assert(f.median()==20); f.add(10); assert(f.median()==10);",
+      "assert((prefix_medians({2,1,3})==std::vector<double>{2,1.5,2}));"
+    ]
+  },
+  "add-binary": {
+    "original": [
+      "assert(Solution{}.addBinary(\"11\",\"1\")==\"100\");",
+      "assert(Solution{}.addBinary(\"1010\",\"1011\")==\"10101\");",
+      "assert(Solution{}.addBinary(\"0\",\"0\")==\"0\");"
+    ],
+    "variations": [
+      "assert(add_in_base(\"99\",\"2\",10)==\"101\");",
+      "assert(sum_binary({\"1\",\"11\",\"10\"})==\"110\"); assert(sum_binary({})==\"0\");"
+    ]
+  },
+  "reverse-bits": {
+    "original": [
+      "assert(Solution{}.reverseBits(43261596U)==964176192U);",
+      "assert(Solution{}.reverseBits(0)==0);",
+      "assert(Solution{}.reverseBits(1)==0x80000000U); assert(Solution{}.reverseBits(0xffffffffU)==0xffffffffU);"
+    ],
+    "variations": [
+      "assert(reverse_width(13,4)==11); assert(reverse_width(1,64)==(std::uint64_t{1}<<63));",
+      "assert(reverse_bytes32(0x12345678U)==0x78563412U);"
+    ]
+  },
+  "number-of-1-bits": {
+    "original": [
+      "assert(Solution{}.hammingWeight(11)==3);",
+      "assert(Solution{}.hammingWeight(0)==0);",
+      "assert(Solution{}.hammingWeight(0xffffffffU)==32);"
+    ],
+    "variations": [
+      "assert(hamming_distance(1,4)==2);",
+      "assert((bit_counts(5)==std::vector<int>{0,1,1,2,1,2}));"
+    ]
+  },
+  "single-number": {
+    "original": [
+      "assert(Solution{}.singleNumber({2,2,1})==1);",
+      "assert(Solution{}.singleNumber({-1,4,4})==-1);",
+      "assert(Solution{}.singleNumber({0})==0);"
+    ],
+    "variations": [
+      "auto result=two_singletons({1,2,1,3,2,5}); std::sort(result.begin(),result.end()); assert((result==std::vector<int>{3,5})); auto edge=two_singletons({std::numeric_limits<int>::min(),0}); assert((edge==std::vector<int>{std::numeric_limits<int>::min(),0}));",
+      "assert(missing_number({3,0,1})==2); assert(missing_number({})==0);"
+    ]
+  },
+  "single-number-ii": {
+    "original": [
+      "assert(Solution{}.singleNumber({2,2,3,2})==3);",
+      "assert(Solution{}.singleNumber({-2,-2,-2,-7})==-7);",
+      "assert(Solution{}.singleNumber({std::numeric_limits<int>::min(),0,0,0})==std::numeric_limits<int>::min());"
+    ],
+    "variations": [
+      "assert(singleton_mod_k({5,5,5,5,-3},4)==-3);",
+      "assert(doubleton_among_triples({2,2,2,-7,-7})==-7);"
+    ]
+  },
+  "bitwise-and-of-numbers-range": {
+    "original": [
+      "assert(Solution{}.rangeBitwiseAnd(5,7)==4);",
+      "assert(Solution{}.rangeBitwiseAnd(0,0)==0);",
+      "assert(Solution{}.rangeBitwiseAnd(1,2147483647)==0);"
+    ],
+    "variations": [
+      "assert(range_or(5,7)==7); assert(range_or(0,0xffffffffU)==0xffffffffU);",
+      "assert(range_xor(3,6)==4); assert(range_xor(0,0)==0);"
+    ]
+  },
+  "palindrome-number": {
+    "original": [
+      "assert(Solution{}.isPalindrome(121));\n{ assert(Solution{}.isPalindrome(1221)); }",
+      "assert(!Solution{}.isPalindrome(-121) && !Solution{}.isPalindrome(10));",
+      "assert(Solution{}.isPalindrome(0) && Solution{}.isPalindrome(1221));"
+    ],
+    "variations": [
+      "assert(palindrome_in_base(9,2)); assert(!palindrome_in_base(10,2));",
+      "assert(next_palindrome(123)==131); assert(next_palindrome(99)==101); assert(next_palindrome(9)==11); bool raised=false; try{next_palindrome(std::numeric_limits<std::uint64_t>::max());}catch(const std::overflow_error&){raised=true;} assert(raised);"
+    ]
+  },
+  "plus-one": {
+    "original": [
+      "std::vector<int> d{1,2,3}; assert((Solution{}.plusOne(d)==std::vector<int>{1,2,4}));",
+      "std::vector<int> d{9,9}; assert((Solution{}.plusOne(d)==std::vector<int>{1,0,0}));",
+      "std::vector<int> d{0}; assert((Solution{}.plusOne(d)==std::vector<int>{1}));"
+    ],
+    "variations": [
+      "assert((add_to_digits({9,9},12)==std::vector<int>{1,1,1})); assert((add_to_digits({1},std::numeric_limits<std::uint64_t>::max())==std::vector<int>{1,8,4,4,6,7,4,4,0,7,3,7,0,9,5,5,1,6,1,6}));",
+      "assert((increment_base({1,1},2)==std::vector<int>{1,0,0}));"
+    ]
+  },
+  "factorial-trailing-zeroes": {
+    "original": [
+      "assert(Solution{}.trailingZeroes(5)==1);",
+      "assert(Solution{}.trailingZeroes(0)==0);",
+      "assert(Solution{}.trailingZeroes(25)==6);"
+    ],
+    "variations": [
+      "assert(factorial_zeroes_base(10,12)==4);",
+      "assert(first_factorial_with_zeroes(6)==25); assert(first_factorial_with_zeroes(0)==0);"
+    ]
+  },
+  "sqrtx": {
+    "original": [
+      "assert(Solution{}.mySqrt(8)==2);",
+      "assert(Solution{}.mySqrt(0)==0 && Solution{}.mySqrt(1)==1);",
+      "assert(Solution{}.mySqrt(2147483647)==46340);"
+    ],
+    "variations": [
+      "assert(is_perfect_square(144) && !is_perfect_square(145));\n{ assert(!is_perfect_square(145)); }",
+      "assert(integer_kth_root(28,3)==3); assert(integer_kth_root(0,4)==0); assert(integer_kth_root(std::numeric_limits<std::uint64_t>::max(),2)==4294967295ULL);"
+    ]
+  },
+  "powx-n": {
+    "original": [
+      "assert(Solution{}.myPow(2,10)==1024);",
+      "assert(Solution{}.myPow(2,-2)==0.25);",
+      "assert(Solution{}.myPow(1,std::numeric_limits<int>::min())==1);"
+    ],
+    "variations": [
+      "assert(modular_power(3,5,7)==5); assert(modular_power(-2,3,7)==6);",
+      "assert(geometric_sum_mod(2,4,7)==1); assert(geometric_sum_mod(2,0,7)==0);"
+    ]
+  },
+  "max-points-on-a-line": {
+    "original": [
+      "assert(Solution{}.maxPoints({{1,1},{2,2},{3,3}})==3);",
+      "assert(Solution{}.maxPoints({{0,0},{0,1},{1,0}})==2);",
+      "assert(Solution{}.maxPoints({{7,7}})==1);"
+    ],
+    "variations": [
+      "assert(max_points_duplicates({{0,0},{0,0},{1,1},{2,2}})==4);",
+      "assert(all_collinear({{0,0},{0,0},{1,1},{2,2}})); assert(!all_collinear({{0,0},{1,1},{2,3}})); assert(all_collinear({{std::numeric_limits<int>::min(),std::numeric_limits<int>::min()},{0,0},{std::numeric_limits<int>::max(),std::numeric_limits<int>::max()}}));"
+    ]
+  },
+  "climbing-stairs": {
+    "original": [
+      "assert(Solution{}.climbStairs(1)==1);",
+      "assert(Solution{}.climbStairs(2)==2);",
+      "assert(Solution{}.climbStairs(5)==8 && Solution{}.climbStairs(45)==1836311903);"
+    ],
+    "variations": [
+      "assert(stairs_three(4)==7 && stairs_three(0)==1); bool raised=false; try{stairs_three(100);}catch(const std::overflow_error&){raised=true;} assert(raised);",
+      "assert(stairs_with_blocks(4,{2})==1); assert(stairs_with_blocks(2,{1,2})==0);"
+    ]
+  },
+  "house-robber": {
+    "original": [
+      "assert(Solution{}.rob({1,2,3,1})==4);",
+      "assert(Solution{}.rob({2,7,9,3,1})==12);",
+      "assert(Solution{}.rob({0})==0 && Solution{}.rob({5})==5);"
+    ],
+    "variations": [
+      "assert(rob_circle({2,3,2})==3 && rob_circle({1})==1);",
+      "assert((rob_with_indices({2,7,9,3,1})==std::make_pair(12LL,std::vector<int>{0,2,4})));"
+    ]
+  },
+  "word-break": {
+    "original": [
+      "assert(Solution{}.wordBreak(\"leetcode\",{\"leet\",\"code\"}));",
+      "assert(Solution{}.wordBreak(\"applepenapple\",{\"apple\",\"pen\"}));",
+      "assert(!Solution{}.wordBreak(\"catsandog\",{\"cats\",\"dog\",\"sand\",\"and\",\"cat\"}));"
+    ],
+    "variations": [
+      "assert((segment_words(\"leetcode\",{\"leet\",\"code\"})==std::optional<std::vector<std::string>>({\"leet\",\"code\"}))); assert(!segment_words(\"a\",{\"b\"}));",
+      "assert(count_segmentations(\"aaaa\",{\"a\",\"aa\"})==5); bool raised=false; try{count_segmentations(std::string(100,'a'),{\"a\",\"aa\"});}catch(const std::overflow_error&){raised=true;} assert(raised);"
+    ]
+  },
+  "coin-change": {
+    "original": [
+      "assert(Solution{}.coinChange({1,2,5},11)==3);",
+      "assert(Solution{}.coinChange({2},3)==-1);",
+      "assert(Solution{}.coinChange({1},0)==0 && Solution{}.coinChange({1,3,4},6)==2);"
+    ],
+    "variations": [
+      "assert((minimum_coins({1,3,4},6)==std::optional<std::vector<int>>({3,3}))); assert(!minimum_coins({2},3));",
+      "assert(coin_combinations({1,2,5},5)==4);"
+    ]
+  },
+  "longest-increasing-subsequence": {
+    "original": [
+      "assert(Solution{}.lengthOfLIS({10,9,2,5,3,7,101,18})==4);\nassert(Solution{}.lengthOfLIS({3,1,2,4})==3);",
+      "assert(Solution{}.lengthOfLIS({7,7,7})==1);",
+      "assert(Solution{}.lengthOfLIS({4,3,2,1})==1);"
+    ],
+    "variations": [
+      "assert(nondecreasing_length({2,2,1,2})==3);",
+      "assert((increasing_subsequence({3,1,2,4})==std::vector<int>{1,2,4}));"
+    ]
+  },
+  "triangle": {
+    "original": [
+      "assert(Solution{}.minimumTotal({{2},{3,4},{6,5,7},{4,1,8,3}})==11);",
+      "assert(Solution{}.minimumTotal({{-10}})==-10);",
+      "assert(Solution{}.minimumTotal({{1},{-2,3},{-4,5,-6}})==-5);"
+    ],
+    "variations": [
+      "assert((triangle_path({{1},{2,3},{9,1,8}})==std::make_pair(4LL,std::vector<int>{0,0,1})));",
+      "assert((triangle_minimum_count({{1},{2,2},{1,1,1}})==std::make_pair(4LL,std::uint64_t{4})));"
+    ]
+  },
+  "minimum-path-sum": {
+    "original": [
+      "assert(Solution{}.minPathSum({{1,3,1},{1,5,1},{4,2,1}})==7);",
+      "assert(Solution{}.minPathSum({{5}})==5);",
+      "assert(Solution{}.minPathSum({{1,2,3}})==6 && Solution{}.minPathSum({{1},{2},{3}})==6);"
+    ],
+    "variations": [
+      "assert(weighted_obstacle_path({{1,std::nullopt},{2,3}})==6); assert(weighted_obstacle_path({{std::nullopt}})==-1);",
+      "assert(diagonal_path_sum({{1,100},{100,1}})==2);\n{ assert(diagonal_path_sum({{5,1}})==6); assert(diagonal_path_sum({{5,1},{9,9}})==14); }\nfor (int rows=1;rows<=5;++rows) {\n    for (int cols=1;cols<=5;++cols) {\n        for (int seed=0;seed<12;++seed) {\n            std::vector<std::vector<int>> grid(rows,std::vector<int>(cols));\n            std::vector<std::vector<long long>> reference(rows,std::vector<long long>(cols,1000000));\n            for(int row=0;row<rows;++row) {\n                for(int col=0;col<cols;++col) {\n                    grid[row][col]=(seed+row*7+col*3)%11;\n                    if(row==0 && col==0) {\n                        reference[row][col]=grid[row][col];\n                    } else {\n                        long long previous=1000000;\n                        if(row>0) {previous=std::min(previous,reference[row-1][col]);}\n                        if(col>0) {previous=std::min(previous,reference[row][col-1]);}\n                        if(row>0 && col>0) {previous=std::min(previous,reference[row-1][col-1]);}\n                        reference[row][col]=previous+grid[row][col];\n                    }\n                }\n            }\n            assert(diagonal_path_sum(grid)==reference.back().back());\n        }\n    }\n}\n"
+    ]
+  },
+  "unique-paths-ii": {
+    "original": [
+      "assert(Solution{}.uniquePathsWithObstacles({{0,0,0},{0,1,0},{0,0,0}})==2);",
+      "assert(Solution{}.uniquePathsWithObstacles({{1}})==0);",
+      "assert(Solution{}.uniquePathsWithObstacles({{0}})==1 && Solution{}.uniquePathsWithObstacles({{0,1,0}})==0); std::vector<std::vector<int>> g(100,std::vector<int>(100,0)); g.back().back()=1; assert(Solution{}.uniquePathsWithObstacles(g)==0);"
+    ],
+    "variations": [
+      "assert(paths_one_removal({{0,1},{1,0}})==2 && paths_one_removal({{1}})==1);",
+      "assert(unobstructed_paths(3,7)==28 && unobstructed_paths(1,1)==1); bool raised=false; try{unobstructed_paths(100,100);}catch(const std::overflow_error&){raised=true;} assert(raised);"
+    ]
+  },
+  "longest-palindromic-substring": {
+    "original": [
+      "assert(Solution{}.longestPalindrome(\"babad\")==\"bab\");",
+      "assert(Solution{}.longestPalindrome(\"cbbd\")==\"bb\");",
+      "assert(Solution{}.longestPalindrome(\"a\")==\"a\" && Solution{}.longestPalindrome(\"aaaa\")==\"aaaa\"); for(int n=1;n<=8;++n){for(int mask=0;mask<(1<<n);++mask){std::string s;for(int i=0;i<n;++i){s.push_back((mask>>i&1)?'a':'b');}std::size_t best=0;std::uint64_t count=0;for(int i=0;i<n;++i){for(int j=i;j<n;++j){auto part=s.substr(i,j-i+1);auto rev=part;std::reverse(rev.begin(),rev.end());if(part==rev){best=std::max(best,part.size());++count;}}}assert(Solution{}.longestPalindrome(s).size()==best);assert(count_palindromic_substrings(s)==count);}}"
+    ],
+    "variations": [
+      "assert(count_palindromic_substrings(\"aaa\")==6);",
+      "assert(palindromic_subsequence_length(\"bbbab\")==4);"
+    ]
+  },
+  "interleaving-string": {
+    "original": [
+      "assert(Solution{}.isInterleave(\"aabcc\",\"dbbca\",\"aadbbcbcac\"));\n{ assert(Solution{}.isInterleave(\"ab\",\"cd\",\"acbd\")); }",
+      "assert(!Solution{}.isInterleave(\"aabcc\",\"dbbca\",\"aadbbbaccc\"));",
+      "assert(Solution{}.isInterleave(\"\",\"\",\"\") && Solution{}.isInterleave(\"abc\",\"\",\"abc\"));"
+    ],
+    "variations": [
+      "assert(count_interleavings(\"aa\",\"a\",\"aaa\")==3);",
+      "assert(wildcard_interleaving(\"ab\",\"cd\",\"a?bd\"));"
+    ]
+  },
+  "edit-distance": {
+    "original": [
+      "assert(Solution{}.minDistance(\"horse\",\"ros\")==3);\n{ assert(Solution{}.minDistance(\"ab\",\"ac\")==1); }",
+      "assert(Solution{}.minDistance(\"intention\",\"execution\")==5);",
+      "assert(Solution{}.minDistance(\"\",\"abc\")==3 && Solution{}.minDistance(\"same\",\"same\")==0);"
+    ],
+    "variations": [
+      "assert(weighted_edit(\"ab\",\"ac\",1,1,5)==2);",
+      "assert(insertion_deletion_distance(\"sea\",\"eat\")==2 && insertion_deletion_distance(\"a\",\"b\")==2);"
+    ]
+  },
+  "best-time-to-buy-and-sell-stock-iii": {
+    "original": [
+      "assert(Solution{}.maxProfit({3,3,5,0,0,3,1,4})==6);\n{ assert(Solution{}.maxProfit({2,4,1,5})==6); }",
+      "assert(Solution{}.maxProfit({1,2,3,4,5})==4);",
+      "assert(Solution{}.maxProfit({7,6,4,3,1})==0 && Solution{}.maxProfit({1})==0);"
+    ],
+    "variations": [
+      "assert(profit_k_transactions({2,4,1,5},2)==6);",
+      "assert(profit_with_cooldown({1,2,3,0,2})==3);"
+    ]
+  },
+  "best-time-to-buy-and-sell-stock-iv": {
+    "original": [
+      "assert(Solution{}.maxProfit(2,{3,2,6,5,0,3})==7);",
+      "assert(Solution{}.maxProfit(0,{1,5})==0);",
+      "assert(Solution{}.maxProfit(100,{1,2,1,4})==4 && Solution{}.maxProfit(1,{5})==0);"
+    ],
+    "variations": [
+      "assert(profit_with_fee({1,3,2,8,4,9},2)==8);",
+      "assert(profit_exactly_k({5,4,3,2},2)==-2); assert(!profit_exactly_k({1},1)); assert(profit_exactly_k({},0)==0);"
+    ]
+  },
+  "maximal-square": {
+    "original": [
+      "assert(Solution{}.maximalSquare({{'1','1'},{'1','1'}})==4);",
+      "assert(Solution{}.maximalSquare({{'0'}})==0);",
+      "assert(Solution{}.maximalSquare({{'1'}})==1 && Solution{}.maximalSquare({{'1','0'},{'1','1'}})==1);"
+    ],
+    "variations": [
+      "assert(count_one_squares({{1,1},{1,1}})==5);",
+      "assert(maximal_rectangle({{'1','1','1'},{'1','1','1'}})==6);"
+    ]
+  }
+}

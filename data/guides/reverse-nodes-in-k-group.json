@@ -1,0 +1,171 @@
+{
+  "slug": "reverse-nodes-in-k-group",
+  "pattern": "Verified block reversal",
+  "summary": "Check that a whole group exists before reversing it; the final short group must keep its order.",
+  "intuition": [
+    "Reversing immediately may modify an incomplete final group that the contract says to preserve.",
+    "First locate the kth node. Its successor becomes the reversed group’s tail link and the next group’s start."
+  ],
+  "approaches": [
+    {
+      "name": "Node buffer per group",
+      "description": "Read up to k nodes into a buffer; reverse links only when the buffer is full.",
+      "time": "O(n)",
+      "space": "O(k)"
+    },
+    {
+      "name": "Constant-space complete-group reversal",
+      "description": "Find the kth node from the group predecessor; reverse pointers until the saved group successor, reconnect, and advance to the old group head.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 1→2→3→4→5, k=2, verify nodes 1 and 2 then reverse them.",
+    "Verify 3 and 4 then reverse; only node 5 remains, so leave it: 2→1→4→3→5."
+  ],
+  "correctness": "Each completed iteration replaces exactly one full group by its reversed order and leaves the unprocessed suffix unchanged. The existence check ensures no short group is touched, and the saved successor keeps the group connected to that suffix.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "Each node is visited at most once while checking and once while reversing. k is a positive integer; list nodes and values are reused."
+  },
+  "pitfalls": [
+    "Save the node after the group before changing links.",
+    "Advance the group predecessor to the old head, now the group tail."
+  ],
+  "variations": [
+    {
+      "name": "Reverse short final group too",
+      "description": "Reverse every block of up to k nodes, including an incomplete final block. Uses original ListNode.",
+      "intuition": "Count the available block, reverse exactly that many links, then reconnect regardless of its size.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def reverse_all_groups(head: ListNode | None, k: int) -> ListNode | None:\n    \"\"\"Reverse every block of up to k nodes, including an incomplete final block. Uses original ListNode.\"\"\"\n    if k < 1:\n        raise ValueError('k must be positive')\n    sentinel = ListNode(0, head)\n    before = sentinel\n    while before.next:\n        after = before.next\n        count = 0\n        while after and count < k:\n            after = after.next\n            count += 1\n        tail = current = before.next\n        previous = after\n        for _ in range(count):\n            following = current.next\n            current.next = previous\n            previous, current = (current, following)\n        before.next = previous\n        before = tail\n    return sentinel.next\n",
+      "example": "[1,2,3,4,5], k=3 gives [3,2,1,5,4].",
+      "codeCpp": "#include <stdexcept>\n\nListNode* reverse_all_groups(ListNode* head, int count) {\n    if (count < 1)\n        throw std::invalid_argument(\"group size must be positive\");\n    ListNode sentinel(0, head);\n    auto before = &sentinel;\n    while (before->next) {\n        auto after = before->next;\n        int available = 0;\n        while (after && available < count) {\n            after = after->next;\n            ++available;\n        }\n        auto tail = before->next;\n        auto current = tail;\n        auto previous = after;\n        for (int index = 0; index < available; ++index) {\n            auto following = current->next;\n            current->next = previous;\n            previous = current;\n            current = following;\n        }\n        before->next = previous;\n        before = tail;\n    }\n    return sentinel.next;\n}\n",
+      "cppNotes": "n is list length, count positive. Each block is measured and reversed once, including a short suffix, using constant pointers.",
+      "codeExplanation": [
+        "Unlike the original method, this extension counts available nodes up to count and also accepts a shorter final group.",
+        "tail remembers the group’s original first node, and after is its first excluded successor. Reverse exactly available links with previous initialized to after.",
+        "Connect before->next=previous and advance before=tail. This retains the same constant-space relinking invariant while deliberately reversing the short remainder."
+      ],
+      "trace": {
+        "input": "head=[1,2,3,4,5], count=3",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "group at 1",
+            "available=3, after=4; reverse to 3->2->1->4"
+          ],
+          [
+            "before=1, next group starts4",
+            "available=2, after=null; reverse to 5->4"
+          ],
+          [
+            "null suffix",
+            "before becomes4; before->next=null, loop ends"
+          ]
+        ],
+        "output": "Return [3,2,1,5,4]."
+      },
+      "walkthrough": [
+        "group at 1: available=3, after=4; reverse to 3->2->1->4",
+        "before=1, next group starts4: available=2, after=null; reverse to 5->4",
+        "null suffix: before becomes4; before->next=null, loop ends",
+        "Return [3,2,1,5,4]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length, count positive. Each block is measured and reversed once, including a short suffix, using constant pointers."
+      }
+    },
+    {
+      "name": "Swap adjacent pairs",
+      "description": "Specialize to reversing full two-node groups. Uses original Solution and ListNode.",
+      "intuition": "The original group invariant with k=2 exactly matches pair swapping.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def swap_pairs(head: ListNode | None) -> ListNode | None:\n    \"\"\"Specialize to reversing full two-node groups. Uses original Solution and ListNode.\"\"\"\n    return Solution().reverseKGroup(head, 2)\n",
+      "example": "[1,2,3] gives [2,1,3].",
+      "codeCpp": "\nListNode* swap_pairs(ListNode* head) {\n    return Solution().reverseKGroup(head, 2);\n}\n",
+      "cppNotes": "n is list length. Delegates to the original iterative group algorithm with group size two; a lone suffix is preserved.",
+      "codeExplanation": [
+        "swap_pairs invokes Solution().reverseKGroup with count fixed at two; include the original Solution and ListNode declarations.",
+        "A full two-node group reverses through the original before/last/after machinery, so swapping pairs requires no separate pointer-rewiring implementation.",
+        "The original boundary scan leaves a lone final node untouched. This preserves every node identity and produces a stable order among the adjacent pairs themselves."
+      ],
+      "trace": {
+        "input": "head=[1,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "call reverseKGroup(head,2)",
+            "before=sentinel; full first group is [1,2]"
+          ],
+          [
+            "reverse first group",
+            "Chain becomes 2->1->3; before=1"
+          ],
+          [
+            "scan next group",
+            "Only node3 remains; return without reversal"
+          ]
+        ],
+        "output": "Return [2,1,3]."
+      },
+      "walkthrough": [
+        "call reverseKGroup(head,2): before=sentinel; full first group is [1,2]",
+        "reverse first group: Chain becomes 2->1->3; before=1",
+        "scan next group: Only node3 remains; return without reversal",
+        "Return [2,1,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length. Delegates to the original iterative group algorithm with group size two; a lone suffix is preserved."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Array-model differential checks cover lengths 0..34 and group sizes 1..8. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "before precedes the next candidate group. Advance last count times before changing any links; reaching null returns immediately, preserving a short final group.",
+    "after remembers the node beyond the full group. Starting previous=after lets reversal attach the group’s old head to the untouched suffix as its first update.",
+    "Reverse until current==after, connect before->next=last, and move before to old_head, now the group tail. Each full group is scanned once for its boundary and once for reversal."
+  ],
+  "trace": {
+    "input": "head=[1,2,3,4,5], count=2",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "before=sentinel; last finds 2, after=3",
+        "Reverse 1,2 and connect sentinel->2->1->3"
+      ],
+      [
+        "before=1; last finds 4, after=5",
+        "Reverse 3,4 and connect 1->4->3->5"
+      ],
+      [
+        "before=3; boundary scan sees 5 then null",
+        "Incomplete group; return without changing node5"
+      ]
+    ],
+    "output": "Return [2,1,4,3,5]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length and count>=1. Each full group is checked and reversed once; a short remainder is only checked. All original nodes and values are reused."
+  },
+  "cppNotes": "n is list length and count>=1. Each full group is checked and reversed once; a short remainder is only checked. All original nodes and values are reused."
+}

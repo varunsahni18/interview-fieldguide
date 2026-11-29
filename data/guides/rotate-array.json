@@ -1,0 +1,187 @@
+{
+  "slug": "rotate-array",
+  "pattern": "Three reversals",
+  "summary": "Express a rotation as reversal of the whole sequence and its two blocks.",
+  "intuition": [
+    "Right rotation preserves the internal order of the last k values and the first n-k values, but exchanges the two blocks.",
+    "Reversing everything swaps the blocks and reverses each internally. Reversing each block again restores its order. Reducing k modulo n removes full rotations."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated one-step shifts",
+      "description": "Move the last value to the front k times, shifting n-1 other values each time. Normalize k first; even then the worst case is quadratic.",
+      "time": "O(n·(k mod n))",
+      "space": "O(1)"
+    },
+    {
+      "name": "Copied blocks",
+      "description": "Create nums[-k:]+nums[:-k] and assign it back. This is a concise linear-time alternative with a second array.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "In-place reversals",
+      "description": "Reverse the whole array, then reverse the first k and final n-k positions with swaps.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,4,5,6,7], k=3, reverse all entries to [7,6,5,4,3,2,1].",
+    "Reverse [7,6,5] and [4,3,2,1] separately to obtain [5,6,7,1,2,3,4]."
+  ],
+  "correctness": "Write the original sequence as A followed by B, where |B|=k. Whole reversal produces reverse(B) followed by reverse(A). Reversing those exact two blocks yields B followed by A, precisely a right rotation. Each reversal swaps symmetric positions and preserves the block’s multiset.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length. All reversals use indexed swaps rather than Python slices, whose temporary lists would use linear space."
+  },
+  "pitfalls": [
+    "Normalize k before selecting block boundaries.",
+    "For an empty list, avoid modulo by zero; the implementation treats it as a no-op."
+  ],
+  "variations": [
+    {
+      "name": "Signed rotation",
+      "description": "A positive shift rotates right and a negative shift rotates left. Uses the original Solution class.",
+      "intuition": "Python modulo maps a signed shift onto the equivalent nonnegative right shift, so the reversal algorithm already supports both directions.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def rotate_signed(nums: list[int], shift: int) -> None:\n    \"\"\"Apply a signed rotation without allocating another list.\"\"\"\n    Solution().rotate(nums, shift)\n",
+      "example": "[1,2,3,4] with shift -1 becomes [2,3,4,1].",
+      "codeCpp": "#include <vector>\n\n// Reuses Solution; negative shifts rotate left.\nvoid rotate_signed(std::vector<int>& nums, int shift) {\n    Solution{}.rotate(nums, shift);\n}\n",
+      "codeExplanation": [
+        "rotate_signed delegates to the displayed Solution, whose normalization accepts a signed int shift.",
+        "For a negative shift, (shift % size + size) % size converts a left rotation into an equivalent nonnegative right rotation.",
+        "The same whole-array and two-block reversals then apply; no second algorithm or temporary array is needed."
+      ],
+      "trace": {
+        "input": "nums=[1,2,3,4], shift=-1",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "size=4",
+            "Normalize -1 to shift=3; reverse whole array",
+            "[4,3,2,1]"
+          ],
+          [
+            "boundary=begin+3",
+            "Reverse first three entries",
+            "[2,3,4,1]"
+          ],
+          [
+            "suffix length=1",
+            "Reverse singleton, unchanged; return",
+            "[2,3,4,1]"
+          ]
+        ],
+        "output": "[2,3,4,1]"
+      },
+      "walkthrough": [
+        "size=4. Normalize -1 to shift=3; reverse whole array [4,3,2,1]",
+        "boundary=begin+3. Reverse first three entries [2,3,4,1]",
+        "suffix length=1. Reverse singleton, unchanged; return [2,3,4,1]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is vector length. The wrapper delegates to the same in-place reversals; signed int shifts are accepted."
+      },
+      "cppNotes": "n is vector length. The wrapper delegates to the same in-place reversals; signed int shifts are accepted."
+    },
+    {
+      "name": "Read from a virtually rotated array",
+      "description": "Keep an immutable source and cumulative rotations; answer indexing queries without moving data. Query index must be in [0,n).",
+      "intuition": "A right rotation by offset sends logical index i to original index (i-offset) mod n. Store only the offset and update it arithmetically.",
+      "time": "O(1) per rotation or query",
+      "space": "O(1) auxiliary, source retained by reference",
+      "code": "from collections.abc import Sequence\n\nclass RotatedView:\n    \"\"\"Read-only logical rotation over a source that callers do not mutate.\"\"\"\n\n    def __init__(self, values: Sequence[int]) -> None:\n        self._values = values\n        self._offset = 0\n\n    def rotate(self, shift: int) -> None:\n        if self._values:\n            self._offset = (self._offset + shift) % len(self._values)\n\n    def get(self, index: int) -> int:\n        if not 0 <= index < len(self._values):\n            raise IndexError('logical index out of range')\n        return self._values[(index - self._offset) % len(self._values)]\n",
+      "example": "Viewing [1,2,3] after rotate(1), get(0) returns 3.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <stdexcept>\n#include <vector>\n\n// The referenced vector must outlive this view and must not be modified by its caller.\nclass RotatedView {\n    const std::vector<int>& values_;\n    std::size_t offset_ = 0;\n\n  public:\n    explicit RotatedView(const std::vector<int>& values) : values_(values) {}\n    void rotate(std::int64_t shift) {\n        if (values_.empty())\n            return;\n        const auto size = static_cast<std::int64_t>(values_.size());\n        const auto normalized = static_cast<std::size_t>((shift % size + size) % size);\n        offset_ = normalized >= values_.size() - offset_ ? normalized - (values_.size() - offset_)\n                                                         : offset_ + normalized;\n    }\n    int get(std::size_t index) const {\n        if (index >= values_.size())\n            throw std::out_of_range(\"logical index out of range\");\n        const std::size_t source =\n            index >= offset_ ? index - offset_ : values_.size() - (offset_ - index);\n        return values_[source];\n    }\n};\n",
+      "codeExplanation": [
+        "values_ references an immutable vector; it must outlive RotatedView. offset_ records cumulative right rotation without moving elements.",
+        "rotate normalizes signed shifts and combines them modulo the size with subtraction-based wraparound to avoid an overflowing index sum.",
+        "get checks the logical index, subtracts offset_ with wraparound, and reads values_[source]. Repeated rotations and queries use constant work."
+      ],
+      "trace": {
+        "input": "values=[1,2,3]; rotate(1); get(0); rotate(-1); get(0)",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "offset_=0",
+            "rotate(1) normalizes to 1",
+            "offset_=1; source unchanged"
+          ],
+          [
+            "get(0)",
+            "0<offset_: source=3-(1-0)=2",
+            "returns values_[2]=3"
+          ],
+          [
+            "rotate(-1), then get(0)",
+            "normalized=2; offset wraps to 0",
+            "source=0; returns 1"
+          ]
+        ],
+        "output": "Queries return 3, then 1"
+      },
+      "walkthrough": [
+        "offset_=0. rotate(1) normalizes to 1 offset_=1; source unchanged",
+        "get(0). 0<offset_: source=3-(1-0)=2 returns values_[2]=3",
+        "rotate(-1), then get(0). normalized=2; offset wraps to 0 source=0; returns 1"
+      ],
+      "complexityCpp": {
+        "time": "O(1) per rotation or query",
+        "space": "O(1) additional; source referenced",
+        "notes": "The immutable source of n values must outlive the view. No source copy is retained; offset normalization and indexing use fixed-width arithmetic."
+      },
+      "cppNotes": "The immutable source of n values must outlive the view. No source copy is retained; offset normalization and indexing use fixed-width arithmetic."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "The empty guard prevents modulo by zero. Normalize k modulo size so shifts differing by a whole rotation share the same shift.",
+    "Reverse the entire array, moving the final shift entries to the front but reversing their internal order.",
+    "Reverse [begin,boundary) and [boundary,end) separately. Both blocks recover their original order in their new positions, using only swaps."
+  ],
+  "trace": {
+    "input": "nums=[1,2,3,4,5,6,7], k=3",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "size=7,shift=3",
+        "Reverse full array",
+        "[7,6,5,4,3,2,1]"
+      ],
+      [
+        "boundary=begin+3",
+        "Reverse first block",
+        "[5,6,7,4,3,2,1]"
+      ],
+      [
+        "remaining block",
+        "Reverse suffix; finish",
+        "[5,6,7,1,2,3,4]"
+      ]
+    ],
+    "output": "[5,6,7,1,2,3,4]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is vector length. std::reverse swaps values in place. k is normalized with widened signed arithmetic."
+  },
+  "cppNotes": "n is vector length. std::reverse swaps values in place. k is normalized with widened signed arithmetic."
+}

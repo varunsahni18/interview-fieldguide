@@ -1,0 +1,181 @@
+{
+  "slug": "is-subsequence",
+  "pattern": "Greedy subsequence match",
+  "summary": "Match each requested character at its earliest available position.",
+  "intuition": [
+    "A subsequence may skip characters in t, but cannot reorder matches. Choosing the earliest matching occurrence leaves at least as much suffix for all future characters as choosing any later occurrence.",
+    "Keep one index into s while scanning t once. Advance that index only on a match; reaching len(s) proves that every requested character was found in order."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate subsequences",
+      "description": "Choose skip/take for every character of t and compare generated subsequences to s. This explores exponentially many possibilities.",
+      "time": "O(2^n·m) loose upper bound",
+      "space": "O(n) recursion/storage"
+    },
+    {
+      "name": "Greedy two pointers",
+      "description": "Scan t and advance the next-needed index of s on equality. No backtracking is necessary because earlier matches dominate later matches.",
+      "time": "O(n+m), with O(n) scan",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For s=\"abc\", t=\"ahbgdc\", match a at t[0], skip h, then match b at t[2].",
+    "Skip g and d, match c at t[5], and return True."
+  ],
+  "correctness": "After matching the first j requested characters, the greedy scan has used the earliest possible ending position among all embeddings of s[:j]. The next requested character’s earliest available match therefore cannot end later than an alternative valid embedding’s next match. Induction shows that if any full embedding exists, greedy finds one; advancing to m is also directly a valid embedding.",
+  "complexity": {
+    "time": "O(n+m)",
+    "space": "O(1)",
+    "notes": "m=len(s), n=len(t). Actual scanning is O(n) plus constant work per match; the bound includes both input sizes. An empty s is always a subsequence."
+  },
+  "pitfalls": [
+    "An empty requested string should succeed before indexing s[0].",
+    "A set of t’s characters loses order and multiplicity and cannot answer subsequence queries."
+  ],
+  "variations": [
+    {
+      "name": "Many queries against one text",
+      "description": "Preprocess a fixed text and answer whether each supplied string is a subsequence.",
+      "intuition": "Store sorted occurrence indices for each character. For each query character, binary-search the first occurrence after the previously selected position.",
+      "time": "O(n) preprocessing; O(m log n) per query",
+      "space": "O(n)",
+      "code": "from bisect import bisect_right\n\nclass SubsequenceIndex:\n    \"\"\"Index occurrence positions for repeated subsequence queries.\"\"\"\n\n    def __init__(self, text: str) -> None:\n        self._positions: dict[str, list[int]] = {}\n        for index, character in enumerate(text):\n            self._positions.setdefault(character, []).append(index)\n\n    def contains(self, query: str) -> bool:\n        previous = -1\n        for character in query:\n            positions = self._positions.get(character, [])\n            offset = bisect_right(positions, previous)\n            if offset == len(positions):\n                return False\n            previous = positions[offset]\n        return True\n",
+      "example": "For text ahbgdc, abc succeeds and axc fails.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <string>\n#include <unordered_map>\n#include <vector>\n\nclass SubsequenceIndex {\n    std::unordered_map<char32_t, std::vector<std::size_t>> positions_;\n\n  public:\n    explicit SubsequenceIndex(const std::u32string& text) {\n        for (std::size_t index = 0; index < text.size(); ++index)\n            positions_[text[index]].push_back(index);\n    }\n    bool contains(const std::u32string& query) const {\n        std::size_t next = 0;\n        for (char32_t character : query) {\n            auto found = positions_.find(character);\n            if (found == positions_.end())\n                return false;\n            auto position = std::lower_bound(found->second.begin(), found->second.end(), next);\n            if (position == found->second.end())\n                return false;\n            next = *position + 1;\n        }\n        return true;\n    }\n};\n",
+      "codeExplanation": [
+        "Construction stores an increasing list of indices for each decoded code point in positions_. The text itself need not be searched again for every query.",
+        "contains keeps next, the earliest index the next query character may use. lower_bound finds its first occurrence at or after next.",
+        "Missing characters or exhausted occurrence lists reject. Otherwise advance next past the chosen index; earliest feasible choices preserve maximum room for the remaining query."
+      ],
+      "trace": {
+        "input": "index text=U\"ahbgdc\"; query=U\"abc\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "next=0; character a",
+            "lower_bound positions[a]=[0] at 0",
+            "choose 0; next=1"
+          ],
+          [
+            "character b",
+            "lower_bound [2] at 1",
+            "choose 2; next=3"
+          ],
+          [
+            "character c",
+            "lower_bound [5] at 3",
+            "choose 5; next=6; return true"
+          ]
+        ],
+        "output": "true; query U\"axc\" fails at absent x"
+      },
+      "walkthrough": [
+        "next=0; character a. lower_bound positions[a]=[0] at 0 choose 0; next=1",
+        "character b. lower_bound [2] at 1 choose 2; next=3",
+        "character c. lower_bound [5] at 3 choose 5; next=6; return true"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected preprocessing; O(m log(n+1)) per query",
+        "space": "O(n)",
+        "notes": "n is decoded text length, m query length. Hash lookup is expected O(1); binary search occurs in sorted occurrence lists."
+      },
+      "cppNotes": "n is decoded text length, m query length. Hash lookup is expected O(1); binary search occurs in sorted occurrence lists."
+    },
+    {
+      "name": "Count distinct index embeddings",
+      "description": "Return how many distinct increasing index sequences in text spell target, using exact Python integers.",
+      "intuition": "A boolean match becomes a count. dp[j] counts embeddings of target[:j] in processed text; update j backward so each source character is used at most once.",
+      "time": "O(nm) arithmetic operations",
+      "space": "O(m)",
+      "code": "def count_subsequences(text: str, target: str) -> int:\n    \"\"\"Count distinct source-index embeddings of target.\"\"\"\n    counts = [0] * (len(target) + 1)\n    counts[0] = 1\n    for character in text:\n        for length in range(len(target), 0, -1):\n            if target[length - 1] == character:\n                counts[length] += counts[length - 1]\n    return counts[-1]\n",
+      "example": "text=rabbbit, target=rabbit has 3 embeddings.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nstd::uint64_t count_subsequences(const std::u32string& text, const std::u32string& target) {\n    std::vector<std::uint64_t> counts(target.size() + 1, 0);\n    counts[0] = 1;\n    for (char32_t character : text)\n        for (std::size_t length = target.size(); length > 0; --length) {\n            if (target[length - 1] == character) {\n                if (counts[length] > std::numeric_limits<std::uint64_t>::max() - counts[length - 1])\n                    throw std::overflow_error(\"subsequence count overflow\");\n                counts[length] += counts[length - 1];\n            }\n        }\n    return counts.back();\n}\n",
+      "codeExplanation": [
+        "counts[length] counts embeddings of target’s first length code points in the processed text prefix. counts[0]=1 represents the empty embedding.",
+        "When character equals target[length-1], add counts[length-1] to counts[length]. Iterate length downward so one text position cannot be reused within the same embedding.",
+        "All matching index choices are added, including repeated letters at different indices. C++ checks uint64_t overflow; Python retains arbitrary precision."
+      ],
+      "trace": {
+        "input": " text=U\"rabbbit\", target=U\"rabbit\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "after r,a",
+            "Match target prefixes r and ra",
+            "counts=[1,1,1,0,0,0,0]"
+          ],
+          [
+            "after three b characters",
+            "Backward updates count choosing one or two distinct b positions",
+            "counts=[1,1,1,3,3,0,0]"
+          ],
+          [
+            "after i,t",
+            "Extend each two-b embedding",
+            "counts=[1,1,1,3,3,3,3]; return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "after r,a. Match target prefixes r and ra counts=[1,1,1,0,0,0,0]",
+        "after three b characters. Backward updates count choosing one or two distinct b positions counts=[1,1,1,3,3,0,0]",
+        "after i,t. Extend each two-b embedding counts=[1,1,1,3,3,3,3]; return 3"
+      ],
+      "complexityCpp": {
+        "time": "O(nm)",
+        "space": "O(m)",
+        "notes": "n is decoded text length, m target length. uint64_t additions are constant time and checked for overflow. Python exact integers require bit-cost accounting as counts grow."
+      },
+      "cppNotes": "n is decoded text length, m target length. uint64_t additions are constant time and checked for overflow. Python exact integers require bit-cost accounting as counts grow."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "m is s length, n t length. Read-only string references avoid copies; the needed guard handles empty s.",
+  "codeExplanation": [
+    "needed counts how many characters of s have already been matched in increasing positions of t.",
+    "Scan t once and advance needed only when the current character equals s[needed], guarded by needed<s.size().",
+    "Taking the earliest possible match leaves at least as much remaining text as any later choice. At the end, needed==s.size() means all of s was embedded."
+  ],
+  "trace": {
+    "input": "s=\"abc\", t=\"ahbgdc\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "text a,h",
+        "a matches s[0]; ignore h",
+        "needed=1"
+      ],
+      [
+        "text b,g,d",
+        "b matches s[1]; ignore others",
+        "needed=2"
+      ],
+      [
+        "text c",
+        "Match final requested character",
+        "needed=3==s.size(); return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(n+m), with O(n) scan work",
+    "space": "O(1)",
+    "notes": "m is s length, n t length. Read-only string references avoid copies; the needed guard handles empty s."
+  }
+}

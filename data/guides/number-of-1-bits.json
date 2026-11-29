@@ -1,0 +1,181 @@
+{
+  "slug": "number-of-1-bits",
+  "pattern": "Clear the lowest set bit",
+  "summary": "Use n&(n-1) to remove exactly one set bit, so the loop runs once per one rather than once per bit position.",
+  "intuition": [
+    "Subtracting one flips the lowest set bit to zero and every lower zero to one.",
+    "AND with the original retains all higher bits and clears precisely that lowest set bit. Count those removals."
+  ],
+  "approaches": [
+    {
+      "name": "Inspect every bit position",
+      "description": "For a fixed-width word, shift through all w positions and sum the low bits. This is already constant for w=32.",
+      "time": "O(w)",
+      "space": "O(1) word slots"
+    },
+    {
+      "name": "Kernighan bit clearing",
+      "description": "While n is nonzero, assign n&=n-1 and increment the answer. Sparse words need fewer loop iterations.",
+      "time": "O(p) word operations; O(1) for 32-bit inputs",
+      "space": "O(1) for fixed width"
+    }
+  ],
+  "walkthrough": [
+    "For binary 10100, n-1 is 10011; AND gives 10000 and removes the lower one.",
+    "The next clearing gives zero, so the count is two."
+  ],
+  "correctness": "Each loop iteration removes exactly one set bit and never changes any remaining one to a new one. The counter therefore equals the number removed; termination at zero means all original one bits have been counted exactly once.",
+  "complexity": {
+    "time": "O(p) word operations; O(1) for 32-bit inputs",
+    "space": "O(1) for fixed width",
+    "notes": "p is the number of set bits and p≤32 in the original contract. For arbitrary-size Python integers, each AND/subtraction depends on bit length. Negative values require an explicit finite-width mask or the loop would not terminate."
+  },
+  "pitfalls": [
+    "n&(n-1) clears a bit; n&(-n) isolates a bit and needs a separate removal step.",
+    "Unbounded negative Python integers have infinitely extended sign bits under bitwise semantics."
+  ],
+  "variations": [
+    {
+      "name": "Hamming distance",
+      "description": "Return the number of differing positions between two nonnegative integers. Uses original Solution.",
+      "intuition": "XOR marks exactly the differing bits; count its ones.",
+      "time": "O(p) word operations",
+      "space": "O(1) for fixed width",
+      "code": "from __future__ import annotations\n\ndef hamming_distance(first: int, second: int) -> int:\n    \"\"\"Count differences using XOR followed by population count.\"\"\"\n    return Solution().hammingWeight(first ^ second)\n",
+      "example": "1 (001) and 4 (100) differ at two positions.",
+      "codeCpp": "#include <cstdint>\n\nint hamming_distance(std::uint32_t first, std::uint32_t second) {\n    return Solution{}.hammingWeight(first ^ second);\n}\n",
+      "codeExplanation": [
+        "first^second sets exactly the bit positions where the two unsigned 32-bit inputs differ.",
+        "The original hammingWeight counts those differing positions using its clear-lowest-bit loop.",
+        "Equal inputs yield XOR zero and therefore distance zero; no binary strings or extra arrays are needed."
+      ],
+      "trace": {
+        "input": "first=1 (001),second=4 (100)",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "XOR inputs",
+            "001 XOR100",
+            "difference=101"
+          ],
+          [
+            "Count first set bit",
+            "Original loop clears low1",
+            "remaining=100,count=1"
+          ],
+          [
+            "Count second set bit",
+            "Clear100 to zero",
+            "Return 2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "XOR inputs; 001 XOR100; difference=101.",
+        "Count first set bit; Original loop clears low1; remaining=100,count=1.",
+        "Count second set bit; Clear100 to zero; Return 2."
+      ],
+      "complexityCpp": {
+        "time": "O(p), bounded by32",
+        "space": "O(1)",
+        "notes": "p is popcount(first XOR second), with both C++ arguments uint32_t."
+      },
+      "cppNotes": "p is popcount(first XOR second), with both C++ arguments uint32_t."
+    },
+    {
+      "name": "All counts from zero to n",
+      "description": "Return popcount(i) for every i in 0..n.",
+      "intuition": "Removing the low bit of the index by shifting yields dp[i]=dp[i>>1]+(i&1), reusing a smaller answer.",
+      "time": "O(n) word operations",
+      "space": "O(n) output",
+      "code": "from __future__ import annotations\n\ndef bit_counts(n: int) -> list[int]:\n    \"\"\"Tabulate counts from the half-index recurrence.\"\"\"\n    counts = [0] * (n + 1)\n    for value in range(1, n + 1):\n        counts[value] = counts[value >> 1] + (value & 1)\n    return counts\n",
+      "example": "n=5 gives [0,1,1,2,1,2].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::vector<int> bit_counts(int n) {\n    std::vector<int> counts(static_cast<std::size_t>(n) + 1, 0);\n    for (int value = 1; value <= n; ++value) {\n        counts[value] = counts[value >> 1] + (value & 1);\n    }\n    return counts;\n}\n",
+      "codeExplanation": [
+        "counts has n+1 output entries, with counts[0]=0 as the base case.",
+        "For value>0, shifting right removes its final bit; counts[value>>1]+(value&1) therefore gives its set-bit count.",
+        "The loop increases value, so every half-index has already been computed; no per-value bit-scanning loop is needed."
+      ],
+      "trace": {
+        "input": "n=5",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=1",
+            "counts[0]+1",
+            "counts=[0,1,0,0,0,0]"
+          ],
+          [
+            "values=2,3",
+            "Use half-index1 plus final bits0 and1",
+            "counts=[0,1,1,2,0,0]"
+          ],
+          [
+            "values=4,5",
+            "Use half-index2 plus final bits0 and1",
+            "Return [0,1,1,2,1,2]"
+          ]
+        ],
+        "output": "[0,1,1,2,1,2]"
+      },
+      "walkthrough": [
+        "value=1; counts[0]+1; counts=[0,1,0,0,0,0].",
+        "values=2,3; Use half-index1 plus final bits0 and1; counts=[0,1,1,2,0,0].",
+        "values=4,5; Use half-index2 plus final bits0 and1; Return [0,1,1,2,1,2]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output",
+        "notes": "n is nonnegative maximum index and n+1 counts are returned; each uint32/int-sized recurrence uses constant work."
+      },
+      "cppNotes": "n is nonnegative maximum index and n+1 counts are returned; each uint32/int-sized recurrence uses constant work."
+    }
+  ],
+  "testNotes": "Checks zero, sparse input and all 32 bits set; seeded words are compared with Python bit_count. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "count starts at zero and increments once per removed set bit, so zero input terminates immediately.",
+    "For nonzero n, n-1 flips its lowest set bit and trailing zeros; n&(n-1) clears precisely that one set bit.",
+    "Unsigned 32-bit storage gives defined finite-width operations; the loop runs popcount(n) times rather than always scanning 32 positions."
+  ],
+  "trace": {
+    "input": "n=11 (1011 binary)",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "n=1011",
+        "n&=n-1 clears bit0",
+        "n=1010,count=1"
+      ],
+      [
+        "n=1010",
+        "Clear lowest set bit1",
+        "n=1000,count=2"
+      ],
+      [
+        "n=1000",
+        "Clear bit3; n becomes0",
+        "count=3; return"
+      ]
+    ],
+    "output": "3"
+  },
+  "complexityCpp": {
+    "time": "O(p), bounded by32",
+    "space": "O(1)",
+    "notes": "p is the number of set bits in the uint32_t input. Each iteration clears one."
+  },
+  "cppNotes": "p is the number of set bits in the uint32_t input. Each iteration clears one."
+}

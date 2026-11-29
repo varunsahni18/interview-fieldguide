@@ -1,0 +1,192 @@
+{
+  "slug": "merge-sorted-array",
+  "pattern": "Backward merge",
+  "summary": "Fill unused capacity from the end so unread input is never overwritten.",
+  "intuition": [
+    "The first m entries of nums1 are meaningful; its trailing zeroes are capacity, not sortable input. A forward merge overwrites values that may still be needed.",
+    "Both arrays expose their largest remaining value at the right edge. The largest output belongs at the final free position, so writing backward makes the destination safe."
+  ],
+  "approaches": [
+    {
+      "name": "Concatenate and sort",
+      "description": "Copy nums2 into nums1[m:] and sort all m+n entries. This ignores the two sorted runs and may allocate temporary sorting storage.",
+      "time": "O((m+n) log(m+n))",
+      "space": "O(m+n) worst-case Python sort workspace"
+    },
+    {
+      "name": "Forward merge with a saved prefix",
+      "description": "Copy the first m meaningful values of nums1, then compare the saved prefix and nums2 from their fronts while writing into nums1 from index zero. Each input value is read once, avoiding repeated sorting comparisons. The copy protects unread nums1 values, but costs O(m) space. Reverse filling removes that copy by placing large values into the unused suffix first.",
+      "time": "O(m+n)",
+      "space": "O(m)"
+    },
+    {
+      "name": "Backward two-pointer merge",
+      "description": "Compare the last unread value of each run, place the larger at the last unfilled output position, and move that run’s pointer. When nums2 is exhausted, remaining nums1 values are already positioned.",
+      "time": "O(m+n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,0,0,0], m=3 and [2,5,6], write 6 at index 5, then 5 at index 4.",
+    "Next write 3, then 2 from nums2. Its pointer is exhausted; the untouched prefix [1,2] completes [1,2,2,3,5,6]."
+  ],
+  "correctness": "Before every iteration, positions after write_index contain the largest already selected values in sorted order. The maximum of the two unread tails is the next largest remaining value. The destination is never before the unread nums1 tail, because its offset equals the number of unread nums2 items. Thus no input is lost, and the completed suffix and untouched prefix form the sorted merge.",
+  "complexity": {
+    "time": "O(m+n)",
+    "space": "O(1)",
+    "notes": "m and n are the meaningful input lengths. Output occupies existing nums1 capacity; no slices or copied arrays are created."
+  },
+  "pitfalls": [
+    "Do not sort padding zeroes as input; zero can also be a legitimate value.",
+    "Continue while nums2 has entries, even after nums1’s input portion becomes empty."
+  ],
+  "variations": [
+    {
+      "name": "Merge without spare capacity",
+      "description": "Given two sorted lists, return a new sorted list; neither input is modified.",
+      "intuition": "A forward merge is safe when the destination is separate. Consume the smaller head and append the remaining tail.",
+      "time": "O(m+n)",
+      "space": "O(m+n) output; O(1) auxiliary",
+      "code": "def merged_copy(first: list[int], second: list[int]) -> list[int]:\n    \"\"\"Return the sorted union with multiplicities preserved.\"\"\"\n    result: list[int] = []\n    left = right = 0\n    while left < len(first) and right < len(second):\n        if first[left] <= second[right]:\n            result.append(first[left])\n            left += 1\n        else:\n            result.append(second[right])\n            right += 1\n    while left < len(first):\n        result.append(first[left])\n        left += 1\n    while right < len(second):\n        result.append(second[right])\n        right += 1\n    return result\n",
+      "example": "[1,3] and [2,3] return [1,2,3,3].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::vector<int> merged_copy(const std::vector<int>& first, const std::vector<int>& second) {\n    std::vector<int> result;\n    result.reserve(first.size() + second.size());\n    std::size_t left = 0, right = 0;\n    while (left < first.size() && right < second.size()) {\n        if (first[left] <= second[right])\n            result.push_back(first[left++]);\n        else\n            result.push_back(second[right++]);\n    }\n    result.insert(result.end(), first.begin() + static_cast<std::ptrdiff_t>(left), first.end());\n    result.insert(result.end(), second.begin() + static_cast<std::ptrdiff_t>(right), second.end());\n    return result;\n}\n",
+      "codeExplanation": [
+        "result owns the merged storage and reserve avoids repeated growth; first and second remain untouched.",
+        "left and right identify the first unread entries. Append the smaller head; <= preserves first-input precedence for equal values.",
+        "Once either input ends, insert appends both remaining suffix ranges. One is empty and the other is already sorted, with all its values at least the last selected value."
+      ],
+      "trace": {
+        "input": "first=[1,3], second=[2,3]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=0",
+            "1<=2: append first[0]",
+            "result=[1]; left=1"
+          ],
+          [
+            "left=1,right=0",
+            "3>2: append second[0]",
+            "result=[1,2]; right=1"
+          ],
+          [
+            "left=1,right=1",
+            "3<=3: append first[1]; then append second suffix",
+            "result=[1,2,3,3]; both inputs consumed"
+          ]
+        ],
+        "output": "[1,2,3,3]; inputs unchanged"
+      },
+      "walkthrough": [
+        "left=0,right=0. 1<=2: append first[0] result=[1]; left=1",
+        "left=1,right=0. 3>2: append second[0] result=[1,2]; right=1",
+        "left=1,right=1. 3<=3: append first[1]; then append second suffix result=[1,2,3,3]; both inputs consumed"
+      ],
+      "complexityCpp": {
+        "time": "O(m+n)",
+        "space": "O(m+n) output; O(1) other auxiliary",
+        "notes": "m and n are the two input lengths. result owns all returned values; reserve allocates its capacity once."
+      },
+      "cppNotes": "m and n are the two input lengths. result owns all returned values; reserve allocates its capacity once."
+    },
+    {
+      "name": "Merge many sorted streams",
+      "description": "Given k sorted finite iterables, return all values in sorted order.",
+      "intuition": "Keep only the next value from each iterator in a heap. A stream index breaks ties so iterators themselves are never compared.",
+      "time": "O(N log k)",
+      "space": "O(k) auxiliary plus O(N) output",
+      "code": "from heapq import heappush, heappop\nfrom collections.abc import Iterable\n\ndef merge_streams(streams: list[Iterable[int]]) -> list[int]:\n    \"\"\"Merge finite sorted streams with one heap entry per stream.\"\"\"\n    heap = []\n    for stream_index, stream in enumerate(streams):\n        iterator = iter(stream)\n        value = next(iterator, None)\n        if value is not None:\n            heappush(heap, (value, stream_index, iterator))\n    result = []\n    while heap:\n        value, stream_index, iterator = heappop(heap)\n        result.append(value)\n        following = next(iterator, None)\n        if following is not None:\n            heappush(heap, (following, stream_index, iterator))\n    return result\n",
+      "example": "[[1,4],[],[1,3]] gives [1,1,3,4]; N is total values.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <queue>\n#include <tuple>\n#include <vector>\n\n// Finite C++ streams are supplied as sorted vectors; each heap entry owns only an index.\nstd::vector<int> merge_streams(const std::vector<std::vector<int>>& streams) {\n    using Entry = std::tuple<int, std::size_t, std::size_t>;\n    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> pending;\n    for (std::size_t stream = 0; stream < streams.size(); ++stream) {\n        if (!streams[stream].empty())\n            pending.emplace(streams[stream][0], stream, 0);\n    }\n    std::vector<int> result;\n    while (!pending.empty()) {\n        auto [value, stream, offset] = pending.top();\n        pending.pop();\n        result.push_back(value);\n        if (++offset < streams[stream].size())\n            pending.emplace(streams[stream][offset], stream, offset);\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "pending is a min-heap of (value,stream,offset) tuples. Seed only nonempty streams, so its top is the smallest unread head.",
+        "Pop a head into result, advance only that entry’s offset, and push its next value if one exists. The other streams keep their current heads.",
+        "Every unread value lies behind a head no larger than itself. Therefore the heap minimum is globally next, and pending becoming empty means all streams are exhausted."
+      ],
+      "trace": {
+        "input": "streams=[[1,4],[],[1,3]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "pending heads (1,0,0),(1,2,0)",
+            "Pop stream 0 head; push 4",
+            "result=[1]; heads 1,4"
+          ],
+          [
+            "minimum=(1,2,0)",
+            "Pop 1; push stream 2 next value 3",
+            "result=[1,1]; heads 3,4"
+          ],
+          [
+            "minimum=3, then 4",
+            "Both streams end after these pops",
+            "result=[1,1,3,4]; pending empty"
+          ]
+        ],
+        "output": "[1,1,3,4]"
+      },
+      "walkthrough": [
+        "pending heads (1,0,0),(1,2,0). Pop stream 0 head; push 4 result=[1]; heads 1,4",
+        "minimum=(1,2,0). Pop 1; push stream 2 next value 3 result=[1,1]; heads 3,4",
+        "minimum=3, then 4. Both streams end after these pops result=[1,1,3,4]; pending empty"
+      ],
+      "complexityCpp": {
+        "time": "O(k+N log(k+1))",
+        "space": "O(k) auxiliary plus O(N) output",
+        "notes": "k is number of streams, N their total values. Empty streams still cost O(k) initialization. Each nonempty stream contributes at most one heap entry."
+      },
+      "cppNotes": "k is number of streams, N their total values. Empty streams still cost O(k) initialization. Each nonempty stream contributes at most one heap entry."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "left and right point at the last unread values; destination points at the last free output slot. Sorted inputs let us choose the larger tail without scanning either prefix.",
+    "The left >= 0 guard prevents reading an exhausted nums1 prefix. The strict > comparison takes nums2 on a tie; either equal value is correct at the current destination.",
+    "Every completed suffix is final and sorted. While right remains, destination lies beyond unread nums1 values, so writing cannot destroy them. When right becomes negative, the remaining nums1 prefix is already positioned."
+  ],
+  "trace": {
+    "input": "nums1=[1,2,3,0,0,0], m=3, nums2=[2,5,6], n=3",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=2,right=2,destination=5",
+        "3<6: copy nums2[2]",
+        "[1,2,3,0,0,6]; right=1,destination=4"
+      ],
+      [
+        "left=2,right=1,destination=4",
+        "3<5: copy nums2[1]",
+        "[1,2,3,0,5,6]; right=0,destination=3"
+      ],
+      [
+        "left=2,right=0,destination=3",
+        "3>2: copy nums1[2]",
+        "[1,2,3,3,5,6]; left=1,destination=2"
+      ],
+      [
+        "left=1,right=0,destination=2",
+        "Tie: copy nums2[0]",
+        "[1,2,2,3,5,6]; right=-1; stop"
+      ]
+    ],
+    "output": "[1,2,2,3,5,6]"
+  },
+  "complexityCpp": {
+    "time": "O(m+n)",
+    "space": "O(1)",
+    "notes": "m and n are the meaningful input lengths. Output reuses nums1 capacity and no input copy is made."
+  },
+  "cppNotes": "m and n are the meaningful input lengths. Output reuses nums1 capacity and no input copy is made."
+}

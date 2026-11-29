@@ -1,0 +1,187 @@
+{
+  "slug": "best-time-to-buy-and-sell-stock-ii",
+  "pattern": "Positive adjacent gains",
+  "summary": "Unlimited transactions let every rising edge contribute independently.",
+  "intuition": [
+    "With no fee, cooldown, or transaction limit, holding through a rise and selling at its end earns the sum of its adjacent daily increases.",
+    "A falling edge can only reduce profit. Sum positive edges and skip negative ones; neighboring rising edges telescope into the profit of a single continuous hold."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate trading decisions",
+      "description": "At each day branch on hold/skip/buy/sell subject to one-share ownership, then maximize final cash. Many identical day-and-holding subproblems repeat.",
+      "time": "O(2^n) upper bound",
+      "space": "O(n) recursion"
+    },
+    {
+      "name": "Two-state dynamic programming",
+      "description": "Track maximum cash while holding no stock and while holding one stock. This is O(n) time and O(1) space, and generalizes when constraints change.",
+      "time": "O(n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Sum all positive differences",
+      "description": "Collect max(0,prices[i]-prices[i-1]) for each adjacent pair. Under these exact trading rules no other state is needed.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [7,1,5,3,6,4], profitable edges are 1→5 (+4) and 3→6 (+3).",
+    "Ignore the three falling edges and return 7. The two rising runs correspond to valid separate transactions."
+  ],
+  "correctness": "For any transaction from b to s, its profit equals the sum of adjacent differences between those dates, and is at most the sum of their positive differences. Thus every legal strategy is bounded by the total of all positive edges. Buying at the start and selling at the end of each maximal rising run achieves exactly that total, proving optimality.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of trading days. The implementation uses indexed traversal, avoiding a prices[1:] copy."
+  },
+  "pitfalls": [
+    "This greedy rule fails when fees, cooldowns, or transaction-count limits couple different days.",
+    "Only one share is held at a time; consecutive positive edges are combined into one holding interval."
+  ],
+  "variations": [
+    {
+      "name": "A fee on each completed sale",
+      "description": "Each sale pays a fixed nonnegative fee; return maximum profit with unlimited transactions.",
+      "intuition": "Small positive edges can lose money after fees. Track cash and holding states, charging the fee only on a sale and using previous-day states.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def profit_with_fee(prices: list[int], fee: int) -> int:\n    \"\"\"Optimize transactions when selling incurs fee.\"\"\"\n    cash, holding = (0, float('-inf'))\n    for price in prices:\n        previous_cash = cash\n        cash = max(cash, holding + price - fee)\n        holding = max(holding, previous_cash - price)\n    return int(cash)\n",
+      "example": "[1,3,2,8,4,9] with fee=2 gives 8.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::int64_t profit_with_fee(const std::vector<int>& prices, int fee) {\n    if (fee < 0)\n        throw std::invalid_argument(\"fee must be nonnegative\");\n    std::int64_t cash = 0, holding = std::numeric_limits<std::int64_t>::lowest() / 4;\n    for (std::int64_t price : prices) {\n        const auto previous_cash = cash;\n        cash = std::max(cash, holding + price - fee);\n        holding = std::max(holding, previous_cash - price);\n    }\n    return cash;\n}\n",
+      "codeExplanation": [
+        "cash is the best balance without stock and holding is the best balance while holding one share. Initialize holding to an impossible low state.",
+        "Selling transitions holding+price-fee into cash, charging the fee once per completed trade. Keeping cash or holding permits waiting.",
+        "previous_cash ensures buying uses the prior day’s unheld state. Fees can make merging rises more profitable than selling each one, so the original positive-difference rule is replaced."
+      ],
+      "trace": {
+        "input": "prices=[1,3,2,8,4,9], fee=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "prices 1,3,2",
+            "Buy at 1; small rises do not beat fee",
+            "cash=0,holding=-1"
+          ],
+          [
+            "price=8, then 4",
+            "Sell for 5; buy again using cash 5",
+            "after 4: cash=5,holding=1"
+          ],
+          [
+            "price=9",
+            "Sell: holding+9-2=8",
+            "cash=8; return"
+          ]
+        ],
+        "output": "8"
+      },
+      "walkthrough": [
+        "prices 1,3,2. Buy at 1; small rises do not beat fee cash=0,holding=-1",
+        "price=8, then 4. Sell for 5; buy again using cash 5 after 4: cash=5,holding=1",
+        "price=9. Sell: holding+9-2=8 cash=8; return"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is number of days. Cash and holding use int64_t; fee must be a nonnegative int."
+      },
+      "cppNotes": "n is number of days. Cash and holding use int64_t; fee must be a nonnegative int."
+    },
+    {
+      "name": "One-day cooldown after selling",
+      "description": "After a sale, the next day cannot be a purchase. Return best total profit.",
+      "intuition": "Track holding, just sold, and resting cash. A purchase can extend only yesterday’s resting state, so a just-sold balance cannot immediately buy.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def profit_with_cooldown(prices: list[int]) -> int:\n    \"\"\"Enforce one full day between a sale and the next purchase.\"\"\"\n    holding = sold = float('-inf')\n    resting = 0\n    for price in prices:\n        previous_holding, previous_sold = (holding, sold)\n        holding = max(holding, resting - price)\n        sold = previous_holding + price\n        resting = max(resting, previous_sold)\n    return int(max(resting, sold))\n",
+      "example": "[1,2,3,0,2] gives 3: buy 1, sell 2, rest, buy 0, sell 2.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <vector>\n\nstd::int64_t profit_with_cooldown(const std::vector<int>& prices) {\n    std::int64_t holding = std::numeric_limits<std::int64_t>::lowest() / 4, sold = holding,\n                 resting = 0;\n    for (std::int64_t price : prices) {\n        const auto previous_holding = holding, previous_sold = sold;\n        holding = std::max(holding, resting - price);\n        sold = previous_holding + price;\n        resting = std::max(resting, previous_sold);\n    }\n    return std::max(resting, sold);\n}\n",
+      "codeExplanation": [
+        "holding means a share is owned, sold means a sale today, and resting means no share and no sale today.",
+        "A purchase can use only resting; previous_sold joins resting one day later. This enforces the day immediately after a sale as a cooldown.",
+        "Snapshot previous_holding and previous_sold before updates so every transition consumes the previous day. Return max(resting,sold), excluding an unfinished holding."
+      ],
+      "trace": {
+        "input": "prices=[1,2,3,0,2]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "after prices 1,2",
+            "Buy then sell; sold cannot fund tomorrow’s buy immediately",
+            "holding=-1,sold=1,resting=0"
+          ],
+          [
+            "after prices 3,0",
+            "At 3 resting becomes 1; at 0 buy from that resting",
+            "holding=1,sold=-1,resting=2"
+          ],
+          [
+            "price=2",
+            "Sell the share bought at 0",
+            "holding=1,sold=3,resting=2; return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "after prices 1,2. Buy then sell; sold cannot fund tomorrow’s buy immediately holding=-1,sold=1,resting=0",
+        "after prices 3,0. At 3 resting becomes 1; at 0 buy from that resting holding=1,sold=-1,resting=2",
+        "price=2. Sell the share bought at 0 holding=1,sold=3,resting=2; return 3"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is number of days. Three int64_t balances and snapshots implement previous-day transitions."
+      },
+      "cppNotes": "n is number of days. Three int64_t balances and snapshots implement previous-day transitions."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is number of days. The official price/day bounds keep summed profit within int.",
+  "codeExplanation": [
+    "profit starts at zero and scans adjacent prices from day 1.",
+    "A positive prices[day]-prices[day-1] is added; a nonpositive change contributes zero because holding through a loss is unnecessary.",
+    "Every rising stretch telescopes into its endpoint trade profit. Combining adjacent profitable daily trades is valid with no fee or cooldown, so the sum reaches the maximum."
+  ],
+  "trace": {
+    "input": "prices=[7,1,5,3,6,4]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "day 1: 7→1",
+        "Ignore loss",
+        "profit=0"
+      ],
+      [
+        "day 2,3: 1→5→3",
+        "Add 4; ignore -2",
+        "profit=4"
+      ],
+      [
+        "day 4,5: 3→6→4",
+        "Add 3; ignore -2",
+        "profit=7; return"
+      ]
+    ],
+    "output": "7"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of days. The official price/day bounds keep summed profit within int."
+  }
+}

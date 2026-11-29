@@ -1,0 +1,189 @@
+{
+  "slug": "longest-palindromic-substring",
+  "pattern": "Manacher palindrome radii",
+  "summary": "Reuse palindrome symmetry to avoid expanding the same matching regions repeatedly, achieving linear time.",
+  "intuition": [
+    "Every palindrome has an odd center or an even gap center. Expanding each independently repeats comparisons inside overlapping palindromes.",
+    "Maintain the rightmost palindrome. A center inside it inherits a guaranteed radius from its mirror; compare only beyond the known boundary."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate and validate substrings",
+      "description": "Try every start/end pair and compare each substring against its reverse. There are quadratic candidates and each comparison/copy may be linear.",
+      "time": "O(n³)",
+      "space": "O(n) temporary slices"
+    },
+    {
+      "name": "Expand around each center",
+      "description": "For each character and each between-character gap, expand while the two outside characters match. This removes substring validation work but still repeatedly compares overlapping regions, such as an all-equal string.",
+      "time": "O(n²)",
+      "space": "O(1) auxiliary, plus returned substring"
+    },
+    {
+      "name": "Manacher odd/even radius scans",
+      "description": "Compute separate odd and even radius arrays using a mirrored seed within the current rightmost palindrome. Extend only beyond the inherited radius and update the right boundary.",
+      "time": "O(n)",
+      "space": "O(n) radii plus O(n) worst-case returned substring"
+    }
+  ],
+  "walkthrough": [
+    "For \"babad\", odd centers at a and b reveal \"bab\" and \"aba\", both length three.",
+    "When a center lies inside a previously known palindrome, its mirrored radius supplies already-proven matches; only expansion beyond the right boundary performs new work."
+  ],
+  "correctness": "For a center inside the rightmost known palindrome, reflection guarantees all matches within both its mirror radius and the known boundary. Starting at that minimum radius is therefore safe. Expansion checks every previously unknown outer pair, producing the exact maximum radius at that center. Considering all odd and even centers covers every palindrome; the longest radius gives a longest substring.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n) radii plus O(n) worst-case returned substring",
+    "notes": "The right boundary advances at most n times in each scan; failed expansions contribute at most one comparison per center. Python slicing allocates only the final returned substring. Center expansion is an O(n²)-time, O(1)-auxiliary alternative and may be simpler for n≤1000."
+  },
+  "pitfalls": [
+    "Odd radii include their center; even radii count pairs around the gap before the index.",
+    "Mirror formulas and length formulas differ for odd and even scans; copying one blindly causes off-by-one errors."
+  ],
+  "variations": [
+    {
+      "name": "Count palindromic substrings",
+      "description": "Count all palindromic substring occurrences, counting equal text at different positions separately.",
+      "intuition": "Each center with palindrome radius r contributes exactly r occurrences, one at every smaller positive radius. Compute odd and even Manacher radii and sum them; mirror reuse avoids repeated expansions.",
+      "time": "O(n)",
+      "space": "O(n) radii",
+      "code": "from __future__ import annotations\n\ndef count_palindromic_substrings(s: str) -> int:\n    \"\"\"Count center/radius occurrences using linear Manacher scans.\"\"\"\n    size = len(s)\n    total = 0\n    odd = [0] * size\n    left, right = (0, -1)\n    for center in range(size):\n        radius = 1 if center > right else min(odd[left + right - center], right - center + 1)\n        while center - radius >= 0 and center + radius < size and (s[center - radius] == s[center + radius]):\n            radius += 1\n        odd[center] = radius\n        total += radius\n        if center + radius - 1 > right:\n            left, right = (center - radius + 1, center + radius - 1)\n    even = [0] * size\n    left, right = (0, -1)\n    for center in range(size):\n        radius = 0 if center > right else min(even[left + right - center + 1], right - center + 1)\n        while center - radius - 1 >= 0 and center + radius < size and (s[center - radius - 1] == s[center + radius]):\n            radius += 1\n        even[center] = radius\n        total += radius\n        if center + radius - 1 > right:\n            left, right = (center - radius, center + radius - 1)\n    return total\n",
+      "example": "\"aaa\" has six palindromic occurrences.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nstd::uint64_t count_palindromic_substrings(const std::string& s) {\n    std::uint64_t total = 0;\n    auto accumulate = [&](int radius) {\n        if (static_cast<std::uint64_t>(radius) >\n            std::numeric_limits<std::uint64_t>::max() - total) {\n            throw std::overflow_error(\"Palindrome count exceeds uint64_t\");\n        }\n        total += radius;\n    };\n\n    const int size = static_cast<int>(s.size());\n    std::vector<int> odd(size, 0);\n    int left = 0;\n    int right = -1;\n    for (int center = 0; center < size; ++center) {\n        int radius = center > right ? 1 : std::min(odd[left + right - center], right - center + 1);\n        while (center - radius >= 0 && center + radius < size &&\n               s[center - radius] == s[center + radius]) {\n            ++radius;\n        }\n        odd[center] = radius;\n        accumulate(radius);\n        if (center + radius - 1 > right) {\n            left = center - radius + 1;\n            right = center + radius - 1;\n        }\n    }\n    std::vector<int> even(size, 0);\n    left = 0;\n    right = -1;\n    for (int center = 0; center < size; ++center) {\n        int radius =\n            center > right ? 0 : std::min(even[left + right - center + 1], right - center + 1);\n        while (center - radius - 1 >= 0 && center + radius < size &&\n               s[center - radius - 1] == s[center + radius]) {\n            ++radius;\n        }\n        even[center] = radius;\n        accumulate(radius);\n        if (center + radius - 1 > right) {\n            left = center - radius;\n            right = center + radius - 1;\n        }\n    }\n    return total;\n}\n",
+      "codeExplanation": [
+        "Odd and even Manacher scans reuse mirrored radii within the rightmost known palindrome, then verify only new boundary extensions.",
+        "Every radius unit corresponds to one palindromic substring with that center, so summing odd and even radii counts occurrences of all lengths.",
+        "accumulate checks total before each uint64_t addition; equal text at different positions contributes separately because its centers or radii differ."
+      ],
+      "trace": {
+        "input": "s=\"aaa\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Odd centers0..2",
+            "Radii are1,2,1",
+            "odd sum4; total=4"
+          ],
+          [
+            "Even centers0 and1",
+            "Radii0 and1",
+            "total=5"
+          ],
+          [
+            "Even center2",
+            "center2>right1: seed radius0, then compare s[1] with s[2] and extend to radius1",
+            "radius1; total=6; return"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "s=\"aaa\"",
+        "Odd centers0..2; Radii are1,2,1; odd sum4; total=4",
+        "Even centers0 and1; Radii0 and1; total=5",
+        "Even center2; center2>right1: seed radius0, then compare s[1] with s[2] and extend to radius1; radius1; total=6; return",
+        "6"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is string length, fitting signed indices. Odd/even radii total occurrences; checked uint64_t accumulation."
+      },
+      "cppNotes": "n is string length, fitting signed indices. Odd/even radii total occurrences; checked uint64_t accumulation."
+    },
+    {
+      "name": "Longest palindromic subsequence",
+      "description": "Return the longest palindrome length when deletions are allowed and contiguity is no longer required.",
+      "intuition": "For matching interval endpoints take both; otherwise discard either endpoint and choose the better subinterval. One-row DP preserves the needed diagonal value.",
+      "time": "O(n²)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\n\ndef palindromic_subsequence_length(s: str) -> int:\n    \"\"\"Solve a deletion-allowed palindrome with interval DP.\"\"\"\n    if not s:\n        return 0\n    best = [0] * len(s)\n    for left in range(len(s) - 1, -1, -1):\n        best[left] = 1\n        diagonal = 0\n        for right in range(left + 1, len(s)):\n            old = best[right]\n            if s[left] == s[right]:\n                best[right] = diagonal + 2\n            else:\n                best[right] = max(best[right], best[right - 1])\n            diagonal = old\n    return best[-1]\n",
+      "example": "\"bbbab\" has palindromic subsequence \"bbbb\", length 4.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <string>\n#include <vector>\n\nint palindromic_subsequence_length(const std::string& s) {\n    if (s.empty()) {\n        return 0;\n    }\n    std::vector<int> best(s.size(), 0);\n    for (int left = static_cast<int>(s.size()) - 1; left >= 0; --left) {\n        best[left] = 1;\n        int diagonal = 0;\n        for (std::size_t right = left + 1; right < s.size(); ++right) {\n            const int old = best[right];\n            best[right] =\n                s[left] == s[right] ? diagonal + 2 : std::max(best[right], best[right - 1]);\n            diagonal = old;\n        }\n    }\n    return best.back();\n}\n",
+      "codeExplanation": [
+        "best[right] stores the interval optimum for the previous left boundary until overwritten; scanning left backward satisfies dependencies.",
+        "diagonal saves the old best[right-1], representing the inner interval. Matching endpoints use diagonal+2.",
+        "Unequal endpoints choose max(old above,best[right-1]), corresponding to deleting one endpoint. The one-cell base is one and empty input returns zero."
+      ],
+      "trace": {
+        "input": "s=\"bbbab\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left4 then3",
+            "Single b initializes1; interval ab has length1",
+            "Relevant best[3..4]=[1,1]"
+          ],
+          [
+            "left2 then1",
+            "For bab get3; for bbab get3",
+            "After left1, best[1..4]=[1,2,2,3]"
+          ],
+          [
+            "left0",
+            "Matching outer b values use inner bba optimum2",
+            "best[4]=4; return4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "left4 then3; Single b initializes1; interval ab has length1; Relevant best[3..4]=[1,1].",
+        "left2 then1; For bab get3; for bbab get3; After left1, best[1..4]=[1,2,2,3].",
+        "left0; Matching outer b values use inner bba optimum2; best[4]=4; return4."
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n)",
+        "notes": "n is string length. A rolling interval DP with one diagonal scalar; returns length only."
+      },
+      "cppNotes": "n is string length. A rolling interval DP with one diagonal scalar; returns length only."
+    }
+  ],
+  "testNotes": "Checks tied odd palindromes, even palindromes, singleton and repeated characters; seeded strings compare result length with every palindromic substring. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "odd[center] includes its center; even[center] counts pairs around the gap before center. Separate scans avoid sentinel-character restrictions.",
+    "left,right describe the rightmost known palindrome. Mirrored radii are capped at right-center+1 before comparisons extend beyond its verified boundary.",
+    "Each scan advances right only forward, giving linear total extension work. bestStart/bestLength update only for a longer palindrome and the final substr allocates the selected answer."
+  ],
+  "trace": {
+    "input": "s=\"cbbd\"",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Odd scan centers0..3",
+        "No adjacent symmetric pairs around any character",
+        "odd=[1,1,1,1]; bestStart0,bestLength1"
+      ],
+      [
+        "Even centers0,1,2",
+        "center2 matches s[1]=b with s[2]=b; c versus d stops extension",
+        "even[2]=1,left1,right2; bestStart1,bestLength2"
+      ],
+      [
+        "Even center3",
+        "b versus d mismatches; no longer result",
+        "Return s.substr(1,2)=\"bb\""
+      ]
+    ],
+    "output": "\"bb\""
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n) radii plus O(n) worst-case output",
+    "notes": "n is string length, fitting signed indices. Each Manacher right boundary advances at most n times; final substr copies the selected palindrome."
+  },
+  "cppNotes": "n is string length, fitting signed indices. Each Manacher right boundary advances at most n times; final substr copies the selected palindrome."
+}

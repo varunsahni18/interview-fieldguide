@@ -1,0 +1,181 @@
+{
+  "slug": "search-in-rotated-sorted-array",
+  "pattern": "Identify the sorted half",
+  "summary": "A single rotation preserves one sorted half around every midpoint, enough to discard half the search region.",
+  "intuition": [
+    "With distinct values, either left..middle or middle..right is ascending.",
+    "Use value bounds only inside the half known to be sorted. If target falls outside those bounds, search the other half."
+  ],
+  "approaches": [
+    {
+      "name": "Linear equality scan",
+      "description": "Inspect every position until finding target. This works regardless of rotation but ignores the retained ordering.",
+      "time": "O(n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "One-pass rotated binary search",
+      "description": "Check equality at the midpoint, identify the sorted half, and decide whether its inclusive/exclusive value range contains target.",
+      "time": "O(log n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [4,5,6,7,0,1,2], target 0, midpoint 7 shows the left half is sorted.",
+    "0 is outside [4,7), so search the right half; its midpoint value 1 then directs the search to 0."
+  ],
+  "correctness": "The target, if present, remains in the closed search interval. A rotation creates at most one descent, so at least one midpoint half is sorted. Its endpoint bounds decide membership exactly under distinctness; discarding the half that cannot contain target preserves the invariant.",
+  "complexity": {
+    "time": "O(log n)",
+    "space": "O(1)",
+    "notes": "n is array length and values are distinct. Allowing duplicates can make sorted-half identification ambiguous and worsen worst-case time to linear."
+  },
+  "pitfalls": [
+    "Use nums[left]≤nums[mid] so a one-element left half is recognized as sorted.",
+    "Check midpoint equality before excluding its value with strict bounds."
+  ],
+  "variations": [
+    {
+      "name": "Duplicates allowed",
+      "description": "Return whether target exists in a rotated nondecreasing array with duplicates.",
+      "intuition": "When left, middle and right are equal, neither side can be classified; trim equal endpoints after checking midpoint.",
+      "time": "O(n) worst case; O(log n) when halves stay distinguishable",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef rotated_contains(nums: list[int], target: int) -> bool:\n    \"\"\"Handle duplicate-induced ambiguity safely.\"\"\"\n    left, right = (0, len(nums) - 1)\n    while left <= right:\n        middle = (left + right) // 2\n        if nums[middle] == target:\n            return True\n        if nums[left] == nums[middle] == nums[right]:\n            left += 1\n            right -= 1\n        elif nums[left] <= nums[middle]:\n            if nums[left] <= target < nums[middle]:\n                right = middle - 1\n            else:\n                left = middle + 1\n        elif nums[middle] < target <= nums[right]:\n            left = middle + 1\n        else:\n            right = middle - 1\n    return False\n",
+      "example": "[1,0,1,1,1], target 0 gives True.",
+      "codeCpp": "#include <vector>\n\nbool rotated_contains(const std::vector<int>& nums, int target) {\n    int left = 0, right = static_cast<int>(nums.size()) - 1;\n    while (left <= right) {\n        const int middle = left + (right - left) / 2;\n        if (nums[middle] == target)\n            return true;\n        if (nums[left] == nums[middle] && nums[middle] == nums[right]) {\n            ++left;\n            --right;\n        } else if (nums[left] <= nums[middle]) {\n            if (nums[left] <= target && target < nums[middle])\n                right = middle - 1;\n            else\n                left = middle + 1;\n        } else {\n            if (nums[middle] < target && target <= nums[right])\n                left = middle + 1;\n            else\n                right = middle - 1;\n        }\n    }\n    return false;\n}\n",
+      "cppNotes": "n is array length. Equal endpoints may remove only two positions, so worst-case logarithmic time is not promised.",
+      "codeExplanation": [
+        "The original sorted-half inference becomes ambiguous when both endpoints and middle have equal values.",
+        "After ruling out equality with target, matching endpoint values can be safely discarded with ++left and --right.",
+        "All distinguishable cases use the original range tests; ambiguity may remove only two elements per iteration, making worst-case time linear."
+      ],
+      "trace": {
+        "input": "nums=[1,0,1,1,1],target=0",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=4,middle=2",
+            "Endpoint and middle values all1, not target",
+            "Trim to left=1,right=3"
+          ],
+          [
+            "middle=2,value1",
+            "Sorted left values [0,1] contain0",
+            "right=1"
+          ],
+          [
+            "middle=1,value0",
+            "Target matches",
+            "Return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "left=0,right=4,middle=2; Endpoint and middle values all1, not target; Trim to left=1,right=3.",
+        "middle=2,value1; Sorted left values [0,1] contain0; right=1.",
+        "middle=1,value0; Target matches; Return true."
+      ],
+      "complexityCpp": {
+        "time": "O(n) worst case; logarithmic when halves stay distinguishable",
+        "space": "O(1)",
+        "notes": "n is array length. Equal endpoints may remove only two positions, so worst-case logarithmic time is not promised."
+      }
+    },
+    {
+      "name": "Rotation pivot index",
+      "description": "Return the index of the smallest value in a nonempty rotated strictly ascending array.",
+      "intuition": "Compare middle with the right endpoint; a larger middle puts the descent to its right, otherwise the minimum is at or left of middle.",
+      "time": "O(log n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef rotation_index(nums: list[int]) -> int:\n    \"\"\"Return the boundary between the rotated sorted runs.\"\"\"\n    left, right = (0, len(nums) - 1)\n    while left < right:\n        middle = (left + right) // 2\n        if nums[middle] > nums[right]:\n            left = middle + 1\n        else:\n            right = middle\n    return left\n",
+      "example": "[4,5,1,2,3] gives 2.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t rotation_index(const std::vector<int>& nums) {\n    std::size_t left = 0, right = nums.size() - 1;\n    while (left < right) {\n        const auto middle = left + (right - left) / 2;\n        if (nums[middle] > nums[right])\n            left = middle + 1;\n        else\n            right = middle;\n    }\n    return left;\n}\n",
+      "cppNotes": "n is nonempty distinct array length. Returns minimum index with an iterative binary search.",
+      "codeExplanation": [
+        "rotation_index searches for the minimum using right as a sorted-side reference rather than searching a target.",
+        "If nums[middle]>nums[right], the rotation drop lies strictly after middle; otherwise middle may itself be the minimum.",
+        "The closed interval shrinks until left==right, which is the rotation index, including zero for an unrotated array."
+      ],
+      "trace": {
+        "input": "nums=[4,5,1,2,3]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=4",
+            "middle=2; value1<right value3",
+            "right=2"
+          ],
+          [
+            "left=0,right=2",
+            "middle=1; value5>right value1",
+            "left=2"
+          ],
+          [
+            "left=right=2",
+            "Minimum isolated",
+            "Return 2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "left=0,right=4; middle=2; value1<right value3; right=2.",
+        "left=0,right=2; middle=1; value5>right value1; left=2.",
+        "left=right=2; Minimum isolated; Return 2."
+      ],
+      "complexityCpp": {
+        "time": "O(log n)",
+        "space": "O(1)",
+        "notes": "n is nonempty distinct array length. Returns minimum index with an iterative binary search."
+      }
+    }
+  ],
+  "testNotes": "Checks found/missing targets and singleton boundaries; seeded distinct rotated arrays are compared with a linear index lookup. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is length of the rotated distinct array. Each iteration discards half the remaining indices.",
+  "codeExplanation": [
+    "The equality check handles middle before inferring which closed half is sorted.",
+    "With distinct values, nums[left]<=nums[middle] identifies a sorted left half; target bounds decide whether it can contain the answer.",
+    "Otherwise the right half is sorted and its range is tested. Excluding middle on every failed comparison guarantees progress and returns -1 only after all candidates are removed."
+  ],
+  "trace": {
+    "input": "nums=[4,5,6,7,0,1,2],target=0",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=6,middle=3",
+        "Sorted left [4..7] excludes target0",
+        "left=4"
+      ],
+      [
+        "left=4,right=6,middle=5",
+        "Sorted left [0..1] contains target0",
+        "right=4"
+      ],
+      [
+        "left=right=middle=4",
+        "nums[4]==0",
+        "Return 4"
+      ]
+    ],
+    "output": "4"
+  },
+  "complexityCpp": {
+    "time": "O(log(n+1))",
+    "space": "O(1)",
+    "notes": "n is length of the rotated distinct array. Each iteration discards half the remaining indices."
+  }
+}

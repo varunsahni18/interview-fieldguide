@@ -1,0 +1,181 @@
+{
+  "slug": "isomorphic-strings",
+  "pattern": "Bidirectional symbol mapping",
+  "summary": "An isomorphism is a one-to-one mapping, so both directions must agree.",
+  "intuition": [
+    "Equal source characters must always map to equal target characters. A forward mapping enforces that consistency, but alone would allow two different source characters to map to the same target.",
+    "Maintain the inverse mapping as well. Each aligned pair must either match both existing assignments or establish a previously unused correspondence."
+  ],
+  "approaches": [
+    {
+      "name": "Compare equality patterns",
+      "description": "For every pair of positions i,j, require (s[i]==s[j]) to equal (t[i]==t[j]). This directly expresses the definition but checks quadratically many relations.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Two maps",
+      "description": "Scan aligned symbols once, enforcing forward consistency and inverse uniqueness before recording assignments.",
+      "time": "O(n) expected",
+      "space": "O(A)"
+    }
+  ],
+  "walkthrough": [
+    "For egg and add, e→a is new and g→d is new.",
+    "The final g→d agrees with both maps, so return True. For foo and bar, the second o→r contradicts o→a and fails."
+  ],
+  "correctness": "After each processed pair, the maps are mutual inverses on encountered characters and reproduce every processed alignment. Checking both directions rejects exactly a conflicting assignment or a reused target. Adding a new compatible pair preserves bijection. At the end, those mappings constitute an isomorphism; any rejected conflict would be impossible in every isomorphism.",
+  "complexity": {
+    "time": "O(n) expected",
+    "space": "O(A)",
+    "notes": "n is input length and A is distinct symbols. Equal lengths are required and explicitly checked. Hash-map operations have expected constant cost."
+  },
+  "pitfalls": [
+    "A forward map alone mistakenly accepts ab→cc.",
+    "A character may map to itself; mappings need not change every symbol."
+  ],
+  "variations": [
+    {
+      "name": "Group words by isomorphism",
+      "description": "Partition input strings into groups that share the same repetition pattern. Preserve word order within each group. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "Normalize each word by numbering characters in first-appearance order. Two words have the same signature exactly when their equality patterns agree.",
+      "time": "O(S) expected",
+      "space": "O(S) including signatures and output references",
+      "code": "def group_isomorphic(words: list[str]) -> list[list[str]]:\n    \"\"\"Group strings by a canonical first-appearance signature.\"\"\"\n    groups: dict[tuple[int, ...], list[str]] = {}\n    for word in words:\n        identities: dict[str, int] = {}\n        signature = []\n        for character in word:\n            if character not in identities:\n                identities[character] = len(identities)\n            signature.append(identities[character])\n        groups.setdefault(tuple(signature), []).append(word)\n    return list(groups.values())\n",
+      "example": "[egg,add,foo,bar] groups egg, add and foo together because all have pattern (0,1,1); bar forms a separate group. S is total characters.",
+      "codeCpp": "#include <cstddef>\n#include <map>\n#include <string>\n#include <unordered_map>\n#include <vector>\nstd::vector<std::vector<std::u32string>>\ngroup_isomorphic(const std::vector<std::u32string>& words) {\n    std::map<std::vector<int>, std::size_t> group_indices;\n    std::vector<std::vector<std::u32string>> groups;\n    for (const auto& word : words) {\n        std::unordered_map<char32_t, int> identities;\n        int next_identity = 0;\n        std::vector<int> signature;\n        for (char32_t character : word) {\n            auto [position, inserted] = identities.emplace(character, next_identity);\n            if (inserted)\n                ++next_identity;\n            signature.push_back(position->second);\n        }\n        auto found = group_indices.find(signature);\n        if (found == group_indices.end()) {\n            group_indices.emplace(signature, groups.size());\n            groups.push_back({word});\n        } else\n            groups[found->second].push_back(word);\n    }\n    return groups;\n}\n",
+      "codeExplanation": [
+        "For each word, identities assigns a new increasing number at each code point’s first appearance. signature records those numbers in character order.",
+        "Two words have the same signature exactly when their equality/repetition positions agree, which defines an isomorphism independent of spelling.",
+        "group_indices maps signatures to output slots; append originals to groups in input order. A fresh identities map for each word prevents identities leaking across words."
+      ],
+      "trace": {
+        "input": "words=[\"egg\",\"add\",\"foo\",\"bar\"]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "egg",
+            "Assign e=0,g=1; signature=[0,1,1]",
+            "groups=[[\"egg\"]]"
+          ],
+          [
+            "add, then foo",
+            "Both have signature [0,1,1]",
+            "groups=[[\"egg\",\"add\",\"foo\"]]"
+          ],
+          [
+            "bar",
+            "All characters new: signature=[0,1,2]",
+            "groups=[[\"egg\",\"add\",\"foo\"],[\"bar\"]]"
+          ]
+        ],
+        "output": "[[\"egg\",\"add\",\"foo\"],[\"bar\"]]"
+      },
+      "walkthrough": [
+        "egg. Assign e=0,g=1; signature=[0,1,1] groups=[[\"egg\"]]",
+        "add, then foo. Both have signature [0,1,1] groups=[[\"egg\",\"add\",\"foo\"]]",
+        "bar. All characters new: signature=[0,1,2] groups=[[\"egg\",\"add\",\"foo\"],[\"bar\"]]"
+      ],
+      "complexityCpp": {
+        "time": "O(S log(k+1)+k) expected",
+        "space": "O(S+k)",
+        "notes": "k is word count and S total decoded code points. Ordered vector signatures can cost a whole word per comparison; hash character identities have expected O(1) lookup. Output owns copied u32strings."
+      },
+      "cppNotes": "k is word count and S total decoded code points. Ordered vector signatures can cost a whole word per comparison; hash character identities have expected O(1) lookup. Output owns copied u32strings."
+    },
+    {
+      "name": "Longest isomorphic aligned prefix",
+      "description": "Given arbitrary-length strings, return the largest p such that s[:p] and t[:p] are isomorphic. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "A mapping conflict at position p cannot be repaired by adding later symbols. Stop at the first conflict; if none occurs, the shorter input length is maximal.",
+      "time": "O(min(n,m)) expected",
+      "space": "O(A)",
+      "code": "def isomorphic_prefix_length(first: str, second: str) -> int:\n    \"\"\"Return the longest aligned prefix admitting a symbol bijection.\"\"\"\n    forward: dict[str, str] = {}\n    backward: dict[str, str] = {}\n    length = 0\n    for source, target in zip(first, second):\n        if source in forward and forward[source] != target or (target in backward and backward[target] != source):\n            break\n        forward[source] = target\n        backward[target] = source\n        length += 1\n    return length\n",
+      "example": "foo and bar agree for f→b,o→a, then conflict, so return 2.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <string>\n#include <unordered_map>\nstd::size_t isomorphic_prefix_length(const std::u32string& first, const std::u32string& second) {\n    std::unordered_map<char32_t, char32_t> forward, backward;\n    std::size_t length = 0;\n    while (length < std::min(first.size(), second.size())) {\n        char32_t source = first[length], target = second[length];\n        if ((forward.count(source) && forward[source] != target) ||\n            (backward.count(target) && backward[target] != source))\n            break;\n        forward[source] = target;\n        backward[target] = source;\n        ++length;\n    }\n    return length;\n}\n",
+      "codeExplanation": [
+        "The forward/backward maps describe only the aligned prefix accepted so far. length advances while both input strings have a character.",
+        "Stop at the first pair inconsistent with either mapping; every longer aligned prefix includes that same conflict and cannot be isomorphic.",
+        "Store compatible pairs and increment length. If either string ends first, the entire shorter length is the maximum possible aligned prefix."
+      ],
+      "trace": {
+        "input": "first=\"foo\", second=\"bar\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "length=0: f,b",
+            "New compatible pair",
+            "forward[f]=b,backward[b]=f; length=1"
+          ],
+          [
+            "length=1: o,a",
+            "New compatible pair",
+            "forward[o]=a,backward[a]=o; length=2"
+          ],
+          [
+            "length=2: o,r",
+            "forward[o]=a disagrees with r",
+            "break; return 2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "length=0: f,b. New compatible pair forward[f]=b,backward[b]=f; length=1",
+        "length=1: o,a. New compatible pair forward[o]=a,backward[a]=o; length=2",
+        "length=2: o,r. forward[o]=a disagrees with r break; return 2"
+      ],
+      "complexityCpp": {
+        "time": "O(min(n,m)) expected",
+        "space": "O(A)",
+        "notes": "n,m are decoded code-point lengths, A distinct accepted symbols. u32string/U literals preserve Python symbol semantics; bidirectional hash maps have expected O(1) operations."
+      },
+      "cppNotes": "n,m are decoded code-point lengths, A distinct accepted symbols. u32string/U literals preserve Python symbol semantics; bidirectional hash maps have expected O(1) operations."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "forward and backward are byte-indexed arrays initialized to -1, representing no mapping; equal lengths are required for a complete correspondence.",
+    "At each aligned pair, reject if either existing mapping disagrees. Checking both directions prevents two source symbols mapping to the same target.",
+    "After validation, store both directions. Repeated compatible pairs preserve the bijection, and a completed scan proves isomorphism."
+  ],
+  "trace": {
+    "input": "s=\"egg\", t=\"add\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0: e,a",
+        "Both mappings absent; establish pair",
+        "forward[e]=a,backward[a]=e"
+      ],
+      [
+        "index=1: g,d",
+        "Establish second pair",
+        "forward[g]=d,backward[d]=g"
+      ],
+      [
+        "index=2: g,d",
+        "Both existing directions agree",
+        "return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is common byte-string length. Two 256-entry maps store bijection state; length mismatch rejects immediately."
+  },
+  "cppNotes": "n is common byte-string length. Two 256-entry maps store bijection state; length mismatch rejects immediately."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "bitwise-and-of-numbers-range",
+  "pattern": "Common binary prefix",
+  "summary": "Every bit below the highest differing endpoint bit is cleared somewhere in the interval; only the common prefix survives.",
+  "intuition": [
+    "If the endpoints differ at bit b, the interval crosses a boundary where that bit and every lower bit take zero in at least one number.",
+    "Shift both endpoints until equal, recording the removed suffix length. Restore that shared prefix with a zero suffix."
+  ],
+  "approaches": [
+    {
+      "name": "AND every integer",
+      "description": "Initialize the result with left and AND every value through right. Large numeric intervals make this infeasible.",
+      "time": "O(right-left+1)",
+      "space": "O(1) fixed-width"
+    },
+    {
+      "name": "Shift to common prefix",
+      "description": "Right-shift both bounds together until equal, then left-shift the shared value by the number of removed positions.",
+      "time": "O(w), hence O(1) for 32-bit bounds",
+      "space": "O(1) fixed-width"
+    }
+  ],
+  "walkthrough": [
+    "5=101 and 7=111 differ until shifting twice: 1 and 1.",
+    "Restore two zero bits to obtain 100=4, matching 5 AND 6 AND 7."
+  ],
+  "correctness": "Bits in the common endpoint prefix never change over the interval and survive unchanged. At and below the highest differing bit, the interval spans a binary rollover that provides a zero at each such position, so all those bits vanish under AND. The shifted result is exactly that prefix followed by zeros.",
+  "complexity": {
+    "time": "O(w), hence O(1) for 32-bit bounds",
+    "space": "O(1) fixed-width",
+    "notes": "w is endpoint bit width, at most 31 for the original nonnegative signed-int range. For arbitrary Python integers, repeated shifts have bit-width-dependent cost."
+  },
+  "pitfalls": [
+    "Both endpoints must shift together; shifting only their XOR loses the prefix value.",
+    "This common-prefix argument assumes a nonnegative ordered interval."
+  ],
+  "variations": [
+    {
+      "name": "Bitwise OR of the interval",
+      "description": "Return the inclusive bitwise OR for nonnegative left≤right.",
+      "intuition": "The shared prefix stays fixed; every bit in the differing suffix becomes one somewhere in the interval.",
+      "time": "O(w) word operations",
+      "space": "O(1) word slots",
+      "code": "from __future__ import annotations\n\ndef range_or(left: int, right: int) -> int:\n    \"\"\"Fill the changing suffix with ones instead of zeros.\"\"\"\n    shifts = 0\n    while left != right:\n        left >>= 1\n        right >>= 1\n        shifts += 1\n    return left << shifts | (1 << shifts) - 1\n",
+      "example": "5 OR 6 OR 7 gives 7.",
+      "codeCpp": "#include <cstdint>\n\nstd::uint32_t range_or(std::uint32_t left, std::uint32_t right) {\n    int shifts = 0;\n    while (left != right) {\n        left >>= 1;\n        right >>= 1;\n        ++shifts;\n    }\n    const std::uint64_t suffix = (std::uint64_t{1} << shifts) - 1;\n    return static_cast<std::uint32_t>((static_cast<std::uint64_t>(left) << shifts) | suffix);\n}\n",
+      "codeExplanation": [
+        "range_or finds the shared prefix by shifting the two unsigned endpoints together, just like range AND.",
+        "Every discarded suffix bit takes a one somewhere in the interval, so suffix=(1ULL<<shifts)-1 restores ones rather than zeros.",
+        "A uint64_t intermediate supports shifts=32 for the full uint32_t range, then the final result narrows safely to 32 bits."
+      ],
+      "trace": {
+        "input": "left=5 (101),right=7 (111)",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "First shift",
+            "5!=7; both shift right",
+            "left=2,right=3,shifts=1"
+          ],
+          [
+            "Second shift",
+            "2!=3; both shift right",
+            "left=right=1,shifts=2"
+          ],
+          [
+            "Restore changing suffix",
+            "prefix100 OR suffix011",
+            "Return 7 (111)"
+          ]
+        ],
+        "output": "7"
+      },
+      "walkthrough": [
+        "First shift; 5!=7; both shift right; left=2,right=3,shifts=1.",
+        "Second shift; 2!=3; both shift right; left=right=1,shifts=2.",
+        "Restore changing suffix; prefix100 OR suffix011; Return 7 (111)."
+      ],
+      "complexityCpp": {
+        "time": "O(w), bounded by32",
+        "space": "O(1)",
+        "notes": "C++ endpoints are uint32_t. A uint64_t restoration handles a completely changing 32-bit suffix."
+      },
+      "cppNotes": "C++ endpoints are uint32_t. A uint64_t restoration handles a completely changing 32-bit suffix."
+    },
+    {
+      "name": "Bitwise XOR of the interval",
+      "description": "Return XOR of all nonnegative integers in inclusive [left,right].",
+      "intuition": "Use the four-case pattern of prefix XOR 0..x, then cancel the prefix ending before left.",
+      "time": "O(1) fixed-width operations",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef range_xor(left: int, right: int) -> int:\n    \"\"\"Use the period-four prefix-XOR identity.\"\"\"\n\n    def prefix(value: int) -> int:\n        if value < 0:\n            return 0\n        return (value, 1, value + 1, 0)[value % 4]\n    return prefix(right) ^ prefix(left - 1)\n",
+      "example": "5 XOR 6 XOR 7 gives 4.",
+      "codeCpp": "#include <cstdint>\n\nstd::uint32_t range_xor(std::uint32_t left, std::uint32_t right) {\n    auto prefix = [](std::uint32_t value) -> std::uint32_t {\n        switch (value % 4) {\n        case 0:\n            return value;\n        case 1:\n            return 1;\n        case 2:\n            return value + 1;\n        default:\n            return 0;\n        }\n    };\n    return prefix(right) ^ (left == 0 ? 0U : prefix(left - 1));\n}\n",
+      "codeExplanation": [
+        "prefix computes XOR(0..value) using the four-case value%4 identity, so no interval scan is needed.",
+        "XORing prefix(right) with prefix(left-1) cancels all values before left.",
+        "The left==0 guard supplies the empty-prefix XOR zero without unsigned underflow; uint32_t arithmetic matches the stated finite-width nonnegative contract."
+      ],
+      "trace": {
+        "input": "left=3,right=6",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "prefix(right=6)",
+            "6%4=2, use value+1",
+            "Upper prefix XOR=7"
+          ],
+          [
+            "prefix(left-1=2)",
+            "2%4=2, use value+1",
+            "Lower prefix XOR=3"
+          ],
+          [
+            "Cancel shared prefix",
+            "7 XOR3",
+            "Return 4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "prefix(right=6); 6%4=2, use value+1; Upper prefix XOR=7.",
+        "prefix(left-1=2); 2%4=2, use value+1; Lower prefix XOR=3.",
+        "Cancel shared prefix; 7 XOR3; Return 4."
+      ],
+      "complexityCpp": {
+        "time": "O(1)",
+        "space": "O(1)",
+        "notes": "C++ endpoints are uint32_t with left<=right. Two period-four prefix evaluations and one XOR; no underflow at left=0."
+      },
+      "cppNotes": "C++ endpoints are uint32_t with left<=right. Two period-four prefix evaluations and one XOR; no underflow at left=0."
+    }
+  ],
+  "testNotes": "Checks shared-prefix, singleton and wide-to-zero intervals; seeded short intervals are compared with explicit AND reduction. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "The AND across an interval preserves only the shared high binary prefix of left and right.",
+    "Both endpoints shift right together until equal; any discarded position varies somewhere in the interval and therefore has an AND zero.",
+    "shifts restores that shared prefix with zero suffix bits. Unsigned widening of the final shift avoids signed-shift overflow."
+  ],
+  "trace": {
+    "input": "left=5 (101),right=7 (111)",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "shifts=0",
+        "Endpoints differ; shift both",
+        "left=2,right=3,shifts=1"
+      ],
+      [
+        "Endpoints still differ",
+        "Shift both again",
+        "left=right=1,shifts=2"
+      ],
+      [
+        "Shared prefix found",
+        "Restore two zero bits:1<<2",
+        "Return 4 (100)"
+      ]
+    ],
+    "output": "4"
+  },
+  "complexityCpp": {
+    "time": "O(w), bounded by31",
+    "space": "O(1)",
+    "notes": "w is endpoint bit width in the nonnegative signed-int official domain. Final restoration uses an unsigned shift."
+  },
+  "cppNotes": "w is endpoint bit width in the nonnegative signed-int official domain. Final restoration uses an unsigned shift."
+}

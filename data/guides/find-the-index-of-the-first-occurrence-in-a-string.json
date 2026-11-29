@@ -1,0 +1,181 @@
+{
+  "slug": "find-the-index-of-the-first-occurrence-in-a-string",
+  "pattern": "KMP prefix fallback",
+  "summary": "Reuse the pattern’s own borders to skip alignments already ruled out.",
+  "intuition": [
+    "A naive mismatch restarts comparison from the next text position and repeats characters already known to match. A matched prefix contains information about which shorter prefix could still align with its suffix.",
+    "Precompute each pattern prefix’s longest proper border in an LPS table. On a mismatch, jump the matched length to that border without moving the text cursor backward."
+  ],
+  "approaches": [
+    {
+      "name": "Try every alignment",
+      "description": "For every possible start in haystack, compare needle characters from the beginning until a mismatch or full match.",
+      "time": "O(nm)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Knuth–Morris–Pratt",
+      "description": "Build the longest-prefix-suffix table for needle. Scan haystack once and use table fallback to avoid repeating text comparisons.",
+      "time": "O(n+m)",
+      "space": "O(m)"
+    }
+  ],
+  "walkthrough": [
+    "For haystack=\"abababac\" and needle=\"ababac\", the pattern LPS table is [0,0,1,2,3,0].",
+    "After matching ababa, c mismatches text b. Fall back from length 5 to 3, keep scanning, and complete the match beginning at index 2."
+  ],
+  "correctness": "At each text position, matched is the longest pattern prefix matching a suffix of text already consumed. If the next character mismatches, only borders of that matched prefix can remain valid candidates; LPS follows them from longest to shortest. A successful comparison extends the invariant. Reaching full pattern length proves a match ending there, and left-to-right processing guarantees the earliest start is returned.",
+  "complexity": {
+    "time": "O(n+m)",
+    "space": "O(m)",
+    "notes": "n and m are text and pattern lengths. Every successful extension increases matched; fallback decreases it, so total fallback work is linear. An empty needle returns 0 as a conventional extension."
+  },
+  "pitfalls": [
+    "After a mismatch, fall back to LPS[matched-1], not simply matched-1.",
+    "The LPS table belongs to the pattern, and must itself be constructed with fallback."
+  ],
+  "variations": [
+    {
+      "name": "Find all overlapping occurrences",
+      "description": "Return every starting index of pattern in text, including overlapping matches. An empty pattern matches all n+1 boundaries.",
+      "intuition": "After a full match, continue with its longest proper border rather than resetting to zero. That border can begin an overlapping match.",
+      "time": "O(n+m+k)",
+      "space": "O(m+k)",
+      "code": "def all_occurrences(text: str, pattern: str) -> list[int]:\n    \"\"\"Return KMP matches, retaining overlaps; k is match count.\"\"\"\n    if not pattern:\n        return list(range(len(text) + 1))\n    lps = [0] * len(pattern)\n    matched = 0\n    for index in range(1, len(pattern)):\n        while matched and pattern[index] != pattern[matched]:\n            matched = lps[matched - 1]\n        if pattern[index] == pattern[matched]:\n            matched += 1\n        lps[index] = matched\n    result = []\n    matched = 0\n    for index, character in enumerate(text):\n        while matched and character != pattern[matched]:\n            matched = lps[matched - 1]\n        if character == pattern[matched]:\n            matched += 1\n        if matched == len(pattern):\n            result.append(index - len(pattern) + 1)\n            matched = lps[matched - 1]\n    return result\n",
+      "example": "text=aaaa, pattern=aa gives [0,1,2].",
+      "codeCpp": "#include <cstddef>\n#include <numeric>\n#include <string>\n#include <vector>\n\nstd::vector<std::size_t> all_occurrences(const std::string& text, const std::string& pattern) {\n    std::vector<std::size_t> result;\n    if (pattern.empty()) {\n        result.resize(text.size() + 1);\n        std::iota(result.begin(), result.end(), 0);\n        return result;\n    }\n    std::vector<std::size_t> lps(pattern.size(), 0);\n    std::size_t matched = 0;\n    for (std::size_t index = 1; index < pattern.size(); ++index) {\n        while (matched && pattern[index] != pattern[matched])\n            matched = lps[matched - 1];\n        if (pattern[index] == pattern[matched])\n            ++matched;\n        lps[index] = matched;\n    }\n    matched = 0;\n    for (std::size_t index = 0; index < text.size(); ++index) {\n        while (matched && text[index] != pattern[matched])\n            matched = lps[matched - 1];\n        if (text[index] == pattern[matched])\n            ++matched;\n        if (matched == pattern.size()) {\n            result.push_back(index + 1 - pattern.size());\n            matched = lps[matched - 1];\n        }\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "Build lps exactly as in the original KMP search. The empty-pattern branch instead returns every boundary 0..text.size().",
+        "A completed pattern appends its starting index rather than stopping. Reset matched to lps[matched-1], retaining a suffix that can begin an overlapping occurrence.",
+        "The text cursor never moves backward; keeping that suffix finds all overlaps without rescanning matched characters."
+      ],
+      "trace": {
+        "input": "text=\"aaaa\", pattern=\"aa\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "lps=[0,1]; indices 0,1",
+            "First complete match ends at 1",
+            "result=[0]; matched resets to 1"
+          ],
+          [
+            "index=2",
+            "One retained a plus next a complete another match",
+            "result=[0,1]; matched=1"
+          ],
+          [
+            "index=3",
+            "Complete overlapping match; finish",
+            "result=[0,1,2]"
+          ]
+        ],
+        "output": "[0,1,2]"
+      },
+      "walkthrough": [
+        "lps=[0,1]; indices 0,1. First complete match ends at 1 result=[0]; matched resets to 1",
+        "index=2. One retained a plus next a complete another match result=[0,1]; matched=1",
+        "index=3. Complete overlapping match; finish result=[0,1,2]"
+      ],
+      "complexityCpp": {
+        "time": "O(n+m+k)",
+        "space": "O(m+k)",
+        "notes": "n is text length, m pattern length, k emitted occurrences. Empty pattern produces n+1 output boundaries."
+      },
+      "cppNotes": "n is text length, m pattern length, k emitted occurrences. Empty pattern produces n+1 output boundaries."
+    },
+    {
+      "name": "Minimum repeating unit",
+      "description": "Return the shortest nonempty string whose repetitions form text; return an empty string for empty text.",
+      "intuition": "The longest border proposes period p=n-LPS[-1]. It is a full tiling exactly when n is divisible by p; otherwise the entire string is the minimum unit.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def repeating_unit(text: str) -> str:\n    \"\"\"Use the longest proper border to detect a full-string period.\"\"\"\n    if not text:\n        return ''\n    lps = [0] * len(text)\n    matched = 0\n    for index in range(1, len(text)):\n        while matched and text[index] != text[matched]:\n            matched = lps[matched - 1]\n        if text[index] == text[matched]:\n            matched += 1\n        lps[index] = matched\n    period = len(text) - lps[-1]\n    return text[:period] if len(text) % period == 0 else text\n",
+      "example": "ababab gives ab; ababa gives ababa because the partial period does not tile.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n#include <vector>\n\nstd::string repeating_unit(const std::string& text) {\n    if (text.empty())\n        return {};\n    std::vector<std::size_t> lps(text.size(), 0);\n    std::size_t matched = 0;\n    for (std::size_t index = 1; index < text.size(); ++index) {\n        while (matched && text[index] != text[matched])\n            matched = lps[matched - 1];\n        if (text[index] == text[matched])\n            ++matched;\n        lps[index] = matched;\n    }\n    auto period = text.size() - lps.back();\n    return text.size() % period == 0 ? text.substr(0, period) : text;\n}\n",
+      "codeExplanation": [
+        "lps for the full text gives the longest suffix that is also a prefix, exposing a candidate period=text.size()-lps.back().",
+        "The prefix/suffix overlap forces equality at offsets of period. A repeated unit can tile the whole string only when its length divides text.size().",
+        "Return text.substr(0,period) when divisibility holds; otherwise return the whole text. The empty guard handles the absence of a nonempty unit."
+      ],
+      "trace": {
+        "input": "text=\"ababab\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "indices 1,2,3 in lps construction",
+            "b mismatches a; then a,b extend border",
+            "lps prefix=[0,0,1,2]"
+          ],
+          [
+            "indices 4,5",
+            "Extend matching border to lengths 3,4",
+            "lps=[0,0,1,2,3,4]"
+          ],
+          [
+            "period=6-4=2",
+            "6%2==0: prefix tiles three times",
+            "return \"ab\""
+          ]
+        ],
+        "output": "ab"
+      },
+      "walkthrough": [
+        "indices 1,2,3 in lps construction. b mismatches a; then a,b extend border lps prefix=[0,0,1,2]",
+        "indices 4,5. Extend matching border to lengths 3,4 lps=[0,0,1,2,3,4]",
+        "period=6-4=2. 6%2==0: prefix tiles three times return \"ab\""
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is text length. The prefix-function array is O(n); returned unit may also contain n characters."
+      },
+      "cppNotes": "n is text length. The prefix-function array is O(n); returned unit may also contain n characters."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is text length, m pattern length. KMP fallback work amortizes linearly. Both input strings are const references.",
+  "codeExplanation": [
+    "lps[index] stores the length of the longest proper prefix of needle[0..index] that is also a suffix of that same prefix. The preprocessing loop reuses an already-known shorter border after a mismatch instead of rescanning characters.",
+    "During the haystack scan, matched is the length of a needle prefix ending at the previous text position. Falling back to lps[matched-1] preserves a compatible suffix rather than restarting the text scan.",
+    "Increment matched on equality; when it equals needle.size(), return the first start index. Empty needle returns boundary zero, and exhausted text without a match returns -1."
+  ],
+  "trace": {
+    "input": "haystack=\"ababc\", needle=\"abc\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "build lps",
+        "abc has no proper matching prefix/suffix",
+        "lps=[0,0,0]"
+      ],
+      [
+        "text indices 0,1,2",
+        "a,b match; next a mismatches c, fallback to 0 then match a",
+        "matched=1 at index 2"
+      ],
+      [
+        "text indices 3,4",
+        "Match b,c",
+        "matched=3; return 4+1-3=2"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(n+m)",
+    "space": "O(m)",
+    "notes": "n is text length, m pattern length. KMP fallback work amortizes linearly. Both input strings are const references."
+  }
+}

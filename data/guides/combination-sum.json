@@ -1,0 +1,181 @@
+{
+  "slug": "combination-sum",
+  "pattern": "Unbounded choice backtracking",
+  "summary": "Enforce a canonical candidate order, reuse the current index for unlimited supply, and prune using positive values.",
+  "intuition": [
+    "Different orders of the same chosen multiset must collapse to one answer. Keeping candidate indices nondecreasing supplies that canonical order.",
+    "All candidates are positive, so once a sorted candidate exceeds the remaining target, every later candidate also fails."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate ordered choices",
+      "description": "Try every candidate after every partial sum until the target is reached, then deduplicate sorted answers. This revisits every ordering of each multiset.",
+      "time": "O(c^(T/m) · T/m) upper bound",
+      "space": "O(T/m) search depth plus deduplication/output"
+    },
+    {
+      "name": "Sorted bounded search",
+      "description": "Sort the candidates, keep a start index, and recurse with the chosen index to permit reuse. Stop the loop as soon as a value exceeds the remaining amount.",
+      "time": "O(c^(T/m) · T/m) conservative upper bound",
+      "space": "O(T/m + c) auxiliary plus output"
+    }
+  ],
+  "walkthrough": [
+    "For candidates [2,3,6,7], target 7, start with 2: [2,2,3] reaches zero.",
+    "Backtracking to the root eventually chooses 7 directly. [3,2,2] is never generated because indices cannot decrease."
+  ],
+  "correctness": "Every emitted path is nondecreasing and sums to the target. Every valid multiset has a unique nondecreasing representation. That representation is explored because every positive prefix sum is at most the target; sorted-value pruning only removes impossible overshoots.",
+  "complexity": {
+    "time": "O(c^(T/m) · T/m) conservative upper bound",
+    "space": "O(T/m + c) auxiliary plus output",
+    "notes": "c is the candidate count, T the target and m the smallest candidate. Actual work is output-sensitive and pruning often helps. Sorting costs O(c log c). Recursion depth T/m is small for the official positive-value bounds; nonpositive candidates would invalidate termination."
+  },
+  "pitfalls": [
+    "Recurse at index i, not i+1, when reuse is allowed.",
+    "Do not silently allow a zero candidate; the recursive state would fail to decrease."
+  ],
+  "variations": [
+    {
+      "name": "Use each occurrence at most once",
+      "description": "Input may contain repeated candidates; return unique combinations using each array position at most once.",
+      "intuition": "Advance the next index and skip equal sibling candidates, while still allowing equal values at different depths.",
+      "time": "O(2^c · c) upper bound",
+      "space": "O(c) auxiliary plus output",
+      "code": "from __future__ import annotations\n\ndef bounded_combinations(candidates: list[int], target: int) -> list[list[int]]:\n    \"\"\"Choose each occurrence once and suppress duplicate multisets.\"\"\"\n    values = sorted(candidates)\n    results: list[list[int]] = []\n    path: list[int] = []\n\n    def visit(start: int, remaining: int) -> None:\n        if remaining == 0:\n            results.append(path.copy())\n            return\n        for index in range(start, len(values)):\n            if index > start and values[index] == values[index - 1]:\n                continue\n            value = values[index]\n            if value > remaining:\n                break\n            path.append(value)\n            visit(index + 1, remaining - value)\n            path.pop()\n    visit(0, target)\n    return results\n",
+      "example": "[1,1,2], target 2 gives [[1,1], [2]].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <functional>\n#include <vector>\n\nstd::vector<std::vector<int>> bounded_combinations(std::vector<int> values, int target) {\n    std::sort(values.begin(), values.end());\n    std::vector<std::vector<int>> result;\n    std::vector<int> path;\n    std::function<void(std::size_t, int)> visit = [&](std::size_t start, int remaining) {\n        if (remaining == 0) {\n            result.push_back(path);\n            return;\n        }\n        for (std::size_t index = start; index < values.size() && values[index] <= remaining;\n             ++index) {\n            if (index > start && values[index] == values[index - 1])\n                continue;\n            path.push_back(values[index]);\n            visit(index + 1, remaining - values[index]);\n            path.pop_back();\n        }\n    };\n    visit(0, target);\n    return result;\n}\n",
+      "cppNotes": "c is number of input occurrences. Includes copied/sorted candidates, depth-c recursion and emitted length-at-most-c combinations.",
+      "codeExplanation": [
+        "Sorting values places duplicate occurrences next to one another and permits early stopping when a candidate exceeds remaining.",
+        "index>start skips equal candidates only among siblings, allowing two equal occurrences at different recursion depths.",
+        "visit(index+1,...) consumes the chosen occurrence, unlike unlimited reuse; path is copied at zero remaining and restored on return."
+      ],
+      "trace": {
+        "input": "candidates=[1,1,2],target=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Root first 1",
+            "Recurse with start=1,remaining=1; choose next 1",
+            "Emit [1,1]"
+          ],
+          [
+            "Root second 1",
+            "index>start and equal previous value",
+            "Skip duplicate root choice"
+          ],
+          [
+            "Root 2",
+            "remaining becomes 0",
+            "Emit [2]; return"
+          ]
+        ],
+        "output": "[[1,1],[2]]"
+      },
+      "walkthrough": [
+        "Root first 1; Recurse with start=1,remaining=1; choose next 1; Emit [1,1].",
+        "Root second 1; index>start and equal previous value; Skip duplicate root choice.",
+        "Root 2; remaining becomes 0; Emit [2]; return."
+      ],
+      "complexityCpp": {
+        "time": "O(c log c + c 2^c)",
+        "space": "O(c) auxiliary plus output",
+        "notes": "c is number of input occurrences. Includes copied/sorted candidates, depth-c recursion and emitted length-at-most-c combinations."
+      }
+    },
+    {
+      "name": "Count unordered combinations",
+      "description": "Count the combinations of distinct positive denominations with unlimited supply.",
+      "intuition": "Process denominations outside and amounts inside a one-dimensional DP; each multiset is counted when its largest processed denomination is admitted.",
+      "time": "O(cT), pseudopolynomial",
+      "space": "O(T) integer slots, with growing counts",
+      "code": "from __future__ import annotations\n\ndef count_sums(candidates: list[int], target: int) -> int:\n    \"\"\"Count multisets rather than ordered sequences.\"\"\"\n    counts = [0] * (target + 1)\n    counts[0] = 1\n    for value in candidates:\n        for amount in range(value, target + 1):\n            counts[amount] += counts[amount - value]\n    return counts[target]\n",
+      "example": "[1,2], target 4 has three multisets.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t count_sums(const std::vector<int>& candidates, int target) {\n    std::vector<std::uint64_t> counts(static_cast<std::size_t>(target) + 1, 0);\n    counts[0] = 1;\n    for (int value : candidates)\n        for (int amount = value; amount <= target; ++amount) {\n            const auto addend = counts[static_cast<std::size_t>(amount - value)];\n            auto& count = counts[static_cast<std::size_t>(amount)];\n            if (count > std::numeric_limits<std::uint64_t>::max() - addend)\n                throw std::overflow_error(\"Count exceeds uint64_t\");\n            count += addend;\n        }\n    return counts.back();\n}\n",
+      "cppNotes": "c is denomination count and T target. T+1 fixed-width slots hold checked uint64_t counts; numeric-target dependence is pseudopolynomial.",
+      "codeExplanation": [
+        "counts[0]=1 represents the empty multiset, the source from which all positive totals are built.",
+        "The outer denomination loop adds one denomination category at a time, preventing orderings such as [1,2] and [2,1] from being counted separately.",
+        "Amounts increase so counts[amount-value] may already use the current denomination; each checked addition permits unlimited supply without uint64_t wraparound."
+      ],
+      "trace": {
+        "input": "candidates=[1,2],target=4",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "Only the empty sum is possible",
+            "counts=[1,0,0,0,0]"
+          ],
+          [
+            "value=1",
+            "Scan amounts 1..4, reusing updated predecessors",
+            "counts=[1,1,1,1,1]"
+          ],
+          [
+            "value=2",
+            "amounts 2,3,4 add counts[0],counts[1],counts[2]",
+            "counts=[1,1,2,2,3]; return 3"
+          ]
+        ],
+        "output": "3: [1,1,1,1], [1,1,2], [2,2]"
+      },
+      "walkthrough": [
+        "Initialize; Only the empty sum is possible; counts=[1,0,0,0,0].",
+        "value=1; Scan amounts 1..4, reusing updated predecessors; counts=[1,1,1,1,1].",
+        "value=2; amounts 2,3,4 add counts[0],counts[1],counts[2]; counts=[1,1,2,2,3]; return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(cT)",
+        "space": "O(T)",
+        "notes": "c is denomination count and T target. T+1 fixed-width slots hold checked uint64_t counts; numeric-target dependence is pseudopolynomial."
+      }
+    }
+  ],
+  "testNotes": "Checks multiple answers, an impossible amount and repeated use of a single denomination; variations exercise duplicate suppression and unordered counts. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "c is candidate count, T target and L=floor(T/minCandidate). Includes sorted copy, sort stack, depth-L search and length-L output copies; the intentionally loose bound covers single-candidate and zero-target cases.",
+  "codeExplanation": [
+    "values is a sorted copy. Its order lets the candidate loop stop as soon as a value exceeds remaining.",
+    "visit(start,remaining) restricts subsequent choices to the current or later index; passing index allows unlimited reuse without generating reordered duplicates.",
+    "remaining=0 copies path into result. pop_back undoes each choice so other branches use the same parent remainder."
+  ],
+  "trace": {
+    "input": "candidates=[2,3,6,7],target=7",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Choose 2 repeatedly",
+        "path=[2,2,2], remaining=1 cannot extend",
+        "Backtrack to [2,2]"
+      ],
+      [
+        "At remaining=3",
+        "Choose 3 from current-or-later indices",
+        "Emit [2,2,3]"
+      ],
+      [
+        "Finish other root branches",
+        "Root 3 and 6 cannot finish; root 7 reaches zero",
+        "Emit [7]; return two combinations"
+      ]
+    ],
+    "output": "[[2,2,3],[7]]"
+  },
+  "complexityCpp": {
+    "time": "O(c log c + (L+1)c^(L+1)) conservative bound",
+    "space": "O(c+L) auxiliary plus output",
+    "notes": "c is candidate count, T target and L=floor(T/minCandidate). Includes sorted copy, sort stack, depth-L search and length-L output copies; the intentionally loose bound covers single-candidate and zero-target cases."
+  }
+}

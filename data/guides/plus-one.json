@@ -1,0 +1,182 @@
+{
+  "slug": "plus-one",
+  "pattern": "Right-to-left carry propagation",
+  "summary": "Only the suffix of nines propagates a carry; stop as soon as one digit can absorb the increment.",
+  "intuition": [
+    "A digit below nine absorbs the added one and leaves all higher digits unchanged.",
+    "Every trailing nine becomes zero. If all digits were nine, a new leading one is required."
+  ],
+  "approaches": [
+    {
+      "name": "Whole-number conversion",
+      "description": "Parse the digit list into an integer, add one, then decode its decimal representation. This requires arbitrary-width arithmetic and obscures the carry operation.",
+      "time": "O(d) digit operations, with big-integer conversion costs",
+      "space": "O(d)"
+    },
+    {
+      "name": "Propagate only the carry",
+      "description": "Walk backward, increment the first non-nine digit and return. Zero each nine encountered; if the loop finishes, prepend a leading one.",
+      "time": "O(d) worst case",
+      "space": "O(1) auxiliary; O(d) returned list if length grows"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,9], the last 9 becomes 0 and its carry increments 2 to 3, producing [1,3,0].",
+    "For [9,9], both digits become zero and the final carry produces [1,0,0]."
+  ],
+  "correctness": "Before each position, the processed suffix contains the correct low digits of the incremented number and exactly one carry remains. A nine produces zero and forwards it; a smaller digit absorbs it and finishes. A carry beyond the most significant position creates the sole new leading digit.",
+  "complexity": {
+    "time": "O(d) worst case",
+    "space": "O(1) auxiliary; O(d) returned list if length grows",
+    "notes": "d is digit count. The method mutates digits in place when length does not grow; the all-nine case returns a newly allocated d+1-element list. Best-case carry work is O(1)."
+  },
+  "pitfalls": [
+    "The input is a digit sequence, so leading overflow changes its length.",
+    "Document mutation: callers retaining the original digits should copy before calling.",
+    "C++ returns digits by value after mutating it, so count the returned copy even when only the final digit changes. In the all-nine case C++ inserts the leading one into the supplied vector."
+  ],
+  "variations": [
+    {
+      "name": "Add a nonnegative integer",
+      "description": "Add k≥0 to a most-significant-first decimal digit list without whole-number conversion; return a new list.",
+      "intuition": "Treat k as the initial carry; each low digit consumes carry%10 while carry may span many positions.",
+      "time": "O(d+log(k+1)) digit operations",
+      "space": "O(d+log(k+1)) output",
+      "code": "from __future__ import annotations\n\ndef add_to_digits(digits: list[int], k: int) -> list[int]:\n    \"\"\"Add a multi-digit carry to a copied decimal representation.\"\"\"\n    result = digits.copy()\n    index = len(result) - 1\n    while index >= 0 and k:\n        k, result[index] = divmod(result[index] + k, 10)\n        index -= 1\n    prefix: list[int] = []\n    while k:\n        k, digit = divmod(k, 10)\n        prefix.append(digit)\n    return list(reversed(prefix)) + result\n",
+      "example": "[9,9]+23 gives [1,2,2].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <vector>\n\nstd::vector<int> add_to_digits(const std::vector<int>& digits, std::uint64_t k) {\n    std::vector<int> result = digits;\n    std::size_t index = result.size();\n    while (index > 0 && k != 0) {\n        --index;\n        const unsigned total = static_cast<unsigned>(result[index]) + k % 10;\n        result[index] = static_cast<int>(total % 10);\n        k = k / 10 + total / 10;\n    }\n    std::vector<int> prefix;\n    while (k != 0) {\n        prefix.push_back(static_cast<int>(k % 10));\n        k /= 10;\n    }\n    std::reverse(prefix.begin(), prefix.end());\n    prefix.insert(prefix.end(), result.begin(), result.end());\n    return prefix;\n}\n",
+      "codeExplanation": [
+        "result copies digits because the variation promises a fresh result; index counts unread digits from the right.",
+        "To avoid overflowing k+digit, only k%10 is added to the current digit, and k/10 plus total/10 forms the remaining carry.",
+        "Any carry after the original digits becomes a reversed prefix, which is reversed and followed by result to produce the complete decimal sum."
+      ],
+      "trace": {
+        "input": "digits=[9,9],k=12",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=1",
+            "total=9+2=11; write1; k=1+1",
+            "result=[9,1],k=2"
+          ],
+          [
+            "index=0",
+            "total=9+2=11; write1; k=0+1",
+            "result=[1,1],k=1"
+          ],
+          [
+            "Carry remains",
+            "prefix=[1]; append result",
+            "Return [1,1,1]"
+          ]
+        ],
+        "output": "[1,1,1]"
+      },
+      "walkthrough": [
+        "index=1; total=9+2=11; write1; k=1+1; result=[9,1],k=2.",
+        "index=0; total=9+2=11; write1; k=0+1; result=[1,1],k=1.",
+        "Carry remains; prefix=[1]; append result; Return [1,1,1]."
+      ],
+      "complexityCpp": {
+        "time": "O(d+log(k+1))",
+        "space": "O(d+log(k+1))",
+        "notes": "d is input digit count, k a uint64_t addend. Uses only its final digit plus carry to avoid k+digit overflow; returns a new vector."
+      },
+      "cppNotes": "d is input digit count, k a uint64_t addend. Uses only its final digit plus carry to avoid k+digit overflow; returns a new vector."
+    },
+    {
+      "name": "Increment in base b",
+      "description": "Increment a valid most-significant-first digit list in base b≥2, returning a copy.",
+      "intuition": "Carry at b-1 rather than nine; the decimal representation is not special.",
+      "time": "O(d)",
+      "space": "O(d) copied output",
+      "code": "from __future__ import annotations\n\ndef increment_base(digits: list[int], base: int) -> list[int]:\n    \"\"\"Increment a finite digit sequence in the supplied radix.\"\"\"\n    if base < 2:\n        raise ValueError('Base must be at least two')\n    result = digits.copy()\n    for index in range(len(result) - 1, -1, -1):\n        if result[index] < base - 1:\n            result[index] += 1\n            return result\n        result[index] = 0\n    return [1] + result\n",
+      "example": "Binary [1,1] becomes [1,0,0].",
+      "codeCpp": "#include <cstddef>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<int> increment_base(const std::vector<int>& digits, int base) {\n    if (base < 2) {\n        throw std::invalid_argument(\"Base must be at least two\");\n    }\n    std::vector<int> result = digits;\n    for (std::size_t index = result.size(); index > 0; --index) {\n        if (result[index - 1] < base - 1) {\n            ++result[index - 1];\n            return result;\n        }\n        result[index - 1] = 0;\n    }\n    result.insert(result.begin(), 1);\n    return result;\n}\n",
+      "codeExplanation": [
+        "increment_base validates base>=2 and copies the input so its valid digit sequence remains unchanged.",
+        "A digit less than base-1 absorbs the carry; a maximal digit is reset to zero while the scan continues left.",
+        "Exhausting all digits inserts a leading one, exactly as decimal increment does but with the supplied radix threshold."
+      ],
+      "trace": {
+        "input": "digits=[1,1],base=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=2",
+            "Last digit equals base-1; reset it",
+            "result=[1,0]"
+          ],
+          [
+            "index=1",
+            "First digit also maximal; reset it",
+            "result=[0,0]"
+          ],
+          [
+            "Carry beyond front",
+            "Insert leading1",
+            "Return [1,0,0]; input unchanged"
+          ]
+        ],
+        "output": "[1,0,0]"
+      },
+      "walkthrough": [
+        "index=2; Last digit equals base-1; reset it; result=[1,0].",
+        "index=1; First digit also maximal; reset it; result=[0,0].",
+        "Carry beyond front; Insert leading1; Return [1,0,0]; input unchanged."
+      ],
+      "complexityCpp": {
+        "time": "O(d)",
+        "space": "O(d) returned copy",
+        "notes": "d is digit count and base an int>=2. Valid digits are assumed; input is unchanged."
+      },
+      "cppNotes": "d is digit count and base an int>=2. Valid digits are assumed; input is unchanged."
+    }
+  ],
+  "testNotes": "Checks absorbed carry, all-nine overflow and zero; seeded digit lists are compared with exact integer addition. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "The reverse index loop processes the least significant decimal digit first, using size_t counts so index-1 is accessed only when index>0.",
+    "A digit below nine absorbs the carry and returns the mutated digits immediately; a nine becomes zero and carries left.",
+    "If every digit was nine, inserting a leading one expands the representation. Returning the vector by value copies the final output even when carry stops early."
+  ],
+  "trace": {
+    "input": "digits=[9,9]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=2",
+        "digits[1]==9, write0 and carry",
+        "digits=[9,0]"
+      ],
+      [
+        "index=1",
+        "digits[0]==9, write0 and carry",
+        "digits=[0,0]"
+      ],
+      [
+        "No digits remain",
+        "Insert leading1",
+        "digits=[1,0,0]; return"
+      ]
+    ],
+    "output": "[1,0,0]"
+  },
+  "complexityCpp": {
+    "time": "O(d)",
+    "space": "O(d) returned copy; O(1) carry workspace, up to O(d) vector growth",
+    "notes": "d is digit count. C++ mutates the supplied vector, inserting a leading one for all nines, then returns a vector by value; this return copies digits even when carry work is constant."
+  },
+  "cppNotes": "d is digit count. C++ mutates the supplied vector, inserting a leading one for all nines, then returns a vector by value; this return copies digits even when carry work is constant."
+}

@@ -1,0 +1,187 @@
+{
+  "slug": "candy",
+  "pattern": "Mountain slope accounting",
+  "summary": "Count rising and falling rating runs while paying their shared peak only once.",
+  "intuition": [
+    "Every child needs one candy. A strictly rising run forces candy counts 1,2,…,up+1; a falling run imposes the reverse requirement. A peak must satisfy the larger requirement from its two slopes.",
+    "Two directional arrays make those constraints explicit. To optimize auxiliary space, keep only the current rising length, falling length, and preceding peak height; subtract the already-paid peak contribution when a descent is not yet taller."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated constraint repair",
+      "description": "Start with one candy each, repeatedly scan neighbors and increase any higher-rated child lacking more candy. In a descending chain, constraints can propagate only one step per left-to-right pass.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Two directional passes",
+      "description": "Compute candies required by left neighbors, then scan backward and take the maximum with the right-neighbor requirement.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Constant-space slopes",
+      "description": "Add up+1 on an ascent. On a descent add down+1, but subtract one while the existing peak can cover that descent; otherwise the peak must grow. Equal ratings reset both slopes.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,2,1], the rise adds 1+2+3=6 candies and records peak slope 2.",
+    "The first and second downward steps add 1 and 2 after peak correction, for total 9: distribution [1,2,3,2,1]."
+  ],
+  "correctness": "A maximal ascent forces consecutive increasing lower bounds and a maximal descent forces consecutive decreasing bounds. Away from their peak, these forced counts are independent and minimal. The peak needs max(up,down)+1 candies. The algorithm initially pays up+1 for the peak and, during descent, removes a duplicate peak contribution until down exceeds up; subsequent steps add the necessary peak increase. Flats separate independent mountains. Thus every local constraint is met with exactly its minimal required count.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of children. The constant-space method returns only the minimum total; returning a full distribution inherently requires O(n) output storage."
+  },
+  "pitfalls": [
+    "Equal ratings require no inequality and must reset slopes.",
+    "A descent longer than its preceding ascent needs additional candy at the peak; omitting that adjustment undercounts."
+  ],
+  "variations": [
+    {
+      "name": "Return the candy distribution",
+      "description": "Return one minimum valid per-child candy assignment for a line of children.",
+      "intuition": "A left pass enforces rising edges; a right pass raises any position still too low for its right neighbor. Each position takes the maximum of its two necessary bounds.",
+      "time": "O(n)",
+      "space": "O(n) output; O(1) other auxiliary",
+      "code": "def candy_distribution(ratings: list[int]) -> list[int]:\n    \"\"\"Return a minimum assignment satisfying both adjacent inequalities.\"\"\"\n    candies = [1] * len(ratings)\n    for index in range(1, len(ratings)):\n        if ratings[index] > ratings[index - 1]:\n            candies[index] = candies[index - 1] + 1\n    for index in range(len(ratings) - 2, -1, -1):\n        if ratings[index] > ratings[index + 1]:\n            candies[index] = max(candies[index], candies[index + 1] + 1)\n    return candies\n",
+      "example": "[1,0,2] gives [2,1,2].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nstd::vector<std::size_t> candy_distribution(const std::vector<int>& ratings) {\n    std::vector<std::size_t> candies(ratings.size(), 1);\n    for (std::size_t index = 1; index < ratings.size(); ++index)\n        if (ratings[index] > ratings[index - 1])\n            candies[index] = candies[index - 1] + 1;\n    for (std::size_t end = ratings.size(); end > 1; --end) {\n        const auto index = end - 2;\n        if (ratings[index] > ratings[index + 1])\n            candies[index] = std::max(candies[index], candies[index + 1] + 1);\n    }\n    return candies;\n}\n",
+      "codeExplanation": [
+        "candies starts with one per child, satisfying positivity. A left-to-right pass raises a child only when its rating exceeds its left neighbor.",
+        "The backward pass enforces the right-neighbor constraint with max(existing,candies[index+1]+1), preserving any stronger left-side requirement.",
+        "Each position receives the maximum of its left and right increasing-run requirements. Those are necessary lower bounds, so their maximum is a minimum valid distribution."
+      ],
+      "trace": {
+        "input": "ratings=[1,0,2]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "candies=[1,1,1]",
+            "Forward: rating 0 does not exceed 1",
+            "candies=[1,1,1]"
+          ],
+          [
+            "forward index=2",
+            "2>0: assign candies[1]+1",
+            "candies=[1,1,2]"
+          ],
+          [
+            "backward indices 1,0",
+            "Only rating 1>0 requires an increase",
+            "candies=[2,1,2]; return"
+          ]
+        ],
+        "output": "[2,1,2]"
+      },
+      "walkthrough": [
+        "candies=[1,1,1]. Forward: rating 0 does not exceed 1 candies=[1,1,1]",
+        "forward index=2. 2>0: assign candies[1]+1 candies=[1,1,2]",
+        "backward indices 1,0. Only rating 1>0 requires an increase candies=[2,1,2]; return"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output; O(1) other auxiliary",
+        "notes": "n is child count. Two scans update the returned candy vector directly."
+      },
+      "cppNotes": "n is child count. Two scans update the returned candy vector directly."
+    },
+    {
+      "name": "Children stand in a circle",
+      "description": "The first and last children are also neighbors. Return the minimum total candies for this circular arrangement.",
+      "intuition": "Order children by rating. A child only depends on strictly lower-rated neighbors, which are already processed; assign one more than the largest such neighbor count. This is a DAG by rating, even though physical adjacency is circular.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "def circular_candy(ratings: list[int]) -> int:\n    \"\"\"Minimize candies with wraparound adjacency via rating-ordered DP.\"\"\"\n    length = len(ratings)\n    if length == 0:\n        return 0\n    candies = [1] * length\n    for index in sorted(range(length), key=ratings.__getitem__):\n        for neighbor in ((index - 1) % length, (index + 1) % length):\n            if ratings[index] > ratings[neighbor]:\n                candies[index] = max(candies[index], candies[neighbor] + 1)\n    return sum(candies)\n",
+      "example": "[1,2,3] in a circle requires [1,2,3], total 6.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <numeric>\n#include <vector>\n\nstd::uint64_t circular_candy(const std::vector<int>& ratings) {\n    if (ratings.empty())\n        return 0;\n    std::vector<std::size_t> order(ratings.size()), candies(ratings.size(), 1);\n    std::iota(order.begin(), order.end(), 0);\n    std::sort(order.begin(), order.end(),\n              [&](auto first, auto second) { return ratings[first] < ratings[second]; });\n    for (auto index : order) {\n        auto left = index == 0 ? ratings.size() - 1 : index - 1;\n        auto right = index + 1 == ratings.size() ? 0 : index + 1;\n        for (auto neighbor : {left, right})\n            if (ratings[index] > ratings[neighbor])\n                candies[index] = std::max(candies[index], candies[neighbor] + 1);\n    }\n    return std::accumulate(candies.begin(), candies.end(), std::uint64_t{0});\n}\n",
+      "codeExplanation": [
+        "order sorts indices by rating, turning lower-neighbor dependencies into an acyclic processing order even on a circle.",
+        "For each index, left and right wrap across the endpoints. Only a strictly lower-rated neighbor imposes candies[index]>=candies[neighbor]+1.",
+        "Taking the maximum over these already-final lower neighbors gives the least feasible candy count at each index. Equal-rating ties can be processed in either order."
+      ],
+      "trace": {
+        "input": "ratings=[1,2,3]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "order=[0,1,2],candies=[1,1,1]",
+            "Index 0 has no lower neighbor",
+            "candies=[1,1,1]"
+          ],
+          [
+            "index=1",
+            "Lower neighbor 0 requires 2 candies",
+            "candies=[1,2,1]"
+          ],
+          [
+            "index=2",
+            "Neighbors 1 and 0 require at least 3 and 2",
+            "candies=[1,2,3]; total=6"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "order=[0,1,2],candies=[1,1,1]. Index 0 has no lower neighbor candies=[1,1,1]",
+        "index=1. Lower neighbor 0 requires 2 candies candies=[1,2,1]",
+        "index=2. Neighbors 1 and 0 require at least 3 and 2 candies=[1,2,3]; total=6"
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n)",
+        "notes": "n is child count. Sort n indices and store n candy values; total is uint64_t."
+      },
+      "cppNotes": "n is child count. Sort n indices and store n candy values; total is uint64_t."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "rising and falling count consecutive upward and downward edges; peak remembers the preceding ascent length. total begins with one candy for the first child.",
+    "An upward edge adds rising+1 candies. Equal ratings reset the slope counters because equality imposes no ordering requirement.",
+    "A downward edge adds falling+1, accounting for increasing requirements backward along the descent. If peak already covers its height, subtract one to avoid double charging the peak; longer descents raise it as needed."
+  ],
+  "trace": {
+    "input": "ratings=[1,0,2]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "initial child rating 1",
+        "Start one candy",
+        "total=1,rising=falling=peak=0"
+      ],
+      [
+        "rating 0: descent",
+        "falling=1; add 2; peak<falling so no subtraction",
+        "total=3"
+      ],
+      [
+        "rating 2: ascent",
+        "rising=1,peak=1; add 2",
+        "total=5; distribution can be [2,1,2]"
+      ]
+    ],
+    "output": "5"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is child count. Only total and slope counters are retained. The official n bound keeps returned total within int; accumulation uses int64_t."
+  },
+  "cppNotes": "n is child count. Only total and slope counters are retained. The official n bound keeps returned total within int; accumulation uses int64_t."
+}

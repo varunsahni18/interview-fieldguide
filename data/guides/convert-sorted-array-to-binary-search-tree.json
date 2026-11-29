@@ -1,0 +1,181 @@
+{
+  "slug": "convert-sorted-array-to-binary-search-tree",
+  "pattern": "Balanced divide and conquer",
+  "summary": "The midpoint separates smaller and larger keys while keeping subtree sizes within one node.",
+  "intuition": [
+    "The root of a BST splits an ascending array into a left prefix and a right suffix.",
+    "Choosing a middle element gives similarly sized subproblems; passing index bounds avoids copying those subarrays."
+  ],
+  "approaches": [
+    {
+      "name": "Insert in sorted order",
+      "description": "Insert each ascending key into an ordinary BST. Every new key follows the right chain, producing quadratic insertion work and an unbalanced tree.",
+      "time": "O(n²)",
+      "space": "O(n) output; O(1) iterative auxiliary"
+    },
+    {
+      "name": "Midpoint recursion on index ranges",
+      "description": "Create a root from the midpoint of a half-open range and recursively construct its left and right ranges. No slicing is needed.",
+      "time": "O(n)",
+      "space": "O(log n) auxiliary; O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "For [-10,-3,0,5,9], choose 0 as root. The left range is [-10,-3] and the right is [5,9].",
+    "Each two-element range chooses its upper middle here, so the root subtrees both have height two."
+  ],
+  "correctness": "Every left-range value is smaller than the chosen root and every right-range value is larger. Induction gives valid BST subtrees. Their sizes differ by at most one at every split, which bounds their heights to differ by at most one and yields a height-balanced tree.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(log n) auxiliary; O(n) output",
+    "notes": "Each array position creates one node. Balanced index recursion has logarithmic depth. Multiple valid balanced trees exist; tests verify ordering and balance rather than requiring one serialization."
+  },
+  "pitfalls": [
+    "Python slicing would allocate additional arrays and obscure the linear bound.",
+    "Do not build the left range including the chosen midpoint; that fails to decrease the subproblem."
+  ],
+  "variations": [
+    {
+      "name": "Sorted linked-list input",
+      "description": "Build a balanced BST from a sorted singly linked list. Uses original TreeNode; defines its own ListNode.",
+      "intuition": "Count nodes, then simulate an inorder traversal: construct the left subtree, consume one list node as root, and construct the right subtree.",
+      "time": "O(n)",
+      "space": "O(log n) auxiliary; O(n) output",
+      "code": "from __future__ import annotations\n\nclass ListNode:\n\n    def __init__(self, val: int=0, next: ListNode | None=None) -> None:\n        self.val, self.next = (val, next)\n\ndef sorted_list_tree(head: ListNode | None) -> TreeNode | None:\n    \"\"\"Consume the list in inorder without copying it to an array.\"\"\"\n    length = 0\n    cursor = head\n    while cursor:\n        length += 1\n        cursor = cursor.next\n    cursor = head\n\n    def build(size: int) -> TreeNode | None:\n        nonlocal cursor\n        if size == 0:\n            return None\n        left = build(size // 2)\n        root = TreeNode(cursor.val)\n        cursor = cursor.next\n        root.left = left\n        root.right = build(size - size // 2 - 1)\n        return root\n    return build(length)\n",
+      "example": "List 1→2→3 yields root 2 with children 1 and 3.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n\nstruct ListNode {\n    int val;\n    ListNode* next;\n    explicit ListNode(int value = 0, ListNode* following = nullptr) : val(value), next(following) {}\n};\n\nTreeNode* sorted_list_tree(ListNode* head) {\n    std::size_t length = 0;\n    for (auto* node = head; node; node = node->next)\n        ++length;\n    auto* cursor = head;\n    std::function<TreeNode*(std::size_t)> build = [&](std::size_t size) -> TreeNode* {\n        if (!size)\n            return nullptr;\n        auto* left = build(size / 2);\n        auto* root = new TreeNode(cursor->val);\n        cursor = cursor->next;\n        root->left = left;\n        root->right = build(size - size / 2 - 1);\n        return root;\n    };\n    return build(length);\n}\n",
+      "cppNotes": "n is linked-list length. One length scan and one inorder consumption; newly allocated tree nodes are caller-owned.",
+      "codeExplanation": [
+        "length is counted first because a linked list has no indexed midpoint access; cursor then advances once per constructed node.",
+        "build(size) constructs size/2 left nodes before reading cursor, simulating sorted inorder consumption.",
+        "The current list value becomes root and cursor advances; the remaining nodes form the right subtree. Input links are unchanged and new tree nodes are caller-owned."
+      ],
+      "trace": {
+        "input": "head=1->2->3",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "length=3",
+            "build(3) first calls build(1)",
+            "Left subtree consumes 1; cursor points to 2"
+          ],
+          [
+            "Root stage",
+            "Allocate root from cursor=2 and advance",
+            "root=2 with left=1; cursor=3"
+          ],
+          [
+            "Right build(1)",
+            "Consume 3 and attach it",
+            "Return root 2; cursor=nullptr"
+          ]
+        ],
+        "output": "Tree 2 with children 1 and 3"
+      },
+      "walkthrough": [
+        "length=3; build(3) first calls build(1); Left subtree consumes 1; cursor points to 2.",
+        "Root stage; Allocate root from cursor=2 and advance; root=2 with left=1; cursor=3.",
+        "Right build(1); Consume 3 and attach it; Return root 2; cursor=nullptr."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(log(n+1)) auxiliary plus O(n) output",
+        "notes": "n is linked-list length. One length scan and one inorder consumption; newly allocated tree nodes are caller-owned."
+      }
+    },
+    {
+      "name": "Unsorted distinct keys",
+      "description": "Build a balanced BST from unsorted distinct keys. Uses the original Solution class.",
+      "intuition": "Balance depends on ranks, so sort first, then apply midpoint construction; ordinary insertion order provides no balance guarantee.",
+      "time": "O(n log n)",
+      "space": "O(n) sorted copy and output; O(log n) construction stack",
+      "code": "from __future__ import annotations\n\ndef unsorted_keys_tree(values: list[int]) -> TreeNode | None:\n    \"\"\"Sort a copy before balanced construction.\"\"\"\n    return Solution().sortedArrayToBST(sorted(values))\n",
+      "example": "[3,1,2] yields a BST rooted at 2.",
+      "codeCpp": "#include <algorithm>\n#include <vector>\n\nTreeNode* unsorted_keys_tree(std::vector<int> values) {\n    std::sort(values.begin(), values.end());\n    return Solution{}.sortedArrayToBST(values);\n}\n",
+      "cppNotes": "n is key count. The pass-by-value vector is an intentional preserved-input copy; std::sort adds logarithmic stack and balanced construction adds output nodes.",
+      "codeExplanation": [
+        "values is passed by value so sorting cannot reorder the caller array.",
+        "std::sort establishes the ascending distinct-key contract expected by the original sortedArrayToBST method.",
+        "Delegating balanced construction reuses its midpoint invariant; returned TreeNode objects are newly allocated and caller-owned."
+      ],
+      "trace": {
+        "input": "values=[3,1,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Copy and sort",
+            "Sort local values",
+            "values=[1,2,3]; caller data unchanged"
+          ],
+          [
+            "Delegate",
+            "sortedArrayToBST chooses middle value 2",
+            "Root=2; recurse on [1] and [3]"
+          ],
+          [
+            "Finish construction",
+            "Attach singleton subtrees",
+            "Return balanced BST with inorder [1,2,3]"
+          ]
+        ],
+        "output": "Tree 2 with children 1 and 3"
+      },
+      "walkthrough": [
+        "Copy and sort; Sort local values; values=[1,2,3]; caller data unchanged.",
+        "Delegate; sortedArrayToBST chooses middle value 2; Root=2; recurse on [1] and [3].",
+        "Finish construction; Attach singleton subtrees; Return balanced BST with inorder [1,2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n) copy and output; O(log(n+1)) stack",
+        "notes": "n is key count. The pass-by-value vector is an intentional preserved-input copy; std::sort adds logarithmic stack and balanced construction adds output nodes."
+      }
+    }
+  ],
+  "testNotes": "Checks empty/singleton arrays and verifies inorder order plus height balance on 100 values; extensions cover linked-list and unsorted-array inputs. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is array length. Index intervals avoid copies; balanced recursion creates one caller-owned node per key.",
+  "codeExplanation": [
+    "build(start,stop) uses half-open array bounds, returning nullptr for an empty interval without slicing nums.",
+    "middle splits the interval into subtrees whose sizes differ by at most one, ensuring height balance recursively.",
+    "A new root holds nums[middle]; all left keys precede it and all right keys follow it, preserving BST order. The returned nodes belong to the caller."
+  ],
+  "trace": {
+    "input": "nums=[1,2,3]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "build(0,3)",
+        "middle=1; allocate root with value 2",
+        "Left interval [0,1), right [2,3)"
+      ],
+      [
+        "build(0,1)",
+        "Allocate 1; both child intervals empty",
+        "root->left=1"
+      ],
+      [
+        "build(2,3)",
+        "Allocate 3; both child intervals empty",
+        "root->right=3; return root 2"
+      ]
+    ],
+    "output": "Tree 2 with children 1 and 3"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(log(n+1)) auxiliary plus O(n) output",
+    "notes": "n is array length. Index intervals avoid copies; balanced recursion creates one caller-owned node per key."
+  }
+}

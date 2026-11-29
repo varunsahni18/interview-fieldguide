@@ -1,0 +1,175 @@
+{
+  "slug": "evaluate-division",
+  "pattern": "Weighted union-find",
+  "summary": "Store ratios to component representatives so many division queries avoid repeated graph searches.",
+  "intuition": [
+    "An equation a/b=v is a weighted connection; products along a path yield implied ratios.",
+    "A weighted disjoint-set structure stores node/parent ratios, and path compression converts them into node/root ratios."
+  ],
+  "approaches": [
+    {
+      "name": "Weighted graph search per query",
+      "description": "Store a→b=v and b→a=1/v; run DFS or BFS for each query, multiplying edge weights.",
+      "time": "O(E+Q(V+E))",
+      "space": "O(V+E)"
+    },
+    {
+      "name": "Union by size with weighted compression",
+      "description": "Union equation components using the algebraic ratio needed between roots; queries divide the two node/root ratios when their roots agree.",
+      "time": "O((E+Q) α(V)) amortized expected",
+      "space": "O(V)"
+    }
+  ],
+  "walkthrough": [
+    "For a/b=2, b/c=3, the structure joins all three variables in one component.",
+    "Their representative-relative ratios satisfy (a/root)/(c/root)=6, so a/c=6; any unknown variable gives -1."
+  ],
+  "correctness": "The invariant weight[x]=x/parent[x] makes path products equal x/root. Union sets the root-to-root ratio to satisfy the new equation, preserving every existing ratio. Thus two connected variables have quotient (a/root)/(b/root), while disconnected variables have no implied quotient.",
+  "complexity": {
+    "time": "O((E+Q) α(V)) amortized expected",
+    "space": "O(V)",
+    "notes": "E is equations, Q queries, V distinct variables, and α inverse Ackermann. Dictionary operations are expected constant time. Positive consistent input ratios are assumed; floating-point error accumulates normally."
+  },
+  "pitfalls": [
+    "Unknown x/x is -1, not 1.",
+    "The root attachment direction changes the required ratio formula."
+  ],
+  "variations": [
+    {
+      "name": "Online equation/query stream",
+      "description": "Process operations (kind,left,right,value), where kind is add or query and query ignores value; return only query answers. Uses original RatioUnionFind.",
+      "intuition": "Union-find naturally supports incremental insertions without rebuilding a graph search index.",
+      "time": "O(k α(V)) amortized expected",
+      "space": "O(V+Q) including query output",
+      "code": "def online_ratios(operations: list[tuple[str, str, str, float]]) -> list[float]:\n    \"\"\"Process operations (kind,left,right,value), where kind is add or query and query ignores value; return only query answers. Uses original RatioUnionFind.\"\"\"\n    ratios = RatioUnionFind()\n    result = []\n    for kind, left, right, value in operations:\n        if kind == 'add':\n            ratios.add_equation(left, right, value)\n        elif kind == 'query':\n            result.append(ratios.ratio(left, right))\n        else:\n            raise ValueError('unsupported operation')\n    return result\n",
+      "example": "add a/b=2, query a/b, query a/c returns [2,-1].",
+      "codeCpp": "#include <stdexcept>\n#include <string>\n#include <tuple>\n#include <vector>\n\nstd::vector<double> online_ratios(\n    const std::vector<std::tuple<std::string, std::string, std::string, double>>& operations) {\n    RatioUnionFind ratios;\n    std::vector<double> result;\n    for (const auto& [kind, left, right, value] : operations) {\n        if (kind == \"add\")\n            ratios.add_equation(left, right, value);\n        else if (kind == \"query\")\n            result.push_back(ratios.ratio(left, right));\n        else\n            throw std::invalid_argument(\"unsupported operation\");\n    }\n    return result;\n}\n",
+      "cppNotes": "K is stream operation count, Q query count, V names and L maximum name length. Owned strings and name hashing add the L factor; result stores Q doubles.",
+      "codeExplanation": [
+        "online_ratios keeps one RatioUnionFind alive for the whole stream, allowing later equations to affect later queries.",
+        "An add operation changes connectivity and weighted parent ratios; a query reads the current ratio and appends only that answer. Its numeric value field is deliberately ignored.",
+        "Reject unsupported operation kinds rather than silently skipping them. Earlier answers are final snapshots, so a later add does not retroactively replace an earlier unknown result."
+      ],
+      "trace": {
+        "input": "operations=[query(a,b), add(a,b,2), query(a,b)]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "query(a,b) before additions",
+            "Variables unknown; result=[-1]"
+          ],
+          [
+            "add(a,b,2)",
+            "Union components with b/a=0.5; result unchanged"
+          ],
+          [
+            "query(a,b) after addition",
+            "Ratio is2; append it, result=[-1,2]"
+          ]
+        ],
+        "output": "Return [-1,2]."
+      },
+      "walkthrough": [
+        "query(a,b) before additions: Variables unknown; result=[-1]",
+        "add(a,b,2): Union components with b/a=0.5; result unchanged",
+        "query(a,b) after addition: Ratio is2; append it, result=[-1,2]",
+        "Return [-1,2]."
+      ],
+      "complexityCpp": {
+        "time": "O(K L alpha(V)) amortized expected",
+        "space": "O(VL+Q)",
+        "notes": "K is stream operation count, Q query count, V names and L maximum name length. Owned strings and name hashing add the L factor; result stores Q doubles."
+      }
+    },
+    {
+      "name": "Detect contradictory equations",
+      "description": "Return false if a positive finite equation contradicts an already connected ratio, using a finite nonnegative relative tolerance. Every self-equation x/x must agree with 1, even when x has not appeared before. Uses original RatioUnionFind.",
+      "intuition": "Before union, a known quotient is a consistency constraint; compare it to the proposed value.",
+      "time": "O(E α(V)) amortized expected",
+      "space": "O(V)",
+      "code": "from math import isclose, isfinite\n\ndef consistent_equations(equations: list[list[str]], values: list[float], tolerance: float = 1e-9) -> bool:\n    \"\"\"Check positive finite equations using relative tolerance and original RatioUnionFind.\"\"\"\n    if tolerance < 0 or not isfinite(tolerance):\n        raise ValueError(\"tolerance must be finite and nonnegative\")\n    ratios = RatioUnionFind()\n    for (left, right), value in zip(equations, values):\n        if left == right and not isclose(value, 1.0, rel_tol=tolerance, abs_tol=0.0):\n            return False\n        known = ratios.ratio(left, right)\n        if known != -1.0 and not isclose(known, value, rel_tol=tolerance, abs_tol=0.0):\n            return False\n        ratios.add_equation(left, right, value)\n    return True\n",
+      "example": "a/b=2, b/c=3, a/c=5 is inconsistent.",
+      "codeCpp": "#include <algorithm>\n#include <cmath>\n#include <stdexcept>\n#include <string>\n#include <tuple>\n#include <vector>\n\nbool equations_consistent(\n    const std::vector<std::tuple<std::string, std::string, double>>& equations,\n    double tolerance = 1e-9) {\n    if (tolerance < 0 || !std::isfinite(tolerance)) {\n        throw std::invalid_argument(\"tolerance must be finite and nonnegative\");\n    }\n    RatioUnionFind ratios;\n    const auto disagree = [tolerance](double first, double second) {\n        return std::abs(first - second) > tolerance * std::max(std::abs(first), std::abs(second));\n    };\n    for (const auto& [left, right, value] : equations) {\n        if (left == right && disagree(value, 1.0)) {\n            return false;\n        }\n        const double existing = ratios.ratio(left, right);\n        if (existing != -1.0 && disagree(existing, value)) {\n            return false;\n        }\n        ratios.add_equation(left, right, value);\n    }\n    return true;\n}\n",
+      "cppNotes": "E is equation count, V names and L maximum name length. Check implied connected ratios before union using relative tolerance; positive finite ratios and nonnegative tolerance are assumed.",
+      "codeExplanation": [
+        "First check self-equations directly against 1: x/x is mathematically 1 even before x has been inserted into RatioUnionFind. Only a pair of distinct, disconnected names can have an unknown ratio without imposing a consistency restriction.",
+        "The disagree helper compares abs(first-second) with tolerance*max(abs(first),abs(second)). This is relative tolerance with no absolute floor, so very small positive ratios are checked proportionally too.",
+        "Reject a contradiction before add_equation changes connectivity. Otherwise insert the accepted equation; connected equations preserve the already implied ratio and disconnected names are joined."
+      ],
+      "trace": {
+        "input": "equations=[a/b=2,b/c=3,a/c=7]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "accept a/b=2",
+            "No earlier connection; create weighted component"
+          ],
+          [
+            "accept b/c=3",
+            "Merge c; now a/c is6"
+          ],
+          [
+            "check a/c=7",
+            "Existing6 differs by1, exceeding1e-9*7; reject"
+          ]
+        ],
+        "output": "Return false; replacing7 with6 would return true."
+      },
+      "walkthrough": [
+        "accept a/b=2: No earlier connection; create weighted component",
+        "accept b/c=3: Merge c; now a/c is6",
+        "check a/c=7: Existing6 differs by1, exceeding1e-9*7; reject",
+        "Return false; replacing7 with6 would return true."
+      ],
+      "complexityCpp": {
+        "time": "O(E L alpha(V)) amortized expected",
+        "space": "O(VL)",
+        "notes": "E is equation count, V names and L maximum name length. Check implied connected ratios before union using relative tolerance; positive finite ratios and nonnegative tolerance are assumed."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random consistent equation trees are checked against all pairwise latent ratios. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "RatioUnionFind stores weight[x]=x/parent[x], with root weight one. find walks parent links then compresses the saved path from rootward to leafward, multiplying old edge weights into node/root ratios.",
+    "add_equation compares component sizes. If left_root attaches under right_root, its weight is value*right_ratio/left_ratio; reversing the attachment uses the reciprocal relationship left_ratio/(value*right_ratio). These equations preserve left/right=value.",
+    "ratio first rejects unknown names, then finds roots. Equal roots allow left_ratio/right_ratio; unequal roots return -1. calcEquation constructs the sets once and appends query answers in the original order."
+  ],
+  "trace": {
+    "input": "equations a/b=2, b/c=3; queries a/c, b/a, x/x",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "add a/b=2, equal sizes",
+        "Attach b under a with weight[b]=1/2; size[a]=2"
+      ],
+      [
+        "add b/c=3",
+        "b/a=1/2, c/c=1; attach c under a, weight[c]=(1/2)/3=1/6"
+      ],
+      [
+        "query a/c, b/a",
+        "(1)/(1/6)=6 and(1/2)/1=0.5"
+      ],
+      [
+        "query x/x",
+        "x unknown, so return -1 despite equal query names"
+      ]
+    ],
+    "output": "Return [6,0.5,-1]."
+  },
+  "complexityCpp": {
+    "time": "O((E+Q)L alpha(V)) amortized expected",
+    "space": "O(VL+Q) including output",
+    "notes": "E is equation count, Q query count, V distinct names, L maximum name length. Weighted union by size plus compression gives inverse-Ackermann amortized pointer work; string hashing, copies and root-name comparisons add O(L) per step. Storage includes O(VL) owned name strings and O(Q) output doubles. Ratios are finite positive and consistent under ordinary floating-point tolerance."
+  },
+  "cppNotes": "E is equation count, Q query count, V distinct names, L maximum name length. Weighted union by size plus compression gives inverse-Ackermann amortized pointer work; string hashing, copies and root-name comparisons add O(L) per step. Storage includes O(VL) owned name strings and O(Q) output doubles. Ratios are finite positive and consistent under ordinary floating-point tolerance."
+}

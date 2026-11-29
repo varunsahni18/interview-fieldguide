@@ -1,0 +1,181 @@
+{
+  "slug": "integer-to-roman",
+  "pattern": "Greedy numeral tokens",
+  "summary": "Treat subtractive spellings as ordinary descending denomination tokens.",
+  "intuition": [
+    "Roman notation is easiest to generate with the six subtractive tokens included alongside M,D,C,L,X,V,I. Then 900 is simply CM rather than nine Cs.",
+    "For each token from largest to smallest, emit as many as fit and continue with the remainder. Quotient/remainder operations handle each decimal place without repeated subtraction."
+  ],
+  "approaches": [
+    {
+      "name": "Digit-place lookup tables",
+      "description": "Precompute every possible spelling for thousands, hundreds, tens and ones, then concatenate the four selected strings. This is already optimal for the fixed 1..3999 domain.",
+      "time": "O(1) in the bounded domain; O(L) output work",
+      "space": "O(L) output plus fixed tables"
+    },
+    {
+      "name": "Descending token emission",
+      "description": "Use the 13 standard/subtractive tokens in descending order and divmod the remaining integer by each token’s value. This gives a small transparent implementation without large spelling tables.",
+      "time": "O(L) output work",
+      "space": "O(L) output"
+    }
+  ],
+  "walkthrough": [
+    "For 1994, emit M and leave 994; emit CM and leave 94.",
+    "Emit XC and leave 4, then IV. Joining produces MCMXCIV."
+  ],
+  "correctness": "Roman canonical form independently encodes each decimal digit: 0..3 repetitions, 4 as one-before-five, 5..8 as five-plus-repetitions, and 9 as one-before-ten. The descending token list implements exactly these digit cases, always consuming the largest permissible standard form before moving to a lower place. The emitted tokens sum to the input and have the unique canonical spelling.",
+  "complexity": {
+    "time": "O(L)",
+    "space": "O(L) output",
+    "notes": "L is result length. With the original range 1..3999 both time and space are bounded constants; O(L) makes actual string-construction work explicit."
+  },
+  "pitfalls": [
+    "Use subtractive tokens for 4,9,40,90,400,900.",
+    "Do not apply ordinary coin-change greedy reasoning to arbitrary denominations; correctness here follows Roman digit grammar."
+  ],
+  "variations": [
+    {
+      "name": "Additive Roman notation",
+      "description": "Encode 1..3999 without subtractive notation; 4 becomes IIII and 9 becomes VIIII.",
+      "intuition": "Remove subtractive denominations from the token list. Quotients then produce the additive grammar directly.",
+      "time": "O(L)",
+      "space": "O(L) output",
+      "code": "def additive_roman(number: int) -> str:\n    \"\"\"Encode using only additive symbols, with no subtractive pairs.\"\"\"\n    if not 1 <= number <= 3999:\n        raise ValueError('number must be in 1..3999')\n    parts = []\n    for value, token in ((1000, 'M'), (500, 'D'), (100, 'C'), (50, 'L'), (10, 'X'), (5, 'V'), (1, 'I')):\n        count, number = divmod(number, value)\n        parts.append(token * count)\n    return ''.join(parts)\n",
+      "example": "9 gives VIIII and 44 gives XXXXIIII.",
+      "codeCpp": "#include <array>\n#include <cstddef>\n#include <stdexcept>\n#include <string>\n#include <utility>\n\nstd::string additive_roman(int number) {\n    if (number < 1 || number > 3999)\n        throw std::invalid_argument(\"number must be in 1..3999\");\n    const std::array<std::pair<int, char>, 7> tokens{\n        {{1000, 'M'}, {500, 'D'}, {100, 'C'}, {50, 'L'}, {10, 'X'}, {5, 'V'}, {1, 'I'}}};\n    std::string result;\n    for (auto [value, token] : tokens) {\n        result.append(static_cast<std::size_t>(number / value), token);\n        number %= value;\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "additive_roman retains only the seven single-letter tokens, so values like 4 and 9 are represented by repeated ones rather than subtractive pairs.",
+        "result.append(number/value,token) writes each repeated symbol group in one operation; number%=value removes it.",
+        "Descending units still preserve an additive descending representation, but its longer repeated groups are intentional under the changed notation."
+      ],
+      "trace": {
+        "input": "number=44",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "tokens M,D,C,L",
+            "None fits 44",
+            "result=\"\",number=44"
+          ],
+          [
+            "token X=10",
+            "Append four X characters",
+            "result=\"XXXX\",number=4"
+          ],
+          [
+            "tokens V,I",
+            "V does not fit; append four I characters",
+            "result=\"XXXXIIII\",number=0"
+          ]
+        ],
+        "output": "XXXXIIII"
+      },
+      "walkthrough": [
+        "tokens M,D,C,L. None fits 44 result=\"\",number=44",
+        "token X=10. Append four X characters result=\"XXXX\",number=4",
+        "tokens V,I. V does not fit; append four I characters result=\"XXXXIIII\",number=0"
+      ],
+      "complexityCpp": {
+        "time": "O(L)",
+        "space": "O(L) output",
+        "notes": "L is additive encoding length. Input remains 1..3999, but subtraction-free representations can exceed canonical length."
+      },
+      "cppNotes": "L is additive encoding length. Input remains 1..3999, but subtraction-free representations can exceed canonical length."
+    },
+    {
+      "name": "Parenthesized thousands",
+      "description": "Encode any positive integer using a defined extension: (X) means 10000 and parentheses multiply their content by 1000 recursively. The remainder below 1000 uses ordinary canonical notation. Uses the original Solution encoder.",
+      "intuition": "Split number into thousands and remainder repeatedly. Each enclosing pair represents a power of 1000, so huge values need logarithmically many levels rather than thousands of Ms. This is an explicit custom notation, not an asserted universal Roman standard.",
+      "time": "O(L + log₁₀₀₀ N)",
+      "space": "O(L + log₁₀₀₀ N)",
+      "code": "def extended_roman(number: int) -> str:\n    \"\"\"Encode positive integers with recursively parenthesized thousands.\"\"\"\n    if number <= 0:\n        raise ValueError('number must be positive')\n    remainders = []\n    while number > 3999:\n        number, remainder = divmod(number, 1000)\n        remainders.append(remainder)\n    parts = ['(' * len(remainders), Solution().intToRoman(number)]\n    for remainder in reversed(remainders):\n        parts.append(')')\n        if remainder:\n            parts.append(Solution().intToRoman(remainder))\n    return ''.join(parts)\n",
+      "example": "4009 gives (IV)IX and 4000000 gives ((IV)); L is encoded length.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\n// Reuses the original encoder; C++ input is a positive uint64_t integer.\nstd::string extended_roman(std::uint64_t number) {\n    if (number == 0)\n        throw std::invalid_argument(\"number must be positive\");\n    std::vector<int> remainders;\n    while (number > 3999) {\n        remainders.push_back(static_cast<int>(number % 1000));\n        number /= 1000;\n    }\n    std::string result(remainders.size(), '(');\n    result += Solution{}.intToRoman(static_cast<int>(number));\n    for (auto iterator = remainders.rbegin(); iterator != remainders.rend(); ++iterator) {\n        result += ')';\n        if (*iterator)\n            result += Solution{}.intToRoman(*iterator);\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "While number exceeds 3999, save its remainder modulo 1000 and divide by 1000. Each saved level means one enclosing pair of parentheses.",
+        "Begin result with one opening parenthesis per saved level, then encode the remaining top group using Solution.intToRoman.",
+        "Walk remainders backward, closing one level and appending its nonzero standard remainder. This reconstructs each base-1000 level without recursive string concatenation; uint64_t bounds the C++ input."
+      ],
+      "trace": {
+        "input": "number=4000009",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "number=4000009",
+            "Save remainder 9; divide to 4000",
+            "remainders=[9]"
+          ],
+          [
+            "number=4000",
+            "Save remainder 0; divide to 4",
+            "remainders=[9,0]; result starts \"((IV\""
+          ],
+          [
+            "unwind 0, then 9",
+            "Close inner level; close outer and encode IX",
+            "result=\"((IV))IX\""
+          ]
+        ],
+        "output": "((IV))IX"
+      },
+      "walkthrough": [
+        "number=4000009. Save remainder 9; divide to 4000 remainders=[9]",
+        "number=4000. Save remainder 0; divide to 4 remainders=[9,0]; result starts \"((IV\"",
+        "unwind 0, then 9. Close inner level; close outer and encode IX result=\"((IV))IX\""
+      ],
+      "complexityCpp": {
+        "time": "O(L+d)",
+        "space": "O(L+d)",
+        "notes": "d is number of base-1000 levels and L output length. C++ input is positive uint64_t, unlike Python unbounded ints; saved remainders avoid recursive string rebuilding."
+      },
+      "cppNotes": "d is number of base-1000 levels and L output length. C++ input is positive uint64_t, unlike Python unbounded ints; saved remainders avoid recursive string rebuilding."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "L is encoded length. The original 1..3999 input range bounds L by 15; 13 token denominations are constant state.",
+  "codeExplanation": [
+    "Reject num outside 1..3999. tokens enumerates standard values descending, including CM,CD,XC,XL,IX,IV so canonical subtraction is built into the available units.",
+    "For each token, repetitions=num/value gives how many copies fit and num%=value removes their contribution.",
+    "Append repetitions copies and continue with smaller units. Since all larger place groups are settled first, the result respects canonical thousands/hundreds/tens/ones order."
+  ],
+  "trace": {
+    "input": "num=1994",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "(1000,\"M\"), then (900,\"CM\")",
+        "Append M, then CM",
+        "result=\"MCM\",num=94"
+      ],
+      [
+        "(90,\"XC\")",
+        "Append XC",
+        "result=\"MCMXC\",num=4"
+      ],
+      [
+        "(4,\"IV\")",
+        "Append IV; remainder zero",
+        "result=\"MCMXCIV\""
+      ]
+    ],
+    "output": "MCMXCIV"
+  },
+  "complexityCpp": {
+    "time": "O(L)",
+    "space": "O(L) output",
+    "notes": "L is encoded length. The original 1..3999 input range bounds L by 15; 13 token denominations are constant state."
+  }
+}

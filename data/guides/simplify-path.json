@@ -1,0 +1,180 @@
+{
+  "slug": "simplify-path",
+  "pattern": "Stack of path components",
+  "summary": "Interpret components rather than treating dots as arbitrary characters.",
+  "intuition": [
+    "Consecutive slashes delimit empty components that disappear.",
+    "Only the entire component .. removes a directory; names such as ... remain ordinary names."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated textual rewrites",
+      "description": "Repeatedly locate slash/dot patterns and rebuild the path. Each replacement can shift the remaining characters and requires careful component boundaries.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Component stack",
+      "description": "Split on slash, ignore empty and dot components, pop for dot-dot when possible, and join retained names after one leading slash.",
+      "time": "O(n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For /a/./b/../../c/, keep a then b.",
+    "The first .. removes b and the second removes a; c remains, giving /c."
+  ],
+  "correctness": "The stack is the canonical absolute path for every processed component prefix. Each rule preserves that interpretation, and joining the final stack introduces neither duplicate slashes nor reducible dot components.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is the input length. Splitting, retained component strings and the output all require linear storage. This is lexical normalization, not filesystem symlink resolution."
+  },
+  "pitfalls": [
+    "An absolute path cannot move above root.",
+    "Do not collapse ... or directory names containing dots."
+  ],
+  "variations": [
+    {
+      "name": "Preserve relative parents",
+      "description": "Normalize either absolute or relative Unix paths; unresolved leading .. must remain in a relative path.",
+      "intuition": "A relative parent cannot be discarded unless a real preceding directory is available.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def normalize_relative(path: str) -> str:\n    \"\"\"Normalize either absolute or relative Unix paths; unresolved leading .. must remain in a relative path.\"\"\"\n    absolute = path.startswith('/')\n    parts = []\n    for part in path.split('/'):\n        if part in ('', '.'):\n            continue\n        if part == '..':\n            if parts and parts[-1] != '..':\n                parts.pop()\n            elif not absolute:\n                parts.append(part)\n        else:\n            parts.append(part)\n    result = ('/' if absolute else '') + '/'.join(parts)\n    return result or ('/' if absolute else '.')\n",
+      "example": "../../a/../b gives ../../b.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::string normalize_relative(const std::string& path) {\n    bool absolute = !path.empty() && path.front() == '/';\n    std::vector<std::string> parts;\n    for (std::size_t start = 0; start <= path.size();) {\n        auto end = path.find('/', start);\n        if (end == std::string::npos)\n            end = path.size();\n        auto part = path.substr(start, end - start);\n        if (part == \"..\") {\n            if (!parts.empty() && parts.back() != \"..\")\n                parts.pop_back();\n            else if (!absolute)\n                parts.push_back(part);\n        } else if (!part.empty() && part != \".\")\n            parts.push_back(std::move(part));\n        if (end == path.size())\n            break;\n        start = end + 1;\n    }\n    std::string result = absolute ? \"/\" : \"\";\n    for (const auto& part : parts) {\n        if (!result.empty() && result.back() != '/')\n            result += '/';\n        result += part;\n    }\n    return result.empty() ? \".\" : result;\n}\n",
+      "cppNotes": "n is path length. Parts and final output store at most O(n) characters; unresolved parents survive only for relative paths.",
+      "codeExplanation": [
+        "absolute remembers whether traversal is anchored at /. The component scanner uses the same lexical rules, but a relative path can retain unresolved parent components.",
+        "When part is .., pop a preceding normal name. If no such name exists and the path is relative, append ..; never cancel one unresolved parent with another.",
+        "Join parts with exactly one slash between components. Empty relative output becomes ., while absolute output keeps its root slash."
+      ],
+      "trace": {
+        "input": "path=\"../../a/../b\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "first two .. components",
+            "No normal name to cancel; parts=[..,..]"
+          ],
+          [
+            "component a",
+            "parts=[..,..,a]"
+          ],
+          [
+            "component ..",
+            "Cancel a; parts=[..,..]"
+          ],
+          [
+            "component b",
+            "parts=[..,..,b]; finish ../../b"
+          ]
+        ],
+        "output": "Return ../../b; the two unresolved parent moves are preserved."
+      },
+      "walkthrough": [
+        "first two .. components: No normal name to cancel; parts=[..,..]",
+        "component a: parts=[..,..,a]",
+        "component ..: Cancel a; parts=[..,..]",
+        "component b: parts=[..,..,b]; finish ../../b",
+        "Return ../../b; the two unresolved parent moves are preserved."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is path length. Parts and final output store at most O(n) characters; unresolved parents survive only for relative paths."
+      }
+    },
+    {
+      "name": "Resolve against a working directory",
+      "description": "Resolve a relative path against an absolute current directory; absolute input replaces the current directory. Uses the original Solution class.",
+      "intuition": "Join first, then reuse the canonical absolute-path rules.",
+      "time": "O(n+m)",
+      "space": "O(n+m)",
+      "code": "def resolve_path(current: str, path: str) -> str:\n    \"\"\"Resolve a relative path against an absolute current directory; absolute input replaces the current directory. Uses the original Solution class.\"\"\"\n    if not current.startswith('/'):\n        raise ValueError('current directory must be absolute')\n    combined = path if path.startswith('/') else current + '/' + path\n    return Solution().simplifyPath(combined)\n",
+      "example": "current /a/b and ../c gives /a/c.",
+      "codeCpp": "#include <stdexcept>\n#include <string>\n\nstd::string resolve_path(const std::string& current, const std::string& path) {\n    if (current.empty() || current.front() != '/')\n        throw std::invalid_argument(\"current directory must be absolute\");\n    return Solution().simplifyPath(!path.empty() && path.front() == '/' ? path\n                                                                        : current + '/' + path);\n}\n",
+      "cppNotes": "n,m are working-directory and target lengths. Concatenation plus normalization may store O(n+m) characters, including the returned absolute path.",
+      "codeExplanation": [
+        "Validate current as an absolute working directory so a relative target has a known root.",
+        "If path already begins with /, it replaces the working directory. Otherwise current + slash + path forms one absolute lexical path.",
+        "Pass the combined string to Solution().simplifyPath so parent cancellation happens after concatenation; normalizing ../c first as an absolute path would lose its meaning."
+      ],
+      "trace": {
+        "input": "current=\"/a/b\", path=\"../c\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "current=/a/b",
+            "Absolute-directory validation succeeds"
+          ],
+          [
+            "path=../c",
+            "It is relative; combine to /a/b/../c"
+          ],
+          [
+            "simplifyPath sees a,b,..,c",
+            "Pop b, append c; directories=[a,c]"
+          ]
+        ],
+        "output": "Return /a/c."
+      },
+      "walkthrough": [
+        "current=/a/b: Absolute-directory validation succeeds",
+        "path=../c: It is relative; combine to /a/b/../c",
+        "simplifyPath sees a,b,..,c: Pop b, append c; directories=[a,c]",
+        "Return /a/c."
+      ],
+      "complexityCpp": {
+        "time": "O(n+m)",
+        "space": "O(n+m)",
+        "notes": "n,m are working-directory and target lengths. Concatenation plus normalization may store O(n+m) characters, including the returned absolute path."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "The start/end scan separates slash-delimited components without interpreting names such as ... as parent navigation. Empty components and a single dot have no effect.",
+    "directories is the canonical stack of names beneath the root. A double dot pops one name when available; at an absolute root it is ignored rather than retained.",
+    "Join surviving components with a leading slash. An empty result becomes /, so repeated separators and root-directed parents still produce a valid absolute canonical path."
+  ],
+  "trace": {
+    "input": "path=\"/a/./b/../../c/\"",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "components a, ., b",
+        "directories=[a,b]; dot is ignored"
+      ],
+      [
+        "first ..",
+        "Pop b; directories=[a]"
+      ],
+      [
+        "second ..",
+        "Pop a; directories=[]"
+      ],
+      [
+        "component c, then trailing empty component",
+        "directories=[c]; assemble /c"
+      ]
+    ],
+    "output": "Return /c."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is path length. Component strings, directory stack and assembled output use O(n) total space. This performs lexical normalization, with no filesystem or symlink access."
+  },
+  "cppNotes": "n is path length. Component strings, directory stack and assembled output use O(n) total space. This performs lexical normalization, with no filesystem or symlink access."
+}

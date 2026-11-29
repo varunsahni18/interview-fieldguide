@@ -1,0 +1,181 @@
+{
+  "slug": "sort-list",
+  "pattern": "Bottom-up linked-list merge sort",
+  "summary": "Use stable merging on runs of doubling length to sort nodes with constant pointer workspace and no recursion.",
+  "intuition": [
+    "Linked lists support sequential merges well, but random-access partitioning poorly.",
+    "A recursive merge sort uses O(log n) call frames; bottom-up run lengths 1,2,4,… remove those frames and satisfy the constant auxiliary-space follow-up."
+  ],
+  "approaches": [
+    {
+      "name": "Insertion sort",
+      "description": "Detach each node and scan a growing sorted prefix from its head for the insertion point. An ascending input requires increasingly long scans when no tail shortcut is retained, giving quadratic comparisons.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Iterative run merging",
+      "description": "Measure the list, split runs of the current width, merge adjacent pairs by relinking existing nodes, and double the width until it covers the list.",
+      "time": "O(n log n)",
+      "space": "O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For 4→2→1→3, width 1 merges (4,2) into 2→4 and (1,3) into 1→3.",
+    "Width 2 merges those runs into 1→2→3→4; no array of values or recursive frames is used."
+  ],
+  "correctness": "Initially every one-node run is sorted. Merging two sorted runs produces a sorted concatenation containing exactly their nodes. Thus each pass establishes sorted runs of twice the previous width. Once width≥n the entire list is one sorted run, and pointer relinking preserves every node exactly once.",
+  "complexity": {
+    "time": "O(n log n)",
+    "space": "O(1) auxiliary",
+    "notes": "The returned list reuses input nodes, so no O(n) output-node allocation occurs. Each pass scans each node a constant number of times. Dummy nodes and pointers have constant live size."
+  },
+  "pitfalls": [
+    "Terminate both split runs; a leftover next link can create cycles during merging.",
+    "Prefer the left node on equal values to preserve stability."
+  ],
+  "variations": [
+    {
+      "name": "Preserve the input list",
+      "description": "Return a sorted deep copy of an acyclic list, leaving all original links unchanged. Uses original ListNode and Solution.",
+      "intuition": "Copy once, then run the pointer-based sort on the copy; persistence costs linear output space.",
+      "time": "O(n log n)",
+      "space": "O(n) new output nodes; O(1) sort workspace",
+      "code": "from __future__ import annotations\n\ndef sorted_copy(head: ListNode | None) -> ListNode | None:\n    \"\"\"Copy before sorting so the caller retains its original chain.\"\"\"\n    dummy = ListNode()\n    tail = dummy\n    while head:\n        tail.next = ListNode(head.val)\n        tail = tail.next\n        head = head.next\n    return Solution().sortList(dummy.next)\n",
+      "example": "3→1 returns a new 1→3 while the original still begins with 3.",
+      "codeCpp": "\nListNode* sorted_copy(const ListNode* head) {\n    ListNode dummy;\n    auto* tail = &dummy;\n    while (head) {\n        tail->next = new ListNode(head->val);\n        tail = tail->next;\n        head = head->next;\n    }\n    return Solution{}.sortList(dummy.next);\n}\n",
+      "cppNotes": "n is list length. Cloning creates n caller-owned output nodes and leaves all original links unchanged.",
+      "codeExplanation": [
+        "sorted_copy walks head read-only and appends freshly allocated nodes behind dummy, preserving every original link.",
+        "tail always points to the final copied node, so cloning each value costs constant time.",
+        "The original bottom-up sort is then applied only to dummy.next. The returned sorted copy belongs to the caller and shares no nodes with the input."
+      ],
+      "trace": {
+        "input": "head=3->1",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Read value 3",
+            "Allocate new ListNode(3)",
+            "Copied chain=3; original=3->1"
+          ],
+          [
+            "Read value 1",
+            "Append new ListNode(1)",
+            "Copied chain=3->1; original unchanged"
+          ],
+          [
+            "Sort clone",
+            "sortList merges singleton runs",
+            "Return new 1->3; original stays 3->1"
+          ]
+        ],
+        "output": "New chain 1->3"
+      },
+      "walkthrough": [
+        "Read value 3; Allocate new ListNode(3); Copied chain=3; original=3->1.",
+        "Read value 1; Append new ListNode(1); Copied chain=3->1; original unchanged.",
+        "Sort clone; sortList merges singleton runs; Return new 1->3; original stays 3->1."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n) output plus O(1) sorting workspace",
+        "notes": "n is list length. Cloning creates n caller-owned output nodes and leaves all original links unchanged."
+      }
+    },
+    {
+      "name": "Only three distinct values",
+      "description": "Sort a list whose values are 0,1,2, relinking nodes stably. Uses original ListNode.",
+      "intuition": "Append each node to one of three stable buckets, then connect buckets in value order; no comparison sort is needed.",
+      "time": "O(n)",
+      "space": "O(1) auxiliary; reuses nodes",
+      "code": "from __future__ import annotations\n\ndef sort_three_values(head: ListNode | None) -> ListNode | None:\n    \"\"\"Stable bucket sort under the explicit 0/1/2 value contract.\"\"\"\n    dummies = [ListNode() for _ in range(3)]\n    tails = dummies.copy()\n    while head:\n        following = head.next\n        head.next = None\n        tails[head.val].next = head\n        tails[head.val] = head\n        head = following\n    result = ListNode()\n    tail = result\n    for dummy, bucket_tail in zip(dummies, tails):\n        if dummy.next:\n            tail.next = dummy.next\n            tail = bucket_tail\n    return result.next\n",
+      "example": "2→0→1 becomes 0→1→2.",
+      "codeCpp": "#include <array>\n#include <cstddef>\n\nListNode* sort_three_values(ListNode* head) {\n    std::array<ListNode, 3> dummies;\n    std::array<ListNode*, 3> tails{{&dummies[0], &dummies[1], &dummies[2]}};\n    while (head) {\n        auto* following = head->next;\n        head->next = nullptr;\n        tails[head->val]->next = head;\n        tails[head->val] = head;\n        head = following;\n    }\n    ListNode result;\n    auto* tail = &result;\n    for (std::size_t index = 0; index < dummies.size(); ++index)\n        if (dummies[index].next) {\n            tail->next = dummies[index].next;\n            tail = tails[index];\n        }\n    return result.next;\n}\n",
+      "cppNotes": "n is list length with values only 0,1,2. Three dummy nodes and tails suffice; all output nodes are reused.",
+      "codeExplanation": [
+        "The 0/1/2 value contract permits three stable buckets, represented by dummies and tails.",
+        "following saves the unread suffix before head->next is cleared; the node is appended to its value bucket without allocating output nodes.",
+        "Concatenating nonempty buckets in increasing index order sorts the chain. Clearing old next links prevents leftover input links from creating cycles."
+      ],
+      "trace": {
+        "input": "head=2->0->1",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "head value=2",
+            "Detach node and append to bucket 2",
+            "Buckets: [],[],[2]"
+          ],
+          [
+            "head values=0 then 1",
+            "Detach and append to their buckets",
+            "Buckets: [0],[1],[2]"
+          ],
+          [
+            "Concatenate buckets",
+            "Link tails in order 0,1,2",
+            "Return 0->1->2; final next=nullptr"
+          ]
+        ],
+        "output": "0->1->2"
+      },
+      "walkthrough": [
+        "head value=2; Detach node and append to bucket 2; Buckets: [],[],[2].",
+        "head values=0 then 1; Detach and append to their buckets; Buckets: [0],[1],[2].",
+        "Concatenate buckets; Link tails in order 0,1,2; Return 0->1->2; final next=nullptr."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1) auxiliary",
+        "notes": "n is list length with values only 0,1,2. Three dummy nodes and tails suffice; all output nodes are reused."
+      }
+    }
+  ],
+  "testNotes": "Checks empty, singleton and unsorted chains. Seeded random tests compare with Python sorting, verify every node identity is retained and detect cycles. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is list length. Bottom-up width-doubling merge sort relinks existing nodes and avoids recursive stack growth.",
+  "codeExplanation": [
+    "length determines the number of width-doubling merge passes. split cuts a chain after at most width nodes, returning the following run.",
+    "Each pass merges adjacent sorted left and right runs into dummy.next. Choosing left on equal values preserves stability and uses existing nodes.",
+    "tail follows the merged chain; current remembers the next pair before links change. Doubling width eventually sorts the whole list using a fixed number of pointers."
+  ],
+  "trace": {
+    "input": "head=4->2->1",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "width=1",
+        "split isolates [4] and [2]; merge them",
+        "List becomes 2->4->1; final [1] run unchanged"
+      ],
+      [
+        "width=2",
+        "split gives left=2->4 and right=1",
+        "Merge selects 1, then 2, then 4"
+      ],
+      [
+        "Finish pass",
+        "tail ends at 4; no current run remains",
+        "width doubles beyond length; return 1->2->4"
+      ]
+    ],
+    "output": "1->2->4, same nodes"
+  },
+  "complexityCpp": {
+    "time": "O(n log(n+1))",
+    "space": "O(1) auxiliary",
+    "notes": "n is list length. Bottom-up width-doubling merge sort relinks existing nodes and avoids recursive stack growth."
+  }
+}

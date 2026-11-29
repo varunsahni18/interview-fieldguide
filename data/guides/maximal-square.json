@@ -1,0 +1,181 @@
+{
+  "slug": "maximal-square",
+  "pattern": "Largest ending square DP",
+  "summary": "The largest all-one square ending at a cell is limited jointly by its upper, left and upper-left neighbors.",
+  "intuition": [
+    "A one-valued cell alone forms a square of side one. Growing it requires all three adjacent ending squares to support the added row and column.",
+    "The minimum of the three neighboring side lengths is the bottleneck. One rolling row plus a saved diagonal provides exactly those values."
+  ],
+  "approaches": [
+    {
+      "name": "Try every square",
+      "description": "For every top-left corner and side length, scan all cells in the square to test whether they are ones. This repeatedly rescans overlapping regions.",
+      "time": "O(RC · min(R,C)³) loose upper bound",
+      "space": "O(1)"
+    },
+    {
+      "name": "Rolling square-side recurrence",
+      "description": "For a one cell use 1+min(above,left,diagonal); for a zero use zero. Track the largest side and square it only for the returned area. View the matrix transposed if that makes the rolling dimension shorter; axes swap but the recurrence is unchanged.",
+      "time": "O(RC)",
+      "space": "O(min(R,C))"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,1],[1,1]], first-row side lengths are [1,1].",
+    "At the bottom-right, all three predecessor lengths are one, so its square side becomes two and area becomes four."
+  ],
+  "correctness": "An ending square of side s requires its three neighbor squares to have side at least s-1, so the recurrence is an upper bound. Conversely, those three all-one squares together with the current one cell cover an ending square of side 1+their minimum, proving attainability. Taking the largest ending side covers every possible square.",
+  "complexity": {
+    "time": "O(RC)",
+    "space": "O(min(R,C))",
+    "notes": "R,C are matrix dimensions. The matrix contains string \"0\"/\"1\" values under the official contract. The result is area, while DP entries are side lengths. The input remains unchanged. The implementation scans a virtual transpose when columns outnumber rows, so the working row uses min(R,C) entries without copying the matrix."
+  },
+  "pitfalls": [
+    "Return best_side² rather than best_side.",
+    "Save the old above value as the next diagonal before resetting a zero cell."
+  ],
+  "variations": [
+    {
+      "name": "Count all all-one squares",
+      "description": "Return the number of all-one square occurrences of every size.",
+      "intuition": "An ending cell with maximum side s also ends one square of each side 1..s, so sum all DP side values.",
+      "time": "O(RC)",
+      "space": "O(C)",
+      "code": "from __future__ import annotations\n\ndef count_one_squares(matrix: list[list[int]]) -> int:\n    \"\"\"Count all valid sizes ending at each cell.\"\"\"\n    if not matrix:\n        return 0\n    sides = [0] * (len(matrix[0]) + 1)\n    total = 0\n    for row in matrix:\n        diagonal = 0\n        for col, value in enumerate(row, 1):\n            above = sides[col]\n            sides[col] = 1 + min(above, sides[col - 1], diagonal) if value else 0\n            total += sides[col]\n            diagonal = above\n    return total\n",
+      "example": "A 2×2 all-one matrix contains four unit squares and one larger square, total 5.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t count_one_squares(const std::vector<std::vector<int>>& matrix) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    if (matrix.empty() || matrix[0].empty()) {\n        return 0;\n    }\n    std::vector<int> sides(matrix[0].size() + 1, 0);\n    std::uint64_t total = 0;\n    for (const auto& row : matrix) {\n        int diagonal = 0;\n        for (std::size_t col = 1; col <= row.size(); ++col) {\n            const int above = sides[col];\n            sides[col] = row[col - 1] ? 1 + std::min({above, sides[col - 1], diagonal}) : 0;\n            total = add(total, sides[col]);\n            diagonal = above;\n        }\n    }\n    return total;\n}\n",
+      "codeExplanation": [
+        "sides[col] uses the same above/left/diagonal recurrence as maximalSquare, with integer binary matrix values.",
+        "An ending side length L contributes one square of every side 1..L, so adding L counts all occurrences, not just maximum-size squares.",
+        "diagonal saves the previous-row predecessor and each total addition is checked against uint64_t capacity; empty input returns zero."
+      ],
+      "trace": {
+        "input": "matrix=[[1,1],[1,1]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "First row",
+            "Ending sides1,1 each contribute1",
+            "total=2,sides=[0,1,1]"
+          ],
+          [
+            "Second row,col1",
+            "Ending side1 contributes1",
+            "total=3"
+          ],
+          [
+            "Second row,col2",
+            "Ending side2 contributes two squares",
+            "total=5; return"
+          ]
+        ],
+        "output": "5"
+      },
+      "walkthrough": [
+        "First row; Ending sides1,1 each contribute1; total=2,sides=[0,1,1].",
+        "Second row,col1; Ending side1 contributes1; total=3.",
+        "Second row,col2; Ending side2 contributes two squares; total=5; return."
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(C)",
+        "notes": "R,C are integer binary-matrix dimensions. Rolling side lengths plus checked uint64_t total; each ending side counts all smaller ending squares."
+      },
+      "cppNotes": "R,C are integer binary-matrix dimensions. Rolling side lengths plus checked uint64_t total; each ending side counts all smaller ending squares."
+    },
+    {
+      "name": "Largest all-one rectangle",
+      "description": "Return the maximum area of an all-one rectangle with arbitrary aspect ratio, for a string-valued binary matrix.",
+      "intuition": "Accumulate column heights of consecutive ones and solve the largest histogram rectangle at each row using an increasing index stack.",
+      "time": "O(RC)",
+      "space": "O(C)",
+      "code": "from __future__ import annotations\n\ndef maximal_rectangle(matrix: list[list[str]]) -> int:\n    \"\"\"Reduce each bottom row to a largest-histogram-rectangle problem.\"\"\"\n    if not matrix:\n        return 0\n    heights = [0] * len(matrix[0])\n    best = 0\n    for row in matrix:\n        for col, value in enumerate(row):\n            heights[col] = heights[col] + 1 if value == '1' else 0\n        stack: list[int] = []\n        extended = heights + [0]\n        for index, height in enumerate(extended):\n            while stack and extended[stack[-1]] > height:\n                top = stack.pop()\n                width = index - (stack[-1] if stack else -1) - 1\n                best = max(best, extended[top] * width)\n            stack.append(index)\n    return best\n",
+      "example": "[[1,1,1],[1,1,1]] has rectangle area 6, larger than square area 4.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nlong long maximal_rectangle(const std::vector<std::vector<char>>& matrix) {\n    if (matrix.empty()) {\n        return 0;\n    }\n    std::vector<int> heights(matrix[0].size() + 1, 0);\n    long long best = 0;\n    for (const auto& row : matrix) {\n        for (std::size_t col = 0; col < row.size(); ++col) {\n            heights[col] = row[col] == '1' ? heights[col] + 1 : 0;\n        }\n        std::vector<std::size_t> stack;\n        for (std::size_t index = 0; index < heights.size(); ++index) {\n            while (!stack.empty() && heights[stack.back()] > heights[index]) {\n                const auto top = stack.back();\n                stack.pop_back();\n                const auto width = stack.empty() ? index : index - stack.back() - 1;\n                best = std::max(best, static_cast<long long>(heights[top]) *\n                                          static_cast<long long>(width));\n            }\n            stack.push_back(index);\n        }\n    }\n    return best;\n}\n",
+      "codeExplanation": [
+        "heights tracks consecutive ones ending at the current row, reducing rectangles with that bottom edge to a histogram.",
+        "The monotone index stack holds nondecreasing heights. A shorter bar pops taller bars and computes their maximal span using the new stack top as the left boundary.",
+        "A trailing zero flushes remaining bars each row. long long multiplication computes area before best is updated, and the input matrix is never changed."
+      ],
+      "trace": {
+        "input": "matrix=[[1,1,1],[1,1,1]] (characters)",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "First row",
+            "heights=[1,1,1,0]; sentinel pops equal-height bars in reverse",
+            "Maximum area3"
+          ],
+          [
+            "Second row",
+            "heights=[2,2,2,0]; push indices0,1,2",
+            "stack=[0,1,2]"
+          ],
+          [
+            "Sentinel index3",
+            "Pop widths1,2,3 with height2",
+            "Areas2,4,6; best=6; return"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "First row; heights=[1,1,1,0]; sentinel pops equal-height bars in reverse; Maximum area3.",
+        "Second row; heights=[2,2,2,0]; push indices0,1,2; stack=[0,1,2].",
+        "Sentinel index3; Pop widths1,2,3 with height2; Areas2,4,6; best=6; return."
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(C)",
+        "notes": "R,C are binary character-matrix dimensions. Per-row histogram and monotone stack each use C+1 entries; long long area avoids int multiplication overflow."
+      },
+      "cppNotes": "R,C are binary character-matrix dimensions. Per-row histogram and monotone stack each use C+1 entries; long long area avoids int multiplication overflow."
+    }
+  ],
+  "testNotes": "Checks a square, all-zero/singleton cells and interrupted growth; seeded rectangles are compared with explicit testing of every candidate square. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "A virtual transpose makes sides use min(rows,cols)+1 entries; sides[0]=0 is the left boundary sentinel.",
+    "For a one cell, the largest ending square has side 1+min(above,left,diagonal). A zero resets its side to zero.",
+    "above saves the old rolling state before overwrite, then becomes diagonal for the next cell. bestSide records side length, and the method returns its squared area."
+  ],
+  "trace": {
+    "input": "matrix=[[1,1],[1,1]] (characters)",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "First row",
+        "One cells use zero upper/diagonal boundary",
+        "sides=[0,1,1],bestSide=1"
+      ],
+      [
+        "Second row,position1",
+        "Left boundary prevents a larger square",
+        "sides=[0,1,1]; diagonal becomes old above1"
+      ],
+      [
+        "Second row,position2",
+        "1+min(above1,left1,diagonal1)=2",
+        "bestSide=2; return area4"
+      ]
+    ],
+    "output": "4"
+  },
+  "complexityCpp": {
+    "time": "O(RC)",
+    "space": "O(min(R,C))",
+    "notes": "R,C are binary character-matrix dimensions. Virtual transpose and one diagonal scalar reduce working storage; area fits int for official bounds."
+  },
+  "cppNotes": "R,C are binary character-matrix dimensions. Virtual transpose and one diagonal scalar reduce working storage; area fits int for official bounds."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "valid-anagram",
+  "pattern": "Frequency equality",
+  "summary": "Anagrams have equal multiplicity for every character.",
+  "intuition": [
+    "Reordering changes positions but preserves character counts. Equal sets are not enough because aab and abb contain the same distinct characters with different multiplicities.",
+    "Under the lowercase English-letter constraint, 26 integer counters can represent the complete invariant. Add counts from s and subtract those from t, then require every balance to be zero."
+  ],
+  "approaches": [
+    {
+      "name": "Sort both strings",
+      "description": "Compare sorted character sequences. Sorting yields the same canonical order exactly for anagrams but takes an avoidable logarithmic factor.",
+      "time": "O(n log n+m log m)",
+      "space": "O(n+m)"
+    },
+    {
+      "name": "Fixed alphabet counts",
+      "description": "Reject unequal lengths, then update 26 balances and check all zeroes.",
+      "time": "O(n+m)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For anagram and nagaram, the strings have equal length.",
+    "Every letter added from the first is removed equally by the second, leaving all 26 balances zero; return True."
+  ],
+  "correctness": "The final balance for character c equals count_s(c)-count_t(c). All balances are zero if and only if the multisets of characters are identical. A permutation can reorder one multiset into the other exactly in that case, establishing equivalence to being anagrams.",
+  "complexity": {
+    "time": "O(n+m)",
+    "space": "O(1)",
+    "notes": "n and m are string lengths. The original alphabet has 26 lowercase English letters; arbitrary Unicode needs a dictionary or normalization policy."
+  },
+  "pitfalls": [
+    "Length equality alone does not establish frequency equality.",
+    "A fixed 26-slot ordinal index assumes the original lowercase alphabet."
+  ],
+  "variations": [
+    {
+      "name": "Minimum deletions to become anagrams",
+      "description": "Delete characters from either arbitrary-character string; return the minimum total deletions needed to make their remaining strings anagrams. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "For each character, only min(first_count,second_count) copies can be paired. Every surplus occurrence must be deleted, giving the sum of absolute count differences.",
+      "time": "O(n+m) expected",
+      "space": "O(A)",
+      "code": "from collections import Counter\n\ndef anagram_deletion_distance(first: str, second: str) -> int:\n    \"\"\"Count unmatched occurrences after pairing equal characters.\"\"\"\n    left, right = (Counter(first), Counter(second))\n    return sum((abs(left[character] - right[character]) for character in left.keys() | right.keys()))\n",
+      "example": "cde and abc need 4 deletions, leaving c in both.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n#include <unordered_map>\nstd::size_t anagram_deletion_distance(const std::u32string& first, const std::u32string& second) {\n    std::unordered_map<char32_t, std::size_t> left, right;\n    for (char32_t character : first)\n        ++left[character];\n    for (char32_t character : second)\n        ++right[character];\n    std::size_t distance = 0;\n    for (const auto& [character, count] : left) {\n        auto found = right.find(character);\n        std::size_t other = found == right.end() ? 0 : found->second;\n        distance += count > other ? count - other : other - count;\n    }\n    for (const auto& [character, count] : right)\n        if (!left.count(character))\n            distance += count;\n    return distance;\n}\n",
+      "codeExplanation": [
+        "left and right count each code point’s occurrences in both strings; no sorting or alignment is needed.",
+        "For each code point, keep min(left,right) matched copies and delete the excess from the larger side. The difference is computed without subtracting unsigned values in the wrong order.",
+        "Summing absolute count differences gives a lower bound for all unmatched copies and achieves it by deleting exactly those copies, so distance is minimal."
+      ],
+      "trace": {
+        "input": "first=\"cde\", second=\"abc\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "count both inputs",
+            "left={c:1,d:1,e:1}, right={a:1,b:1,c:1}",
+            "All nonzero counts are 1"
+          ],
+          [
+            "first loop over left (hash order unspecified)",
+            "c contributes 0; d and e each contribute 1",
+            "distance=2"
+          ],
+          [
+            "second loop over right",
+            "Only right-only a,b contribute another 1 each",
+            "distance=4; return"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "count both inputs. left={c:1,d:1,e:1}, right={a:1,b:1,c:1} All nonzero counts are 1",
+        "first loop over left (hash order unspecified). c contributes 0; d and e each contribute 1 distance=2",
+        "second loop over right. Only right-only a,b contribute another 1 each distance=4; return"
+      ],
+      "complexityCpp": {
+        "time": "O(n+m) expected",
+        "space": "O(A)",
+        "notes": "n,m are decoded code-point lengths, A distinct symbols. u32string/U literals implement arbitrary-character counts; expected hashing replaces fixed byte tables."
+      },
+      "cppNotes": "n,m are decoded code-point lengths, A distinct symbols. u32string/U literals implement arbitrary-character counts; expected hashing replaces fixed byte tables."
+    },
+    {
+      "name": "ASCII case-insensitive anagrams",
+      "description": "Given two ASCII strings, return whether their character multisets agree after folding A..Z to a..z. Spaces and punctuation remain significant. Reject non-ASCII input.",
+      "intuition": "ASCII case folding preserves string length and maps each letter to one lowercase byte. Count these folded characters; no Unicode normalization or external library is required.",
+      "time": "O(n+m)",
+      "space": "O(1)",
+      "code": "from collections import Counter\n\ndef normalized_anagrams(first: str, second: str) -> bool:\n    \"\"\"Compare ASCII character multisets after folding uppercase letters.\"\"\"\n    if not first.isascii() or not second.isascii():\n        raise ValueError('ASCII input required')\n    return Counter(first.lower()) == Counter(second.lower())\n",
+      "example": "Tea! and !eat return True; Tea! and eat return False because punctuation remains significant.",
+      "codeCpp": "#include <algorithm>\n#include <array>\n#include <stdexcept>\n#include <string>\n\nbool normalized_anagrams(const std::string& first, const std::string& second) {\n    std::array<long long, 128> balances{};\n    auto folded = [](unsigned char character) {\n        if (character >= 128)\n            throw std::invalid_argument(\"ASCII input required\");\n        return character >= 'A' && character <= 'Z'\n                   ? static_cast<unsigned char>(character - 'A' + 'a')\n                   : character;\n    };\n    for (unsigned char character : first)\n        ++balances[folded(character)];\n    for (unsigned char character : second)\n        --balances[folded(character)];\n    return std::all_of(balances.begin(), balances.end(),\n                       [](long long balance) { return balance == 0; });\n}\n",
+      "codeExplanation": [
+        "folded accepts ASCII only and maps A..Z to a..z explicitly; punctuation and whitespace retain their byte values.",
+        "Increment balances for folded first-string bytes and decrement for folded second-string bytes. This performs case-insensitive multiset comparison without locale-dependent rules.",
+        "all_of requires every balance to be zero. Inputs outside ASCII are rejected rather than silently approximating Unicode normalization or case folding."
+      ],
+      "trace": {
+        "input": "first=\"Tea!\", second=\"!eat\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "scan first",
+            "Fold T→t; count t,e,a,!",
+            "balances[t]=balances[e]=balances[a]=balances[!]=1"
+          ],
+          [
+            "scan second !,e,a",
+            "Subtract corresponding folded counts",
+            "Only balances[t]=1 remains nonzero"
+          ],
+          [
+            "scan final t; verify",
+            "Subtract t; every entry is zero",
+            "return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "scan first. Fold T→t; count t,e,a,! balances[t]=balances[e]=balances[a]=balances[!]=1",
+        "scan second !,e,a. Subtract corresponding folded counts Only balances[t]=1 remains nonzero",
+        "scan final t; verify. Subtract t; every entry is zero return true"
+      ],
+      "complexityCpp": {
+        "time": "O(n+m)",
+        "space": "O(1)",
+        "notes": "n,m are ASCII lengths. A fixed 128-entry balance table performs explicit A..Z folding; non-ASCII input throws invalid_argument. No normalization library is required."
+      },
+      "cppNotes": "n,m are ASCII lengths. A fixed 128-entry balance table performs explicit A..Z folding; non-ASCII input throws invalid_argument. No normalization library is required."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "The original lowercase contract permits a fixed 26-entry balances array. Different string lengths reject before scanning.",
+    "For each index, increment the first string’s letter count and decrement the second string’s count. balances thus records the processed count difference.",
+    "all_of checks that every final balance is zero. Equal multiplicities are sufficient for a permutation, regardless of original character order."
+  ],
+  "trace": {
+    "input": "s=\"anagram\", t=\"nagaram\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "indices 0,1",
+        "a versus n, then n versus a cancel",
+        "all balances zero after two positions"
+      ],
+      [
+        "indices 2,3",
+        "a versus g, then g versus a cancel",
+        "all balances zero again"
+      ],
+      [
+        "indices 4..6",
+        "r,a,m match themselves; final all_of succeeds",
+        "return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(n+m)",
+    "space": "O(1)",
+    "notes": "n,m are input lengths. Different lengths return immediately; the remaining scan uses 26 fixed lowercase counters."
+  },
+  "cppNotes": "n,m are input lengths. Different lengths return immediately; the remaining scan uses 26 fixed lowercase counters."
+}

@@ -1,0 +1,171 @@
+{
+  "slug": "binary-tree-zigzag-level-order-traversal",
+  "pattern": "BFS with output direction",
+  "summary": "Traversal order and display order can be separated: keep the queue normal and reverse alternating output rows.",
+  "intuition": [
+    "Changing child enqueue order complicates which nodes belong to the next level.",
+    "Left-to-right BFS remains unchanged; only the completed level’s output direction alternates."
+  ],
+  "approaches": [
+    {
+      "name": "Level values with front insertions",
+      "description": "Build alternate rows using list.insert(0,value); each insertion shifts prior entries.",
+      "time": "O(n²) worst case",
+      "space": "O(n) output"
+    },
+    {
+      "name": "BFS plus row reversal",
+      "description": "Append values normally, reverse every other completed row, and toggle a direction flag.",
+      "time": "O(n)",
+      "space": "O(w) auxiliary plus O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "For [3,9,20,null,null,15,7], emit [3] normally.",
+    "Reverse [9,20] into [20,9], then emit [15,7] normally."
+  ],
+  "correctness": "BFS produces every level in left-to-right order. Reversing exactly the odd-indexed rows transforms that order into the required alternating direction without changing level membership or values.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(w) auxiliary plus O(n) output",
+    "notes": "Every value participates in at most one linear row reversal, so total reversal work is O(n)."
+  },
+  "pitfalls": [
+    "Do not reverse the queue: that can change future level ordering.",
+    "The root row starts left to right."
+  ],
+  "variations": [
+    {
+      "name": "Start zigzag from the right",
+      "description": "Make the root level conceptually right-to-left, alternating thereafter. Uses original Solution.",
+      "intuition": "Reverse every row of the original zigzag result to invert its parity convention.",
+      "time": "O(n)",
+      "space": "O(n) output",
+      "code": "def right_first_zigzag(root: TreeNode | None) -> list[list[int]]:\n    \"\"\"Make the root level conceptually right-to-left, alternating thereafter. Uses original Solution.\"\"\"\n    rows = Solution().zigzagLevelOrder(root)\n    for row in rows:\n        row.reverse()\n    return rows\n",
+      "example": "[1,2,3,4,5] gives [[1],[2,3],[5,4]].",
+      "codeCpp": "#include <algorithm>\n#include <vector>\n\nstd::vector<std::vector<int>> right_first_zigzag(TreeNode* root) {\n    auto rows = Solution().zigzagLevelOrder(root);\n    for (auto& row : rows)\n        std::reverse(row.begin(), row.end());\n    return rows;\n}\n",
+      "cppNotes": "n is node count. Original zigzag output plus queue is O(n); reversing all rows totals O(n) work and creates no second full tree-value copy.",
+      "codeExplanation": [
+        "Call the original zigzag traversal to get its alternating rows, then invert the orientation of every row.",
+        "Reversing an already reversed odd-depth row restores left-to-right order; reversing an even-depth row gives the new right-to-left convention.",
+        "The root row has one value so its conceptual reversal is invisible. Applying the transformation to all rows consistently flips the parity convention without changing depth order."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4,5,6,7]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "original zigzag",
+            "rows=[[1],[3,2],[4,5,6,7]]"
+          ],
+          [
+            "reverse first two rows",
+            "[[1],[2,3],[4,5,6,7]]"
+          ],
+          [
+            "reverse final row",
+            "[[1],[2,3],[7,6,5,4]]; finish"
+          ]
+        ],
+        "output": "Return [[1],[2,3],[7,6,5,4]]."
+      },
+      "walkthrough": [
+        "original zigzag: rows=[[1],[3,2],[4,5,6,7]]",
+        "reverse first two rows: [[1],[2,3],[4,5,6,7]]",
+        "reverse final row: [[1],[2,3],[7,6,5,4]]; finish",
+        "Return [[1],[2,3],[7,6,5,4]]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output",
+        "notes": "n is node count. Original zigzag output plus queue is O(n); reversing all rows totals O(n) work and creates no second full tree-value copy."
+      }
+    },
+    {
+      "name": "Flat zigzag sequence",
+      "description": "Return one flat list in zigzag level order. Uses original Solution.",
+      "intuition": "Concatenate output rows without mixing their internal direction.",
+      "time": "O(n)",
+      "space": "O(n) output and intermediate rows",
+      "code": "def flat_zigzag(root: TreeNode | None) -> list[int]:\n    \"\"\"Return one flat list in zigzag level order. Uses original Solution.\"\"\"\n    return [value for row in Solution().zigzagLevelOrder(root) for value in row]\n",
+      "example": "[1,2,3,4,5] gives [1,3,2,4,5].",
+      "codeCpp": "#include <vector>\n\nstd::vector<int> flat_zigzag(TreeNode* root) {\n    std::vector<int> result;\n    for (const auto& row : Solution().zigzagLevelOrder(root))\n        result.insert(result.end(), row.begin(), row.end());\n    return result;\n}\n",
+      "cppNotes": "n is node count. Intermediate zigzag rows and flat output coexist, each O(n); vector appends are amortized linear overall.",
+      "codeExplanation": [
+        "The original zigzag method produces rows whose internal direction is already correct. flat_zigzag changes only the output grouping.",
+        "For each row, insert its entire iterator range at result.end(). This retains both depth order and the row’s existing traversal direction.",
+        "Intermediate rows and the final flat vector coexist, so peak space is linear even though the result has only one outer vector. No source tree links change."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "original zigzag",
+            "rows=[[1],[3,2],[4]]"
+          ],
+          [
+            "insert row[1] then row[3,2]",
+            "result=[1,3,2]"
+          ],
+          [
+            "insert final row[4]",
+            "result=[1,3,2,4]; finish"
+          ]
+        ],
+        "output": "Return [1,3,2,4]."
+      },
+      "walkthrough": [
+        "original zigzag: rows=[[1],[3,2],[4]]",
+        "insert row[1] then row[3,2]: result=[1,3,2]",
+        "insert final row[4]: result=[1,3,2,4]; finish",
+        "Return [1,3,2,4]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output and intermediate rows",
+        "notes": "n is node count. Intermediate zigzag rows and flat output coexist, each O(n); vector appends are amortized linear overall."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "tree_levels performs ordinary left-to-right BFS first, storing each complete level in result.",
+    "Reverse result[depth] for odd zero-based depths only. The root is depth zero, so its original orientation remains unchanged and the next row reverses.",
+    "Each value belongs to only one row reversal, making total reversal work linear. Collection order and display order stay separate, avoiding a complicated direction-dependent queue."
+  ],
+  "trace": {
+    "input": "tree=[3,9,20,null,null,15,7]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "tree_levels",
+        "result=[[3],[9,20],[15,7]]"
+      ],
+      [
+        "depth1",
+        "Reverse [9,20] to [20,9]"
+      ],
+      [
+        "next odd depth3 is beyond result",
+        "Stop; depth2 row stays [15,7]"
+      ]
+    ],
+    "output": "Return [[3],[20,9],[15,7]]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(w) auxiliary plus O(n) output",
+    "notes": "n is node count and w maximum width. BFS stores O(n) output plus O(w) queue state; all row reversals combined inspect only O(n) values."
+  },
+  "cppNotes": "n is node count and w maximum width. BFS stores O(n) output plus O(w) queue state; all row reversals combined inspect only O(n) values."
+}

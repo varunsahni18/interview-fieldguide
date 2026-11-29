@@ -1,0 +1,187 @@
+{
+  "slug": "two-sum-ii-input-array-is-sorted",
+  "pattern": "Monotone endpoint elimination",
+  "summary": "Sorted order proves which endpoint cannot participate in a solution.",
+  "intuition": [
+    "The smallest remaining value pairs with the largest remaining value. If their sum is too small, the smallest value also fails with every smaller partner.",
+    "If the sum is too large, the largest value fails with every larger alternative first value. Discard the provably unusable endpoint and repeat, keeping constant auxiliary space."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate index pairs",
+      "description": "Test every pair of distinct positions until its sum equals target.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Binary search per first value",
+      "description": "For each index, binary-search target-numbers[i] strictly to its right. This uses sortedness but repeats search work.",
+      "time": "O(n log n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Two endpoints",
+      "description": "Move left on a small sum and right on a large sum. Return the successful indices with the judge’s required one-based offset.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [2,7,11,15], target=9, endpoints sum to 17, so discard 15; sum 13 next discards 11.",
+    "Now 2+7=9. Return [1,2], since output indices are one-based."
+  ],
+  "correctness": "All discarded endpoints have been proven unable to pair with any remaining value: a sum below target at the largest partner rules out the left endpoint, and a sum above target at the smallest partner rules out the right endpoint. Thus a guaranteed solution remains inside the interval until equality is found. Distinct pointers ensure different elements are used.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is array length. Input is nondecreasing and exactly one valid pair is guaranteed. The fallback empty list handles an absent pair outside the original contract."
+  },
+  "pitfalls": [
+    "Return one-based indices rather than Python’s zero-based positions.",
+    "Use left<right so one occurrence is never reused twice."
+  ],
+  "variations": [
+    {
+      "name": "All distinct value pairs",
+      "description": "Return every distinct pair of values adding to target in a sorted list. Output pairs contain values, not indices, and each requires two distinct occurrences.",
+      "intuition": "After an equality, record the values and skip the complete equal-value run at each endpoint. This avoids emitting duplicate pairs while retaining endpoint elimination.",
+      "time": "O(n)",
+      "space": "O(k) output",
+      "code": "def distinct_sum_pairs(numbers: list[int], target: int) -> list[tuple[int, int]]:\n    \"\"\"Enumerate unique sorted value pairs using two pointers.\"\"\"\n    left, right = (0, len(numbers) - 1)\n    pairs = []\n    while left < right:\n        total = numbers[left] + numbers[right]\n        if total < target:\n            left += 1\n        elif total > target:\n            right -= 1\n        else:\n            low, high = (numbers[left], numbers[right])\n            pairs.append((low, high))\n            while left < right and numbers[left] == low:\n                left += 1\n            while left < right and numbers[right] == high:\n                right -= 1\n    return pairs\n",
+      "example": "[1,1,2,2,3,3], target 4 gives [(1,3),(2,2)].",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> distinct_sum_pairs(const std::vector<int>& numbers, int target) {\n    std::vector<std::pair<int, int>> pairs;\n    if (numbers.empty())\n        return pairs;\n    std::size_t left = 0, right = numbers.size() - 1;\n    while (left < right) {\n        const auto total = static_cast<std::int64_t>(numbers[left]) + numbers[right];\n        if (total < target)\n            ++left;\n        else if (total > target)\n            --right;\n        else {\n            const int low = numbers[left], high = numbers[right];\n            pairs.emplace_back(low, high);\n            while (left < right && numbers[left] == low)\n                ++left;\n            while (left < right && numbers[right] == high)\n                --right;\n        }\n    }\n    return pairs;\n}\n",
+      "codeExplanation": [
+        "Use the original sorted-endpoint elimination until a total equals target, then append values low/high instead of indices.",
+        "After a match, advance left past every low and right past every high. These duplicates would generate only the same value pair again.",
+        "left<right guarantees two occurrences are available, including equal-value pairs. Skipping duplicate endpoints preserves all remaining distinct pairs."
+      ],
+      "trace": {
+        "input": "numbers=[1,1,2,2,3,3], target=4",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=5",
+            "1+3 matches: append (1,3)",
+            "Skip runs; left=2,right=3"
+          ],
+          [
+            "left=2,right=3",
+            "2+2 matches: append (2,2)",
+            "Skip equal run until pointers meet"
+          ],
+          [
+            "left==right",
+            "No distinct positions remain",
+            "return [(1,3),(2,2)]"
+          ]
+        ],
+        "output": "[(1,3),(2,2)]"
+      },
+      "walkthrough": [
+        "left=0,right=5. 1+3 matches: append (1,3) Skip runs; left=2,right=3",
+        "left=2,right=3. 2+2 matches: append (2,2) Skip equal run until pointers meet",
+        "left==right. No distinct positions remain return [(1,3),(2,2)]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(k) output; O(1) other auxiliary",
+        "notes": "n is input length, k distinct value pairs. Duplicate runs are skipped after emitting a pair."
+      },
+      "cppNotes": "n is input length, k distinct value pairs. Duplicate runs are skipped after emitting a pair."
+    },
+    {
+      "name": "Closest pair sum",
+      "description": "For at least two sorted numbers, return (sum,left_index,right_index) minimizing absolute error to target; indices are zero-based and any tie is allowed.",
+      "intuition": "Even when equality is absent, a too-small sum can only improve by increasing the left endpoint, and a too-large sum by decreasing the right. Record the best visited pair before each move.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def closest_sorted_pair(numbers: list[int], target: int) -> tuple[int, int, int]:\n    \"\"\"Return the closest endpoint-path pair; any optimum tie is valid.\"\"\"\n    if len(numbers) < 2:\n        raise ValueError('at least two values are required')\n    left, right = (0, len(numbers) - 1)\n    best = (numbers[left] + numbers[right], left, right)\n    while left < right:\n        total = numbers[left] + numbers[right]\n        if abs(total - target) < abs(best[0] - target):\n            best = (total, left, right)\n        if total == target:\n            return (total, left, right)\n        if total < target:\n            left += 1\n        else:\n            right -= 1\n    return best\n",
+      "example": "[1,4,7,10], target 12 returns sum 11 with either optimum pair.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <stdexcept>\n#include <tuple>\n#include <vector>\n\nstd::tuple<std::int64_t, std::size_t, std::size_t>\nclosest_sorted_pair(const std::vector<int>& numbers, int target) {\n    if (numbers.size() < 2)\n        throw std::invalid_argument(\"at least two values required\");\n    auto difference = [target](std::int64_t sum) {\n        auto delta = sum - target;\n        return delta < 0 ? -delta : delta;\n    };\n    std::size_t left = 0, right = numbers.size() - 1;\n    std::tuple<std::int64_t, std::size_t, std::size_t> best{\n        static_cast<std::int64_t>(numbers[left]) + numbers[right], left, right};\n    while (left < right) {\n        auto total = static_cast<std::int64_t>(numbers[left]) + numbers[right];\n        if (difference(total) < difference(std::get<0>(best)))\n            best = {total, left, right};\n        if (total == target)\n            return {total, left, right};\n        if (total < target)\n            ++left;\n        else\n            --right;\n    }\n    return best;\n}\n",
+      "codeExplanation": [
+        "best stores a widened sum and zero-based endpoints; difference computes its absolute error to target. Require at least two entries.",
+        "At each pair, record only a strictly smaller error, allowing any optimum tie. Equality returns immediately with zero error.",
+        "Move left for a low total and right for a high total. Other pairs using the discarded endpoint move still farther in the wrong direction, so they cannot improve on the examined pair."
+      ],
+      "trace": {
+        "input": "numbers=[1,4,7,10], target=12",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=3",
+            "sum=11,error=1 initializes best; move left",
+            "best=(11,0,3),left=1"
+          ],
+          [
+            "left=1,right=3",
+            "sum=14,error=2; move right",
+            "right=2,best unchanged"
+          ],
+          [
+            "left=1,right=2",
+            "sum=11 ties; keep first; move left and stop",
+            "return (11,0,3)"
+          ]
+        ],
+        "output": "(11,0,3)"
+      },
+      "walkthrough": [
+        "left=0,right=3. sum=11,error=1 initializes best; move left best=(11,0,3),left=1",
+        "left=1,right=3. sum=14,error=2; move right right=2,best unchanged",
+        "left=1,right=2. sum=11 ties; keep first; move left and stop return (11,0,3)"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is sorted array length. long long/int64_t carries sums and absolute errors for int inputs; output has three fixed-size fields."
+      },
+      "cppNotes": "n is sorted array length. long long/int64_t carries sums and absolute errors for int inputs; output has three fixed-size fields."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "left/right begin at the sorted extremes. total is widened before adding the endpoint values.",
+    "If total<target, even this largest partner cannot rescue numbers[left], so increment left. If total>target, even this smallest partner is too large with numbers[right], so decrement right.",
+    "Equality returns one-based indices of two distinct positions. Every move safely discards one impossible endpoint while preserving the promised solution."
+  ],
+  "trace": {
+    "input": "numbers=[1,2,4,6], target=8",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=3",
+        "1+6=7<8",
+        "left=1"
+      ],
+      [
+        "left=1,right=3",
+        "2+6=8",
+        "Return indices left+1,right+1"
+      ],
+      [
+        "successful termination",
+        "Two distinct positions selected",
+        "result=[2,4]"
+      ]
+    ],
+    "output": "[2,4]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is sorted array length. Widen endpoint addition before summing; two returned indices are constant output."
+  },
+  "cppNotes": "n is sorted array length. Widen endpoint addition before summing; two returned indices are constant output."
+}

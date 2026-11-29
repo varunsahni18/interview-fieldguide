@@ -1,0 +1,181 @@
+{
+  "slug": "length-of-last-word",
+  "pattern": "Backward boundary scan",
+  "summary": "The last word can be measured without splitting all earlier words.",
+  "intuition": [
+    "Trailing spaces are not part of the last word. Starting at the end naturally skips them without inspecting or allocating representations of earlier words.",
+    "Once the last non-space character is found, count backward until a space or the beginning. These two boundaries determine exactly the final word’s length."
+  ],
+  "approaches": [
+    {
+      "name": "Split the entire string",
+      "description": "Call split() and take the final token’s length. This is linear and concise but allocates all word strings even though only the last is needed.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Backward scan",
+      "description": "Skip trailing ASCII spaces, remember the word end, and scan backward across that word. Return the boundary difference.",
+      "time": "O(n) worst case",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For \"   fly me   to   the moon  \", skip the final two spaces and stop at n.",
+    "Count n,o,o,m backward until the preceding space; return 4. Earlier words do not need to be scanned."
+  ],
+  "correctness": "After skipping trailing spaces, end_index is the last character of the last word, or -1 when no word exists. The second loop stops immediately before the maximal contiguous non-space suffix ending there. Its boundary difference counts precisely every character in that word and no spaces.",
+  "complexity": {
+    "time": "O(n) worst case",
+    "space": "O(1)",
+    "notes": "n is string length. Actual work is trailing-space count plus last-word length; the original input guarantees at least one word and ASCII space separators."
+  },
+  "pitfalls": [
+    "A final space does not imply a zero-length answer.",
+    "The original delimiter is the literal space character; using all Unicode whitespace changes the accepted separator definition."
+  ],
+  "variations": [
+    {
+      "name": "Unicode-whitespace separators",
+      "description": "Return the last word length when any Python Unicode whitespace character separates words; an all-whitespace string returns 0.",
+      "intuition": "Replace the literal-space predicate with str.isspace while keeping the same two backward boundaries.",
+      "time": "O(n) worst case",
+      "space": "O(1)",
+      "code": "def last_word_whitespace(text: str) -> int:\n    \"\"\"Count the final run of characters that are not Unicode whitespace.\"\"\"\n    index = len(text) - 1\n    while index >= 0 and text[index].isspace():\n        index -= 1\n    end = index\n    while index >= 0 and (not text[index].isspace()):\n        index -= 1\n    return end - index\n",
+      "example": "\"one\ttwo\n\" gives 3 rather than treating the tab as part of a word.",
+      "codeCpp": "#include <cctype>\n#include <cstddef>\n#include <string>\n\n// ASCII/C-locale whitespace. Full Unicode whitespace requires a Unicode library.\nstd::size_t last_word_whitespace(const std::string& text) {\n    auto whitespace = [](char character) {\n        return std::isspace(static_cast<unsigned char>(character)) != 0;\n    };\n    std::size_t end = text.size();\n    while (end > 0 && whitespace(text[end - 1]))\n        --end;\n    std::size_t start = end;\n    while (start > 0 && !whitespace(text[start - 1]))\n        --start;\n    return end - start;\n}\n\n// Decoded Unicode code points; matches Python str.isspace including U+001C..U+001F.\nstd::size_t last_word_whitespace(const std::u32string& text) {\n    auto whitespace = [](char32_t character) {\n        return (character >= U'\\t' && character <= U'\\r') ||\n               (character >= 0x1C && character <= 0x20) || character == 0x85 || character == 0xA0 ||\n               character == 0x1680 || (character >= 0x2000 && character <= 0x200A) ||\n               character == 0x2028 || character == 0x2029 || character == 0x202F ||\n               character == 0x205F || character == 0x3000;\n    };\n    std::size_t end = text.size();\n    while (end > 0 && whitespace(text[end - 1]))\n        --end;\n    std::size_t start = end;\n    while (start > 0 && !whitespace(text[start - 1]))\n        --start;\n    return end - start;\n}\n",
+      "codeExplanation": [
+        "whitespace classifies separators rather than testing only ASCII space; pass unsigned char to std::isspace in the byte overload to avoid undefined behavior.",
+        "The same exclusive end/start scans first discard trailing separators, then measure the final nonseparator run.",
+        "No earlier word needs examination. The Unicode overload accepts decoded char32_t and implements Python whitespace code points explicitly, including U+001C..U+001F; byte input follows C-locale separators."
+      ],
+      "trace": {
+        "input": "ASCII text=\"one\\ttwo\\n\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "end=8",
+            "Trailing newline is whitespace",
+            "end=7"
+          ],
+          [
+            "start=7",
+            "Scan o,w,t backward",
+            "start=4"
+          ],
+          [
+            "text[3] is tab",
+            "Stop at separator; finish",
+            "return 7-4=3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "end=8. Trailing newline is whitespace end=7",
+        "start=7. Scan o,w,t backward start=4",
+        "text[3] is tab. Stop at separator; finish return 7-4=3"
+      ],
+      "complexityCpp": {
+        "time": "O(n) worst case",
+        "space": "O(1)",
+        "notes": "n is byte length for std::string or decoded code-point count for std::u32string. Unicode overload explicitly includes Python whitespace code points; ASCII byte overload uses C-locale isspace."
+      },
+      "cppNotes": "n is byte length for std::string or decoded code-point count for std::u32string. Unicode overload explicitly includes Python whitespace code points; ASCII byte overload uses C-locale isspace."
+    },
+    {
+      "name": "Process a character stream",
+      "description": "Given a finite iterable of characters, return the last ASCII-space-delimited word length without storing the text.",
+      "intuition": "A stream cannot be scanned backward. Track the current run and last completed run; trailing spaces reset only the current run.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "from collections.abc import Iterable\n\ndef streamed_last_word(characters: Iterable[str]) -> int:\n    \"\"\"Consume a character iterator once with constant memory.\"\"\"\n    current_length = last_length = 0\n    for character in characters:\n        if character == ' ':\n            if current_length:\n                last_length = current_length\n            current_length = 0\n        else:\n            current_length += 1\n    return current_length or last_length\n",
+      "example": "Iterating over \"hello world  \" returns 5.",
+      "codeCpp": "#include <cstddef>\n\ntemplate <class InputIterator>\nstd::size_t streamed_last_word(InputIterator first, InputIterator last) {\n    std::size_t current = 0, previous = 0;\n    for (; first != last; ++first) {\n        if (*first == ' ') {\n            if (current)\n                previous = current;\n            current = 0;\n        } else\n            ++current;\n    }\n    return current ? current : previous;\n}\n",
+      "codeExplanation": [
+        "InputIterator allows a one-pass stream with no random access. current counts the active word and previous remembers the last completed nonempty word.",
+        "On a space, copy nonzero current into previous, then reset current. Repeated spaces must not erase previous.",
+        "At end, return current if a word is still open, otherwise previous. This handles trailing spaces and an all-space stream using constant storage."
+      ],
+      "trace": {
+        "input": "character stream \"hello world  \"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "read hello then space",
+            "current reaches 5; save and reset",
+            "previous=5,current=0"
+          ],
+          [
+            "read world then space",
+            "current reaches 5; save again",
+            "previous=5,current=0"
+          ],
+          [
+            "last space and end",
+            "Leave previous unchanged; choose previous",
+            "return 5"
+          ]
+        ],
+        "output": "5"
+      },
+      "walkthrough": [
+        "read hello then space. current reaches 5; save and reset previous=5,current=0",
+        "read world then space. current reaches 5; save again previous=5,current=0",
+        "last space and end. Leave previous unchanged; choose previous return 5"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is number of streamed characters. A single-pass input iterator suffices; only current and previous word lengths are stored."
+      },
+      "cppNotes": "n is number of streamed characters. A single-pass input iterator suffices; only current and previous word lengths are stored."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is string length. Actual work is trailing spaces plus final word length; read-only reference avoids a copy.",
+  "codeExplanation": [
+    "end begins at s.size(), an exclusive boundary, and moves left past trailing ASCII spaces.",
+    "start begins at that last non-space boundary and moves left until the preceding space or beginning. Checking start>0 protects the lookbehind.",
+    "end-start counts exactly the final word, without allocating substrings or splitting earlier words."
+  ],
+  "trace": {
+    "input": "s=\"  fly me   to   the moon  \"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "end=26",
+        "Skip the two trailing spaces",
+        "end=24"
+      ],
+      [
+        "start=24",
+        "Move over n,o,o,m at indices 23..20",
+        "start=20"
+      ],
+      [
+        "s[19] is a space",
+        "Stop backward word scan",
+        "return 24-20=4"
+      ]
+    ],
+    "output": "4"
+  },
+  "complexityCpp": {
+    "time": "O(n) worst case",
+    "space": "O(1)",
+    "notes": "n is string length. Actual work is trailing spaces plus final word length; read-only reference avoids a copy."
+  }
+}

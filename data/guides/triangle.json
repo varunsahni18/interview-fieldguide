@@ -1,0 +1,181 @@
+{
+  "slug": "triangle",
+  "pattern": "Bottom-up adjacent-child DP",
+  "summary": "Solve the triangle from its final row upward so every node can choose between two already-solved suffix paths.",
+  "intuition": [
+    "A node at (r,c) may continue only to (r+1,c) or (r+1,c+1).",
+    "The optimal suffix cost is its own value plus the smaller child suffix. A single working row stores both child values before overwrite."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate root-to-leaf routes",
+      "description": "Try both child choices at every level and sum each complete route. There are 2^(R-1) routes despite shared suffix subproblems.",
+      "time": "O(R · 2^R) upper bound",
+      "space": "O(R) recursion"
+    },
+    {
+      "name": "One-row bottom-up minima",
+      "description": "Copy the last row, then overwrite costs left-to-right for each preceding row. The top entry becomes the optimal complete path.",
+      "time": "O(R²), linear in the number of triangle entries",
+      "space": "O(R)"
+    }
+  ],
+  "walkthrough": [
+    "For [[2],[3,4],[6,5,7],[4,1,8,3]], the row above the bottom becomes [7,6,10].",
+    "The next row becomes [9,10], then the root becomes 11, achieved by 2→3→5→1."
+  ],
+  "correctness": "At each stage costs[c] is the minimum path sum beginning at the corresponding node in the next row. A path from the current node must choose exactly one of its two children, so adding the smaller correct suffix gives the correct current optimum. Induction reaches the root.",
+  "complexity": {
+    "time": "O(R²), linear in the number of triangle entries",
+    "space": "O(R)",
+    "notes": "R is row count. The input triangle remains unchanged; the last-row copy supplies working memory. Negative entries are valid because the dependency graph is acyclic, so greedy local-value choices are unnecessary and unsound."
+  },
+  "pitfalls": [
+    "Update columns left-to-right so costs[c+1] still refers to the lower row.",
+    "Choosing the smaller immediate child value can miss a much cheaper suffix."
+  ],
+  "variations": [
+    {
+      "name": "Recover the column path",
+      "description": "Return (minimum_sum, columns) with one column index per row.",
+      "intuition": "Store all suffix minima, then at each node choose the cheaper child, preferring the left on ties.",
+      "time": "O(R²)",
+      "space": "O(R²) DP plus O(R) output",
+      "code": "from __future__ import annotations\n\ndef triangle_path(triangle: list[list[int]]) -> tuple[int, list[int]]:\n    \"\"\"Retain suffix costs to recover an optimal route.\"\"\"\n    costs = [row.copy() for row in triangle]\n    for row in range(len(costs) - 2, -1, -1):\n        for col in range(row + 1):\n            costs[row][col] += min(costs[row + 1][col], costs[row + 1][col + 1])\n    col = 0\n    path = [0]\n    for row in range(1, len(costs)):\n        if costs[row][col + 1] < costs[row][col]:\n            col += 1\n        path.append(col)\n    return (costs[0][0], path)\n",
+      "example": "[[1],[2,3],[9,1,8]] gives (4,[0,0,1]).",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <utility>\n#include <vector>\n\nstd::pair<long long, std::vector<int>>\ntriangle_path(const std::vector<std::vector<int>>& triangle) {\n    std::vector<std::vector<long long>> costs;\n    for (const auto& row : triangle) {\n        costs.emplace_back(row.begin(), row.end());\n    }\n    for (int row = static_cast<int>(costs.size()) - 2; row >= 0; --row) {\n        for (int col = 0; col <= row; ++col) {\n            costs[row][col] += std::min(costs[row + 1][col], costs[row + 1][col + 1]);\n        }\n    }\n    int col = 0;\n    std::vector<int> path{0};\n    for (std::size_t row = 1; row < costs.size(); ++row) {\n        if (costs[row][col + 1] < costs[row][col]) {\n            ++col;\n        }\n        path.push_back(col);\n    }\n    return {costs[0][0], path};\n}\n",
+      "codeExplanation": [
+        "costs keeps a full long long copy of the triangle so every suffix optimum remains available for reconstruction.",
+        "The bottom-up recurrence computes the minimum sum reachable from every cell.",
+        "Starting col=0, the next row chooses col+1 only for a strictly smaller suffix cost; ties stay left. path records one column per row and costs[0][0] is returned with it."
+      ],
+      "trace": {
+        "input": "triangle=[[1],[2,3],[9,1,8]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Build suffix costs",
+            "row1 becomes[3,4]; row0 becomes[4]",
+            "costs=[[4],[3,4],[9,1,8]]"
+          ],
+          [
+            "Reconstruct row1",
+            "Compare3 and4; keep col0",
+            "path=[0,0]"
+          ],
+          [
+            "Reconstruct row2",
+            "Compare9 and1; choose col1",
+            "path=[0,0,1]; return (4,path)"
+          ]
+        ],
+        "output": "(4,[0,0,1])"
+      },
+      "walkthrough": [
+        "Build suffix costs; row1 becomes[3,4]; row0 becomes[4]; costs=[[4],[3,4],[9,1,8]].",
+        "Reconstruct row1; Compare3 and4; keep col0; path=[0,0].",
+        "Reconstruct row2; Compare9 and1; choose col1; path=[0,0,1]; return (4,path)."
+      ],
+      "complexityCpp": {
+        "time": "O(R²)",
+        "space": "O(R²) working costs plus O(R) output",
+        "notes": "R is row count. Full signed64 suffix-cost table permits reconstruction; summed costs must fit signed64."
+      },
+      "cppNotes": "R is row count. Full signed64 suffix-cost table permits reconstruction; summed costs must fit signed64."
+    },
+    {
+      "name": "Count minimum-cost paths",
+      "description": "Return (minimum_sum, number_of_paths) from top to bottom; distinct column sequences count separately.",
+      "intuition": "Alongside each suffix cost store its count. Choose the cheaper child’s count, or sum both counts on equal costs.",
+      "time": "O(R²) arithmetic operations",
+      "space": "O(R) integer slots, potentially growing path counts",
+      "code": "from __future__ import annotations\n\ndef triangle_minimum_count(triangle: list[list[int]]) -> tuple[int, int]:\n    \"\"\"Propagate both the optimum and its multiplicity.\"\"\"\n    costs = triangle[-1].copy()\n    counts = [1] * len(costs)\n    for row in range(len(triangle) - 2, -1, -1):\n        for col in range(row + 1):\n            left, right = (costs[col], costs[col + 1])\n            if left < right:\n                count = counts[col]\n            elif right < left:\n                count = counts[col + 1]\n            else:\n                count = counts[col] + counts[col + 1]\n            costs[col] = triangle[row][col] + min(left, right)\n            counts[col] = count\n    return (costs[0], counts[0])\n",
+      "example": "[[1],[2,2]] has minimum 3 in two ways.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nstd::pair<long long, std::uint64_t>\ntriangle_minimum_count(const std::vector<std::vector<int>>& triangle) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    std::vector<long long> costs(triangle.back().begin(), triangle.back().end());\n    std::vector<std::uint64_t> counts(costs.size(), 1);\n    for (int row = static_cast<int>(triangle.size()) - 2; row >= 0; --row) {\n        for (int col = 0; col <= row; ++col) {\n            const long long left = costs[col];\n            const long long right = costs[col + 1];\n            const auto count = left < right   ? counts[col]\n                               : right < left ? counts[col + 1]\n                                              : add(counts[col], counts[col + 1]);\n            costs[col] = triangle[row][col] + std::min(left, right);\n            counts[col] = count;\n        }\n    }\n    return {costs[0], counts[0]};\n}\n",
+      "codeExplanation": [
+        "costs and counts hold each cell’s best suffix sum and the number of routes achieving it, initialized to bottom values and one route each.",
+        "A strictly cheaper child contributes only its count; equal child costs contribute the checked sum of both counts.",
+        "Columns increase to keep lower-row right-child states intact. Updating the cost and multiplicity together preserves both the optimum and exactly its number of column sequences."
+      ],
+      "trace": {
+        "input": "triangle=[[1],[2,2],[1,1,1]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize bottom",
+            "Each leaf has one route",
+            "costs=[1,1,1],counts=[1,1,1]"
+          ],
+          [
+            "row1",
+            "Each pair of child costs ties",
+            "costs=[3,3],counts=[2,2] in active prefix"
+          ],
+          [
+            "row0",
+            "Child costs3 tie; add counts2+2",
+            "cost4,count4; return (4,4)"
+          ]
+        ],
+        "output": "(4,4)"
+      },
+      "walkthrough": [
+        "Initialize bottom; Each leaf has one route; costs=[1,1,1],counts=[1,1,1].",
+        "row1; Each pair of child costs ties; costs=[3,3],counts=[2,2] in active prefix.",
+        "row0; Child costs3 tie; add counts2+2; cost4,count4; return (4,4)."
+      ],
+      "complexityCpp": {
+        "time": "O(R²)",
+        "space": "O(R)",
+        "notes": "R is row count. Rolling signed64 costs and checked uint64_t multiplicities, including intermediate tied-path totals."
+      },
+      "cppNotes": "R is row count. Rolling signed64 costs and checked uint64_t multiplicities, including intermediate tied-path totals."
+    }
+  ],
+  "testNotes": "Checks a standard optimum, a negative singleton and negative routes; seeded triangles are compared with every left/right route. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "costs starts as a copy of the bottom row, representing the minimum suffix cost from each last-row position.",
+    "Moving rows upward, costs[col] becomes triangle[row][col]+min(costs[col],costs[col+1]).",
+    "Columns increase so both referenced entries still belong to the lower row; overwriting a previous column cannot affect a later state. The final costs[0] is the top-to-bottom optimum."
+  ],
+  "trace": {
+    "input": "triangle=[[2],[3,4],[6,5,7],[4,1,8,3]]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "row2",
+        "Use bottom costs[4,1,8,3]",
+        "Relevant costs=[7,6,10]"
+      ],
+      [
+        "row1",
+        "3+min(7,6),4+min(6,10)",
+        "Relevant costs=[9,10]"
+      ],
+      [
+        "row0",
+        "2+min(9,10)",
+        "costs[0]=11; return"
+      ]
+    ],
+    "output": "11"
+  },
+  "complexityCpp": {
+    "time": "O(R²)",
+    "space": "O(R)",
+    "notes": "R is row count; triangle contains R(R+1)/2 cells. Last-row working copy preserves input."
+  },
+  "cppNotes": "R is row count; triangle contains R(R+1)/2 cells. Last-row working copy preserves input."
+}

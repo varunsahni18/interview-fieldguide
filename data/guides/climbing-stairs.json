@@ -1,0 +1,181 @@
+{
+  "slug": "climbing-stairs",
+  "pattern": "Two-state recurrence",
+  "summary": "Classify paths by their final one-step or two-step move, then retain only the two preceding counts.",
+  "intuition": [
+    "A route to step i must arrive from i-1 or i-2, and these two sets of routes are disjoint.",
+    "The recurrence ways[i]=ways[i-1]+ways[i-2] repeatedly asks for the same smaller counts; compute each once and discard older states."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive branching",
+      "description": "Recursively choose a one-step or two-step move until reaching n, counting each route. Shared remaining distances are recomputed many times.",
+      "time": "O(2^n) upper bound",
+      "space": "O(n) recursion depth"
+    },
+    {
+      "name": "Rolling Fibonacci states",
+      "description": "Start with ways[0]=1 and ways[1]=1, then roll the last two counts. Fast doubling is an O(log n) arithmetic alternative for very large n, while the linear loop is simple for n≤45.",
+      "time": "O(n) arithmetic operations",
+      "space": "O(1) integer slots"
+    }
+  ],
+  "walkthrough": [
+    "For n=3, ways[2]=1+1=2, representing 1+1 and 2.",
+    "ways[3]=ways[2]+ways[1]=3: 1+1+1, 1+2 and 2+1."
+  ],
+  "correctness": "Every route to i has exactly one final move of size one or two. Removing that move yields a unique route to i-1 or i-2; appending it gives the inverse mapping. The recurrence therefore counts all routes exactly once, and rolling variables retain exactly its required predecessors.",
+  "complexity": {
+    "time": "O(n) arithmetic operations",
+    "space": "O(1) integer slots",
+    "notes": "The original answer fits a 32-bit integer. For generalized n, Fibonacci answers use Θ(n) bits, so rolling state uses Θ(n) bits and linear many additions have nonconstant bit cost."
+  },
+  "pitfalls": [
+    "ways[0]=1 counts the empty route and makes the recurrence work at the boundary.",
+    "Do not confuse counting order-sensitive routes with unordered combinations of step sizes."
+  ],
+  "variations": [
+    {
+      "name": "One, two or three steps",
+      "description": "Count ordered routes using moves 1,2,3 to reach n≥0.",
+      "intuition": "The last-move partition now has three cases; retain the previous three values.",
+      "time": "O(n) arithmetic operations",
+      "space": "O(1) integer slots, Θ(n) result bits for large n",
+      "code": "from __future__ import annotations\n\ndef stairs_three(n: int) -> int:\n    \"\"\"Count routes with one additional allowed step size.\"\"\"\n    counts = [1, 1, 2]\n    if n < 3:\n        return counts[n]\n    for _ in range(3, n + 1):\n        counts = [counts[1], counts[2], sum(counts)]\n    return counts[2]\n",
+      "example": "n=3 gives 4 routes: 111,12,21,3.",
+      "codeCpp": "#include <array>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n\nstd::uint64_t stairs_three(int n) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    std::array<std::uint64_t, 3> counts{1, 1, 2};\n    if (n < 3) {\n        return counts.at(n);\n    }\n    for (int step = 3; step <= n; ++step) {\n        const auto next = add(add(counts[0], counts[1]), counts[2]);\n        counts = {counts[1], counts[2], next};\n    }\n    return counts[2];\n}\n",
+      "codeExplanation": [
+        "counts stores three consecutive route totals, starting with f(0)=1,f(1)=1,f(2)=2.",
+        "For step>=3, next sums all three states because the final move may be one, two or three steps.",
+        "The array shifts to the next window only after next is computed. Both additions use checked uint64_t arithmetic and throw if a required count cannot fit."
+      ],
+      "trace": {
+        "input": "n=4",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "counts={1,1,2} for steps0..2",
+            "No routes enumerated"
+          ],
+          [
+            "step3",
+            "next=1+1+2=4",
+            "counts={1,2,4}"
+          ],
+          [
+            "step4",
+            "next=1+2+4=7",
+            "counts={2,4,7}; return7"
+          ]
+        ],
+        "output": "7"
+      },
+      "walkthrough": [
+        "Initialize; counts={1,1,2} for steps0..2; No routes enumerated.",
+        "step3; next=1+1+2=4; counts={1,2,4}.",
+        "step4; next=1+2+4=7; counts={2,4,7}; return7."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n>=0 is step count. Three uint64_t states are retained and both additions are checked."
+      },
+      "cppNotes": "n>=0 is step count. Three uint64_t states are retained and both additions are checked."
+    },
+    {
+      "name": "Blocked steps",
+      "description": "Count routes using moves 1 or 2 when some positive landing steps are forbidden; step 0 is the unblocked start.",
+      "intuition": "A blocked state contributes zero; other states retain the same predecessor sum.",
+      "time": "O(n) expected with set lookup",
+      "space": "O(1) integer slots beyond the supplied blocked set",
+      "code": "from __future__ import annotations\n\ndef stairs_with_blocks(n: int, blocked: set[int]) -> int:\n    \"\"\"Zero out unreachable forbidden landing positions.\"\"\"\n    two_back, one_back = (0, 1)\n    for step in range(1, n + 1):\n        current = 0 if step in blocked else one_back + two_back\n        two_back, one_back = (one_back, current)\n    return one_back\n",
+      "example": "n=3 with step 2 blocked has only route 1+2.",
+      "codeCpp": "#include <cstdint>\n#include <limits>\n#include <set>\n#include <stdexcept>\n\nstd::uint64_t stairs_with_blocks(int n, const std::set<int>& blocked) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    std::uint64_t twoBack = 0;\n    std::uint64_t oneBack = 1;\n    for (int step = 1; step <= n; ++step) {\n        const auto current = blocked.count(step) != 0 ? 0 : add(oneBack, twoBack);\n        twoBack = oneBack;\n        oneBack = current;\n    }\n    return oneBack;\n}\n",
+      "codeExplanation": [
+        "twoBack and oneBack count ways to the previous two landing positions, beginning with an unblocked start at step0.",
+        "A blocked landing sets current=0; an allowed landing uses a checked sum of both predecessors.",
+        "After shifting the pair, future routes cannot pass through a forbidden landing. C++ blocked lookups use std::set and therefore cost O(log B)."
+      ],
+      "trace": {
+        "input": "n=4,blocked={2}",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "step1",
+            "Allowed:current=1+0",
+            "twoBack1,oneBack1"
+          ],
+          [
+            "step2",
+            "Blocked:current=0",
+            "twoBack1,oneBack0"
+          ],
+          [
+            "steps3 and4",
+            "current=0+1=1, then1+0=1",
+            "Return1; route uses landings1,3,4"
+          ]
+        ],
+        "output": "1"
+      },
+      "walkthrough": [
+        "step1; Allowed:current=1+0; twoBack1,oneBack1.",
+        "step2; Blocked:current=0; twoBack1,oneBack0.",
+        "steps3 and4; current=0+1=1, then1+0=1; Return1; route uses landings1,3,4."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(B+1))",
+        "space": "O(1) extra beyond supplied set",
+        "notes": "n is step count and B blocked-step count. std::set lookup is logarithmic and path counts use checked uint64_t."
+      },
+      "cppNotes": "n is step count and B blocked-step count. std::set lookup is logarithmic and path counts use checked uint64_t."
+    }
+  ],
+  "testNotes": "Checks one/two steps, an intermediate count and the original upper limit n=45; variants check extra step choices and blocked landings. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "previous and current initially count routes to steps0 and1, both one.",
+    "For each step>=2, next=previous+current combines routes whose last move is two or one steps respectively.",
+    "Updating previous after computing next preserves the old pair; only states needed for the next step are kept, and n<=45 ensures int counts fit."
+  ],
+  "trace": {
+    "input": "n=5",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "step2",
+        "next=1+1=2",
+        "previous1,current2"
+      ],
+      [
+        "steps3 and4",
+        "next=1+2=3, then2+3=5",
+        "previous3,current5"
+      ],
+      [
+        "step5",
+        "next=3+5=8",
+        "current8; return"
+      ]
+    ],
+    "output": "8"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n in1..45 is step count; the implementation avoids computing the overflowing next Fibonacci value after the answer."
+  },
+  "cppNotes": "n in1..45 is step count; the implementation avoids computing the overflowing next Fibonacci value after the answer."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "remove-duplicates-from-sorted-array-ii",
+  "pattern": "Bounded multiplicity compaction",
+  "summary": "Compare against the value two retained positions back to cap each run at two.",
+  "intuition": [
+    "The original deduplication rule compares with the previous accepted value. Allowing two copies means the first two positions of any run are legal.",
+    "Once two values have been accepted, a new value is legal exactly when it differs from the value two retained positions back. Sorted order guarantees any third equal value would match that position."
+  ],
+  "approaches": [
+    {
+      "name": "Count and rebuild",
+      "description": "Count each sorted run into a temporary result, append at most two copies, and overwrite the input prefix. This is linear but stores another list.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Two-back comparison",
+      "description": "Maintain only a write pointer. Accept if fewer than two values have been written or the incoming value differs from nums[write_index-2].",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,1,1,2,2,3], write the first two 1s; the third matches the value two positions back and is skipped.",
+    "Both 2s and the 3 are accepted. Return 5 with prefix [1,1,2,2,3]."
+  ],
+  "correctness": "Inductively every retained run has at most two copies. When a value equals the element two positions behind the destination, sorted order makes the final two retained values equal to it, so accepting would create a third copy. Otherwise fewer than two copies of that value have been retained, so accepting is legal. This keeps the maximum permitted number from every run.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length; only the logical prefix is specified."
+  },
+  "pitfalls": [
+    "Compare with the retained prefix, not with the original index two places back.",
+    "An empty or one-element list must return its length without negative-index assumptions."
+  ],
+  "variations": [
+    {
+      "name": "Allow at most k copies",
+      "description": "Given sorted values and nonnegative k, compact each run to at most k entries.",
+      "intuition": "Replace the two-back comparison with a k-back comparison. Handle k=0 separately because no value can be accepted.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def retain_at_most(nums: list[int], limit: int) -> int:\n    \"\"\"Keep up to limit occurrences of every sorted value.\"\"\"\n    if limit < 0:\n        raise ValueError('limit must be nonnegative')\n    if limit == 0:\n        return 0\n    write_index = 0\n    for value in nums:\n        if write_index < limit or value != nums[write_index - limit]:\n            nums[write_index] = value\n            write_index += 1\n    return write_index\n",
+      "example": "[1,1,1,2], k=1 gives [1,2]; k=0 returns 0.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t retain_at_most(std::vector<int>& nums, std::size_t limit) {\n    if (limit == 0)\n        return 0;\n    std::size_t destination = 0;\n    for (int value : nums)\n        if (destination < limit || value != nums[destination - limit])\n            nums[destination++] = value;\n    return destination;\n}\n",
+      "codeExplanation": [
+        "limit generalizes the allowed multiplicity. Returning immediately for limit==0 also avoids a meaningless zero-distance comparison.",
+        "Before destination reaches limit, any value is safe. Thereafter nums[destination-limit] witnesses whether limit equal trailing values already exist.",
+        "Sorted order means matching this witness implies a full quota of that value. Appending only when it differs preserves up to limit copies per run."
+      ],
+      "trace": {
+        "input": "nums=[1,1,1,2], limit=1",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "first 1,destination=0",
+            "destination<limit: keep",
+            "prefix=[1]"
+          ],
+          [
+            "second and third 1",
+            "Both equal nums[destination-limit]=1",
+            "prefix=[1]; destination=1"
+          ],
+          [
+            "value=2",
+            "Witness differs; append",
+            "prefix=[1,2]; return 2"
+          ]
+        ],
+        "output": "2; prefix [1,2]"
+      },
+      "walkthrough": [
+        "first 1,destination=0. destination<limit: keep prefix=[1]",
+        "second and third 1. Both equal nums[destination-limit]=1 prefix=[1]; destination=1",
+        "value=2. Witness differs; append prefix=[1,2]; return 2"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is input length, limit is the per-value cap. A zero cap returns immediately; no cap-sized buffer is allocated."
+      },
+      "cppNotes": "n is input length, limit is the per-value cap. A zero cap returns immediately; no cap-sized buffer is allocated."
+    },
+    {
+      "name": "Keep only values occurring once",
+      "description": "Given sorted values, remove every run with multiplicity greater than one. Return the compacted length.",
+      "intuition": "A run must be inspected completely before retaining anything; keeping its first value prematurely would be wrong.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def retain_singletons(nums: list[int]) -> int:\n    \"\"\"Discard repeated runs entirely while preserving sorted order.\"\"\"\n    read_index = write_index = 0\n    while read_index < len(nums):\n        run_end = read_index + 1\n        while run_end < len(nums) and nums[run_end] == nums[read_index]:\n            run_end += 1\n        if run_end == read_index + 1:\n            nums[write_index] = nums[read_index]\n            write_index += 1\n        read_index = run_end\n    return write_index\n",
+      "example": "[1,1,2,3,3,4] retains [2,4].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t retain_singletons(std::vector<int>& nums) {\n    std::size_t destination = 0, read = 0;\n    while (read < nums.size()) {\n        std::size_t end = read + 1;\n        while (end < nums.size() && nums[end] == nums[read])\n            ++end;\n        if (end == read + 1)\n            nums[destination++] = nums[read];\n        read = end;\n    }\n    return destination;\n}\n",
+      "codeExplanation": [
+        "read starts a run and end scans to its first differing value. Deferring writes until the full run is known distinguishes singletons from duplicates.",
+        "Only end==read+1 copies nums[read] to destination. Entire repeated runs are discarded, including their first entry.",
+        "Set read=end to inspect the next run. Each input is scanned once overall; destination cannot overwrite an unread run."
+      ],
+      "trace": {
+        "input": "nums=[1,1,2,3,3,4]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "read=0,end=2",
+            "Run of two 1s: discard",
+            "destination=0; read=2"
+          ],
+          [
+            "read=2,end=3",
+            "Singleton 2: write; next run 3 has length 2",
+            "prefix=[2]; read=5"
+          ],
+          [
+            "read=5,end=6",
+            "Singleton 4: write; read reaches size",
+            "prefix=[2,4]; return 2"
+          ]
+        ],
+        "output": "2; prefix [2,4]"
+      },
+      "walkthrough": [
+        "read=0,end=2. Run of two 1s: discard destination=0; read=2",
+        "read=2,end=3. Singleton 2: write; next run 3 has length 2 prefix=[2]; read=5",
+        "read=5,end=6. Singleton 4: write; read reaches size prefix=[2,4]; return 2"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is sorted vector length. Each run boundary is found once; compaction reuses input storage."
+      },
+      "cppNotes": "n is sorted vector length. Each run boundary is found once; compaction reuses input storage."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "destination counts retained values. The first two writes are unconditional because no run can yet exceed two entries.",
+    "For later values, compare with nums[destination-2]. Equality means the sorted retained prefix already ends with two copies of this value.",
+    "Reject only that third-or-later copy; otherwise append. The comparison refers to the compacted prefix, so skipped input duplicates do not corrupt the quota."
+  ],
+  "trace": {
+    "input": "nums=[1,1,1,2,2,3]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "first two 1s",
+        "destination<2: keep both",
+        "prefix=[1,1]; destination=2"
+      ],
+      [
+        "third 1,then two 2s",
+        "Reject 1==nums[0]; keep both 2s",
+        "prefix=[1,1,2,2]; destination=4"
+      ],
+      [
+        "value=3",
+        "3 differs from nums[2]=2; append",
+        "prefix=[1,1,2,2,3]; return 5"
+      ]
+    ],
+    "output": "5; prefix [1,1,2,2,3]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is sorted vector length. Comparison uses the retained prefix two slots behind destination."
+  },
+  "cppNotes": "n is sorted vector length. Comparison uses the retained prefix two slots behind destination."
+}

@@ -1,0 +1,171 @@
+{
+  "slug": "symmetric-tree",
+  "pattern": "Mirror-pair traversal",
+  "summary": "Symmetry compares opposite sides at matching distances from the root.",
+  "intuition": [
+    "Matching values at each level are insufficient if null positions are omitted.",
+    "Compare the left subtree with the right subtree under reversed child directions."
+  ],
+  "approaches": [
+    {
+      "name": "Mirror copy then equality",
+      "description": "Allocate a mirrored copy of one subtree and structurally compare it to the other.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Iterative opposite-child pairs",
+      "description": "Compare root.left and root.right, then pair outer children and inner children until all positions agree.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "In [1,2,2,3,4,4,3], the two 2 nodes match.",
+    "Compare outer 3 with 3 and inner 4 with 4; every corresponding null also matches."
+  ],
+  "correctness": "Each pending pair occupies positions reflected across the root. Requiring equal existence and values, and expanding to reflected children, checks every reflected position exactly once.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h is height; the explicit DFS stack avoids recursion limits."
+  },
+  "pitfalls": [
+    "A single root is symmetric.",
+    "Compare left.left to right.right, not right.left."
+  ],
+  "variations": [
+    {
+      "name": "Shape symmetry only",
+      "description": "Ignore node values when checking reflection. Uses original TreeNode.",
+      "intuition": "Retain positional null checks but discard value equality.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def symmetric_shape(root: TreeNode | None) -> bool:\n    \"\"\"Ignore node values when checking reflection. Uses original TreeNode.\"\"\"\n    pending = [(root.left, root.right)] if root else []\n    while pending:\n        left, right = pending.pop()\n        if left is None or right is None:\n            if left is not right:\n                return False\n        else:\n            pending.extend([(left.left, right.right), (left.right, right.left)])\n    return True\n",
+      "example": "[1,2,9] is shape-symmetric despite unequal children.",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nbool symmetric_shape(TreeNode* root) {\n    std::vector<std::pair<TreeNode*, TreeNode*>> pending;\n    if (root)\n        pending.emplace_back(root->left, root->right);\n    while (!pending.empty()) {\n        auto [left, right] = pending.back();\n        pending.pop_back();\n        if (!left || !right) {\n            if (left != right)\n                return false;\n        } else {\n            pending.emplace_back(left->left, right->right);\n            pending.emplace_back(left->right, right->left);\n        }\n    }\n    return true;\n}\n",
+      "cppNotes": "n is node count, h height. Only shape is checked; paired DFS needs O(h) state and makes no changes.",
+      "codeExplanation": [
+        "symmetric_shape uses mirror-position pairs but excludes the value check, because values do not matter under this contract.",
+        "Exactly one null in a pair rejects the tree. Two present nodes schedule their crossed children, so a left branch must have a matching right reflection.",
+        "Return true only after all scheduled pairs have matched existence. Different labels such as 2 and 9 are intentionally accepted when their subtree shapes reflect."
+      ],
+      "trace": {
+        "input": "tree=[1,2,9]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "root1",
+            "Initialize pending=[(left2,right9)]"
+          ],
+          [
+            "pop(2,9)",
+            "Both exist; push their crossed null children"
+          ],
+          [
+            "process(null,null) twice",
+            "Both reflected branches are absent; finish"
+          ]
+        ],
+        "output": "Return true despite the unequal child values."
+      },
+      "walkthrough": [
+        "root1: Initialize pending=[(left2,right9)]",
+        "pop(2,9): Both exist; push their crossed null children",
+        "process(null,null) twice: Both reflected branches are absent; finish",
+        "Return true despite the unequal child values."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count, h height. Only shape is checked; paired DFS needs O(h) state and makes no changes."
+      }
+    },
+    {
+      "name": "Value edits to achieve symmetry",
+      "description": "If shape is symmetric, return the fewest node-value replacements needed; return -1 for a shape mismatch. Uses original TreeNode.",
+      "intuition": "Each reflected unequal pair needs exactly one edit, independently of all other pairs.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def symmetry_value_edits(root: TreeNode | None) -> int:\n    \"\"\"If shape is symmetric, return the fewest node-value replacements needed; return -1 for a shape mismatch. Uses original TreeNode.\"\"\"\n    pending = [(root.left, root.right)] if root else []\n    edits = 0\n    while pending:\n        left, right = pending.pop()\n        if left is None or right is None:\n            if left is not right:\n                return -1\n        else:\n            edits += left.val != right.val\n            pending.extend([(left.left, right.right), (left.right, right.left)])\n    return edits\n",
+      "example": "[1,2,3] needs one replacement.",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nint symmetry_value_edits(TreeNode* root) {\n    std::vector<std::pair<TreeNode*, TreeNode*>> pending;\n    if (root)\n        pending.emplace_back(root->left, root->right);\n    int edits = 0;\n    while (!pending.empty()) {\n        auto [left, right] = pending.back();\n        pending.pop_back();\n        if (!left || !right) {\n            if (left != right)\n                return -1;\n        } else {\n            if (left->val != right->val)\n                ++edits;\n            pending.emplace_back(left->left, right->right);\n            pending.emplace_back(left->right, right->left);\n        }\n    }\n    return edits;\n}\n",
+      "cppNotes": "n is node count, h height. One mismatch counter and O(h) mirrored pairs count necessary edits; shape mismatch returns -1 without mutation.",
+      "codeExplanation": [
+        "pending checks the same mirror positions as symmetry validation. A pair with exactly one real node returns -1 because changing values cannot create or delete a branch.",
+        "For a pair of real nodes, increment edits exactly when their values differ. One edit to either member makes that pair equal.",
+        "Each reflected pair is visited once and value requirements of distinct pairs do not conflict. Summing mismatches therefore gives the minimum edits when the shape is already symmetric."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initialize children pair(2,3)",
+            "edits=0"
+          ],
+          [
+            "pop(2,3)",
+            "Values differ; edits=1; schedule null descendant pairs"
+          ],
+          [
+            "process both null pairs",
+            "No further edits; pending empty"
+          ]
+        ],
+        "output": "Return 1; changing either child value is enough."
+      },
+      "walkthrough": [
+        "initialize children pair(2,3): edits=0",
+        "pop(2,3): Values differ; edits=1; schedule null descendant pairs",
+        "process both null pairs: No further edits; pending empty",
+        "Return 1; changing either child value is enough."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count, h height. One mismatch counter and O(h) mirrored pairs count necessary edits; shape mismatch returns -1 without mutation."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: A 4,000-node one-sided chain is rejected without recursion. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "The root is symmetric with itself, so initialize pending with its left and right subtrees. An empty root returns true.",
+    "For each pair, require both nodes absent or both present with equal val. A one-sided missing child disproves symmetry even when all visible values match.",
+    "Cross the descendant pairs: left->left with right->right and left->right with right->left. This enforces the reflection relation at every depth, while an explicit stack avoids linear recursion depth."
+  ],
+  "trace": {
+    "input": "tree=[1,2,2,3,4,4,3]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pair left2,right2",
+        "Values match; push outer(3,3) then inner(4,4)"
+      ],
+      [
+        "pop inner pair4,4",
+        "Values match and both corresponding descendant pairs are null"
+      ],
+      [
+        "pop outer pair3,3",
+        "Values match and null descendants pass; pending empties"
+      ]
+    ],
+    "output": "Return true."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count, h height. Mirror pairs use an explicit DFS worklist bounded by height; neither values nor child pointers are changed."
+  },
+  "cppNotes": "n is node count, h height. Mirror pairs use an explicit DFS worklist bounded by height; neither values nor child pointers are changed."
+}

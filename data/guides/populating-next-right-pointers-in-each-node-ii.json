@@ -1,0 +1,176 @@
+{
+  "slug": "populating-next-right-pointers-in-each-node-ii",
+  "pattern": "Level links as traversal storage",
+  "summary": "Once one level is linked, its next pointers are a free queue for constructing the following level.",
+  "intuition": [
+    "BFS with a queue is simple but may store an entire wide level.",
+    "A sentinel and tail append all children in order while scanning parents through their established next pointers."
+  ],
+  "approaches": [
+    {
+      "name": "Queue by levels",
+      "description": "Store one level in a queue, connect consecutive dequeued nodes, and enqueue their children.",
+      "time": "O(n)",
+      "space": "O(w)"
+    },
+    {
+      "name": "Thread the next level",
+      "description": "Start with root.next=None. Scan each linked level, append its left then right children to a new next chain, and continue from that chain’s sentinel.",
+      "time": "O(n)",
+      "space": "O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,4,5,null,7], root’s children form 2→3.",
+    "Scanning 2 then 3 appends 4,5,7 to form 4→5→7, bridging the missing child under 3."
+  ],
+  "correctness": "The current level’s next chain lists exactly its nodes from left to right. Appending children in parent order and left-before-right order therefore builds exactly the following level’s chain; the final tail is explicitly terminated.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1) auxiliary",
+    "notes": "n is node count; w is maximum width for the baseline. One temporary sentinel per level is live at a time. Existing next pointers are overwritten."
+  },
+  "pitfalls": [
+    "Do not assume a perfect tree or pair only siblings.",
+    "Terminate the last next link to avoid following stale input links."
+  ],
+  "variations": [
+    {
+      "name": "Read levels using next links",
+      "description": "Return lists of level values after connecting the tree. Uses original Solution and Node.",
+      "intuition": "Follow next for horizontal movement and retain the first child encountered for the next level.",
+      "time": "O(n)",
+      "space": "O(n) output, O(1) auxiliary",
+      "code": "def horizontal_levels(root: Node | None) -> list[list[int]]:\n    \"\"\"Return lists of level values after connecting the tree. Uses original Solution and Node.\"\"\"\n    Solution().connect(root)\n    result = []\n    while root:\n        row = []\n        following = None\n        current = root\n        while current:\n            row.append(current.val)\n            if following is None:\n                following = current.left or current.right\n            current = current.next\n        result.append(row)\n        root = following\n    return result\n",
+      "example": "[1,2,3,4,null,null,7] gives [[1],[2,3],[4,7]].",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nstd::vector<std::vector<int>> horizontal_levels(Node* root) {\n    Solution().connect(root);\n    std::vector<std::vector<int>> result;\n    while (root) {\n        std::vector<int> row;\n        Node* following = nullptr;\n        for (auto current = root; current; current = current->next) {\n            row.push_back(current->val);\n            if (!following)\n                following = current->left ? current->left : current->right;\n        }\n        result.push_back(std::move(row));\n        root = following;\n    }\n    return result;\n}\n",
+      "cppNotes": "n is node count. Reconnect first, then collect O(n) output values through next chains; no queue beyond constant traversal pointers.",
+      "codeExplanation": [
+        "Call connect first to overwrite next links with valid null-terminated horizontal levels.",
+        "For each root-level start, current follows next and appends values to row. following is set to the first existing child encountered left to right, which is the next level’s first node.",
+        "Move root=following after appending the row. The output stores all values, but the traversal itself needs only current/following pointers and does not allocate a BFS queue."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4,null,null,7]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "connect",
+            "Levels linked as1;2->3;4->7"
+          ],
+          [
+            "scan level starting1",
+            "row=[1], following=2; result=[[1]]"
+          ],
+          [
+            "scan level starting2",
+            "row=[2,3], following=4"
+          ],
+          [
+            "scan level starting4",
+            "row=[4,7], following=null; finish"
+          ]
+        ],
+        "output": "Return [[1],[2,3],[4,7]]."
+      },
+      "walkthrough": [
+        "connect: Levels linked as1;2->3;4->7",
+        "scan level starting1: row=[1], following=2; result=[[1]]",
+        "scan level starting2: row=[2,3], following=4",
+        "scan level starting4: row=[4,7], following=null; finish",
+        "Return [[1],[2,3],[4,7]]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output, O(1) auxiliary",
+        "notes": "n is node count. Reconnect first, then collect O(n) output values through next chains; no queue beyond constant traversal pointers."
+      }
+    },
+    {
+      "name": "Link each level cyclically",
+      "description": "Set the final node’s next to the first node of its level, including self-loops for singleton levels. Uses original Solution and Node.",
+      "intuition": "Build finite chains first; while scanning each chain, find its tail and the next level before closing the ring.",
+      "time": "O(n)",
+      "space": "O(1) auxiliary",
+      "code": "def connect_circular(root: Node | None) -> Node | None:\n    \"\"\"Set the final node’s next to the first node of its level, including self-loops for singleton levels. Uses original Solution and Node.\"\"\"\n    Solution().connect(root)\n    level = root\n    while level:\n        current = level\n        following = None\n        while True:\n            if following is None:\n                following = current.left or current.right\n            if current.next is None:\n                current.next = level\n                break\n            current = current.next\n        level = following\n    return root\n",
+      "example": "For root 1 with children 2,3, links are 1→1 and 2→3→2.",
+      "codeCpp": "\nNode* connect_circular(Node* root) {\n    Solution().connect(root);\n    auto level = root;\n    while (level) {\n        Node* following = nullptr;\n        auto current = level;\n        while (true) {\n            if (!following)\n                following = current->left ? current->left : current->right;\n            if (!current->next) {\n                current->next = level;\n                break;\n            }\n            current = current->next;\n        }\n        level = following;\n    }\n    return root;\n}\n",
+      "cppNotes": "n is node count. Reconnect in O(n) first, then close each level cycle using O(1) pointers. Subsequent callers must recognize that next links are circular.",
+      "codeExplanation": [
+        "Run original connect to guarantee that each level is initially a finite chain, even if the caller supplied stale next links.",
+        "Scan current to the last node before making that level circular. Record following from the earliest existing child while the current level still has its null terminator.",
+        "At the last node, set current->next=level and break immediately. Advance using following rather than walking the now-cyclic chain, so each level is linked exactly once."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "connect",
+            "1.next=null, 2.next=3, 3.next=null"
+          ],
+          [
+            "level1",
+            "following=2; last node1 links next back to1; break"
+          ],
+          [
+            "level2",
+            "Walk2 then3; no children; link3.next=2; following=null"
+          ]
+        ],
+        "output": "Return root with cycles 1->1 and 2->3->2."
+      },
+      "walkthrough": [
+        "connect: 1.next=null, 2.next=3, 3.next=null",
+        "level1: following=2; last node1 links next back to1; break",
+        "level2: Walk2 then3; no children; link3.next=2; following=null",
+        "Return root with cycles 1->1 and 2->3->2."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1) auxiliary",
+        "notes": "n is node count. Reconnect in O(n) first, then close each level cycle using O(1) pointers. Subsequent callers must recognize that next links are circular."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Clear root->next first so even stale input next pointers cannot corrupt the initial frontier. level identifies the first node of the current linked level.",
+    "A stack-allocated sentinel and tail build the next level while current walks the already completed next chain. Append each existing left child before its right sibling.",
+    "Terminate tail->next=null before moving level=sentinel.next, overwriting stale tail links. Only a constant number of pointers and one sentinel are live; the algorithm uses the tree’s next links as its frontier."
+  ],
+  "trace": {
+    "input": "tree=[1,2,3,4,5,null,7]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "level1: current1",
+        "Append children2,3; terminate3.next=null; next level starts2"
+      ],
+      [
+        "level2: current2 then3",
+        "Append4,5,7; links4->5->7->null"
+      ],
+      [
+        "level3: current4,5,7",
+        "No children; sentinel.next=null; terminate"
+      ]
+    ],
+    "output": "Return root with level chains 1; 2->3; 4->5->7."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1) auxiliary",
+    "notes": "n is node count. next links act as the current frontier; one local sentinel and a few borrowed pointers build the next level. Existing next pointers are overwritten, with every tail terminated."
+  },
+  "cppNotes": "n is node count. next links act as the current frontier; one local sentinel and a few borrowed pointers build the next level. Existing next pointers are overwritten, with every tail terminated."
+}

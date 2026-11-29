@@ -1,0 +1,181 @@
+{
+  "slug": "palindrome-number",
+  "pattern": "Reverse half the digits",
+  "summary": "Compare the first half of a nonnegative integer with the reversed second half, without allocating a decimal string.",
+  "intuition": [
+    "Negative numbers cannot match their reversed decimal spelling because the minus sign has no matching final sign. Nonzero numbers ending in zero also fail.",
+    "Reverse low digits only until the remaining high half is no larger than the reversed half; this avoids reversing the entire value."
+  ],
+  "approaches": [
+    {
+      "name": "String reversal",
+      "description": "Convert x to a decimal string and compare it with its reverse. It is simple but allocates digit strings.",
+      "time": "O(d)",
+      "space": "O(d)"
+    },
+    {
+      "name": "Half reversal",
+      "description": "Repeatedly transfer the last digit into reversed_half. At the crossing point compare equal halves, or discard one middle digit for odd length.",
+      "time": "O(d), equivalently O(log x) digit operations",
+      "space": "O(1) fixed-width integer slots"
+    }
+  ],
+  "walkthrough": [
+    "For 12321, successive states (remaining,reversed) are (1232,1), (123,12), (12,123).",
+    "The lengths have crossed; dropping the middle digit from 123 gives 12, matching the remaining half."
+  ],
+  "correctness": "Each transfer moves the next low digit to the reversed half. At termination, an even-digit palindrome has identical remaining and reversed halves. For odd length, the reversed half has one extra middle digit, which is irrelevant and removed by division by ten. The initial sign/zero checks eliminate decimal forms incompatible with this comparison.",
+  "complexity": {
+    "time": "O(d), equivalently O(log x) digit operations",
+    "space": "O(1) fixed-width integer slots",
+    "notes": "d is the decimal digit count; x=0 is a palindrome. Original signed 32-bit inputs permit unit-cost integer operations. Generalized arbitrary-size division and multiplication have digit-dependent costs."
+  },
+  "pitfalls": [
+    "Allow zero itself while rejecting other values ending in zero.",
+    "For odd digit counts, reversed_half//10 removes the middle digit."
+  ],
+  "variations": [
+    {
+      "name": "Palindrome in any base",
+      "description": "Return whether nonnegative value has a palindromic base-b digit representation, with b≥2. Negative values return False.",
+      "intuition": "The same half-reversal argument works with quotient/remainder in base b instead of ten.",
+      "time": "O(log_b(value)) digit operations",
+      "space": "O(1) integer slots",
+      "code": "from __future__ import annotations\n\ndef palindrome_in_base(value: int, base: int) -> bool:\n    \"\"\"Generalize digit extraction to any integral base at least two.\"\"\"\n    if base < 2:\n        raise ValueError('Base must be at least two')\n    if value < 0 or (value and value % base == 0):\n        return False\n    reversed_half = 0\n    while value > reversed_half:\n        reversed_half = reversed_half * base + value % base\n        value //= base\n    return value == reversed_half or value == reversed_half // base\n",
+      "example": "9 is binary 1001, so base 2 returns True.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n\nbool palindrome_in_base(std::int64_t value, std::int64_t base) {\n    if (base < 2) {\n        throw std::invalid_argument(\"Base must be at least two\");\n    }\n    if (value < 0 || (value != 0 && value % base == 0)) {\n        return false;\n    }\n    std::int64_t reversedHalf = 0;\n    while (value > reversedHalf) {\n        reversedHalf = reversedHalf * base + value % base;\n        value /= base;\n    }\n    return value == reversedHalf || value == reversedHalf / base;\n}\n",
+      "codeExplanation": [
+        "palindrome_in_base rejects bases below two and handles negative values or a nonzero trailing zero before digit extraction.",
+        "Replacing decimal %10 and /10 with %base and /base maintains reversedHalf as the reversed low-digit suffix.",
+        "The same equal-half or odd-middle comparison decides the palindrome. C++ inputs are nonnegative int64_t values after the negative guard."
+      ],
+      "trace": {
+        "input": "value=9 (1001 base2),base=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=9,reversedHalf=0",
+            "Extract digit1",
+            "value=4,reversedHalf=1"
+          ],
+          [
+            "value=4>1",
+            "Extract digit0",
+            "value=2,reversedHalf=2"
+          ],
+          [
+            "Halves meet",
+            "value==reversedHalf",
+            "Return true for binary1001"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "value=9,reversedHalf=0; Extract digit1; value=4,reversedHalf=1.",
+        "value=4>1; Extract digit0; value=2,reversedHalf=2.",
+        "Halves meet; value==reversedHalf; Return true for binary1001."
+      ],
+      "complexityCpp": {
+        "time": "O(log_b(value+1)) digit steps",
+        "space": "O(1)",
+        "notes": "value and base use int64_t with base>=2; negative value returns false. Only half of the finite representation is reversed."
+      },
+      "cppNotes": "value and base use int64_t with base>=2; negative value returns false. Only half of the finite representation is reversed."
+    },
+    {
+      "name": "Smallest greater decimal palindrome",
+      "description": "For nonnegative x, return the smallest decimal palindrome strictly greater than x.",
+      "intuition": "Mirror the high half; if that is not greater, increment the high half and mirror again. Overflow produces 10^d+1.",
+      "time": "O(d) digit operations, excluding arbitrary-precision conversion details",
+      "space": "O(d)",
+      "code": "from __future__ import annotations\n\ndef next_palindrome(value: int) -> int:\n    \"\"\"Construct the next palindrome by mirroring a prefix.\"\"\"\n    text = str(value)\n    size = len(text)\n    half = (size + 1) // 2\n    prefix = text[:half]\n    mirrored = prefix + prefix[:size // 2][::-1]\n    if int(mirrored) > value:\n        return int(mirrored)\n    prefix = str(int(prefix) + 1)\n    if len(prefix) > half:\n        return 10 ** size + 1\n    return int(prefix + prefix[:size // 2][::-1])\n",
+      "example": "123 gives 131; 999 gives 1001.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <string>\n\nstd::uint64_t next_palindrome(std::uint64_t value) {\n    const std::string text = std::to_string(value);\n    const std::size_t half = (text.size() + 1) / 2;\n    auto mirror = [&](const std::string& prefix) {\n        std::string result = prefix;\n        for (std::size_t index = text.size() / 2; index > 0; --index) {\n            result.push_back(prefix[index - 1]);\n        }\n        return result;\n    };\n    std::string prefix = text.substr(0, half);\n    std::string candidate = mirror(prefix);\n    if (candidate <= text) {\n        std::size_t index = prefix.size();\n        while (index > 0 && prefix[index - 1] == '9') {\n            prefix[--index] = '0';\n        }\n        if (index == 0) {\n            candidate = \"1\" + std::string(text.size() - 1, '0') + \"1\";\n        } else {\n            ++prefix[index - 1];\n            candidate = mirror(prefix);\n        }\n    }\n    std::uint64_t result = 0;\n    for (char digit : candidate) {\n        const unsigned valueDigit = static_cast<unsigned>(digit - '0');\n        if (result > (std::numeric_limits<std::uint64_t>::max() - valueDigit) / 10) {\n            throw std::overflow_error(\"Next palindrome exceeds uint64_t\");\n        }\n        result = result * 10 + valueDigit;\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "text and prefix keep decimal digits as strings. mirror copies the first half into its reflected suffix without touching the middle twice.",
+        "If candidate<=text, prefix is incremented with carry before remirroring; an all-nine prefix creates the next longer palindrome 10^d+1.",
+        "The final digit scan checks uint64_t capacity before every multiply-and-add and throws overflow_error when the next palindrome cannot fit."
+      ],
+      "trace": {
+        "input": "value=123",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "text=\"123\",prefix=\"12\"",
+            "mirror(prefix) produces \"121\"",
+            "candidate<=text, so it is not strictly greater"
+          ],
+          [
+            "Increment prefix",
+            "Last prefix digit2 becomes3",
+            "prefix=\"13\"; mirror gives \"131\""
+          ],
+          [
+            "Parse checked result",
+            "Accumulate digits1,3,1",
+            "result=131; return"
+          ]
+        ],
+        "output": "131"
+      },
+      "walkthrough": [
+        "text=\"123\",prefix=\"12\"; mirror(prefix) produces \"121\"; candidate<=text, so it is not strictly greater.",
+        "Increment prefix; Last prefix digit2 becomes3; prefix=\"13\"; mirror gives \"131\".",
+        "Parse checked result; Accumulate digits1,3,1; result=131; return."
+      ],
+      "complexityCpp": {
+        "time": "O(d)",
+        "space": "O(d)",
+        "notes": "d is decimal digit count of uint64_t value. String mirroring/incrementing plus checked parsing; throws overflow_error when no larger palindrome fits."
+      },
+      "cppNotes": "d is decimal digit count of uint64_t value. String mirroring/incrementing plus checked parsing; throws overflow_error when no larger palindrome fits."
+    }
+  ],
+  "testNotes": "Checks odd/even palindromes, negatives, a trailing zero and zero itself; seeded integers are compared with decimal-string reversal. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "Negative numbers and nonzero values ending in zero cannot be decimal palindromes; the guard handles both before reversal.",
+    "reversedHalf consumes low digits while x retains the high prefix. Stopping when x<=reversedHalf avoids reversing the entire 32-bit number.",
+    "Equal halves certify even digit counts; x==reversedHalf/10 removes an odd-length middle digit. Zero passes with both halves zero."
+  ],
+  "trace": {
+    "input": "x=1221",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "x=1221,reversedHalf=0",
+        "Move last digit1 into reversedHalf",
+        "x=122,reversedHalf=1"
+      ],
+      [
+        "x=122>1",
+        "Move last digit2",
+        "x=12,reversedHalf=12"
+      ],
+      [
+        "x<=reversedHalf",
+        "Halves are equal",
+        "Return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(d)",
+    "space": "O(1)",
+    "notes": "d is decimal digit count of a signed-32-bit input; digit-half reversal avoids overflowing a full reversal."
+  },
+  "cppNotes": "d is decimal digit count of a signed-32-bit input; digit-half reversal avoids overflowing a full reversal."
+}

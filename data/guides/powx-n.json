@@ -1,0 +1,181 @@
+{
+  "slug": "powx-n",
+  "pattern": "Exponentiation by squaring",
+  "summary": "Use the binary digits of the exponent to reduce multiplication count from linear to logarithmic.",
+  "intuition": [
+    "If the exponent is even, x^n=(x²)^(n/2); an odd exponent contributes one extra factor of x.",
+    "Consume one exponent bit per iteration, multiplying the result only when that bit is set. Negative exponents first invert the base."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated multiplication",
+      "description": "Multiply x into the result |n| times and invert for a negative exponent. The minimum signed exponent can also overflow when negated in fixed-width languages.",
+      "time": "O(|n|)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Iterative binary powering",
+      "description": "Maintain result, current squared base and remaining nonnegative exponent. Multiply on odd bits, square the base and halve the exponent.",
+      "time": "O(log(|n|+1)) floating-point multiplications",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 2^10, binary exponent 1010 selects squared factors 4 and 256.",
+    "Their product is 1024, using four squaring stages instead of ten repeated multiplications."
+  ],
+  "correctness": "The invariant result·base^remaining equals the requested power after any initial reciprocal conversion. An odd bit transfers one base factor into result; squaring base and halving remaining preserves the product for the rest. At remaining=0, result alone is the requested value.",
+  "complexity": {
+    "time": "O(log(|n|+1)) floating-point multiplications",
+    "space": "O(1)",
+    "notes": "Floating-point operations incur ordinary rounding and overflow/underflow behavior; this is not exact real arithmetic. The original contract excludes zero raised to a negative power. Python negation safely handles the minimum signed 32-bit exponent."
+  },
+  "pitfalls": [
+    "Convert a negative exponent to positive only after taking the reciprocal of x.",
+    "Return 1 for exponent zero, including the judge’s chosen convention for 0^0 if encountered."
+  ],
+  "variations": [
+    {
+      "name": "Modular integer exponentiation",
+      "description": "Return base^exponent modulo modulus for exponent≥0 and modulus>0.",
+      "intuition": "Reduce every multiplication modulo modulus to keep intermediate integers bounded by roughly modulus².",
+      "time": "O(log(exponent+1)) modular multiplications",
+      "space": "O(log modulus) bits",
+      "code": "from __future__ import annotations\n\ndef modular_power(base: int, exponent: int, modulus: int) -> int:\n    \"\"\"Compute exact modular powers with bounded intermediate values.\"\"\"\n    if exponent < 0 or modulus <= 0:\n        raise ValueError('Expected nonnegative exponent and positive modulus')\n    result = 1 % modulus\n    base %= modulus\n    while exponent:\n        if exponent & 1:\n            result = result * base % modulus\n        base = base * base % modulus\n        exponent >>= 1\n    return result\n",
+      "example": "2^10 mod 1000 is 24.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n\nint modular_power(long long base, std::uint64_t exponent, int modulus) {\n    if (modulus <= 0) {\n        throw std::invalid_argument(\"Modulus must be positive\");\n    }\n    long long reduced = (base % modulus + modulus) % modulus;\n    long long result = 1 % modulus;\n    while (exponent != 0) {\n        if ((exponent & 1U) != 0) {\n            result = result * reduced % modulus;\n        }\n        reduced = reduced * reduced % modulus;\n        exponent >>= 1;\n    }\n    return static_cast<int>(result);\n}\n",
+      "codeExplanation": [
+        "modular_power rejects nonpositive modulus and normalizes negative base to [0,modulus).",
+        "result multiplies reduced on set exponent bits, while repeated squaring builds the next binary power.",
+        "Modulus is a positive int, making products of two residues safe in long long; exponent is uint64_t and all arithmetic remains exact."
+      ],
+      "trace": {
+        "input": "base=3,exponent=5,modulus=7",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "exponent5,reduced3,result1",
+            "Take3; square3 modulo7",
+            "result3,reduced2,exponent2"
+          ],
+          [
+            "exponent2",
+            "Skip result; square2 modulo7",
+            "result3,reduced4,exponent1"
+          ],
+          [
+            "exponent1",
+            "Take4:3*4 modulo7",
+            "result5; return"
+          ]
+        ],
+        "output": "5"
+      },
+      "walkthrough": [
+        "exponent5,reduced3,result1; Take3; square3 modulo7; result3,reduced2,exponent2.",
+        "exponent2; Skip result; square2 modulo7; result3,reduced4,exponent1.",
+        "exponent1; Take4:3*4 modulo7; result5; return."
+      ],
+      "complexityCpp": {
+        "time": "O(log(e+1))",
+        "space": "O(1)",
+        "notes": "e is uint64_t exponent, base is signed-64-bit and modulus a positive int. Residue products fit signed64 because modulus<=INT_MAX."
+      },
+      "cppNotes": "e is uint64_t exponent, base is signed-64-bit and modulus a positive int. Residue products fit signed64 because modulus<=INT_MAX."
+    },
+    {
+      "name": "Geometric sum modulo m",
+      "description": "Return 1+x+…+x^(n-1) modulo m for n≥0 and m>0, without division.",
+      "intuition": "Combine blocks represented by (power,sum): appending a block adds old_power·block_sum; doubling a block multiplies its sum by 1+block_power.",
+      "time": "O(log(n+1)) modular multiplications",
+      "space": "O(log m) bits",
+      "code": "from __future__ import annotations\n\ndef geometric_sum_mod(x: int, n: int, modulus: int) -> int:\n    \"\"\"Binary-compose geometric blocks without modular inverses.\"\"\"\n    power, total = (1 % modulus, 0)\n    block_power, block_sum = (x % modulus, 1 % modulus)\n    while n:\n        if n & 1:\n            total = (total + power * block_sum) % modulus\n            power = power * block_power % modulus\n        block_sum = block_sum * (1 + block_power) % modulus\n        block_power = block_power * block_power % modulus\n        n >>= 1\n    return total\n",
+      "example": "x=2,n=4,m=100 gives 1+2+4+8=15.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n\nint geometric_sum_mod(long long x, std::uint64_t n, int modulus) {\n    if (modulus <= 0) {\n        throw std::invalid_argument(\"Modulus must be positive\");\n    }\n    long long power = 1 % modulus;\n    long long total = 0;\n    long long blockPower = (x % modulus + modulus) % modulus;\n    long long blockSum = 1 % modulus;\n    while (n != 0) {\n        if ((n & 1U) != 0) {\n            total = (total + power * blockSum) % modulus;\n            power = power * blockPower % modulus;\n        }\n        blockSum = blockSum * (1 + blockPower) % modulus;\n        blockPower = blockPower * blockPower % modulus;\n        n >>= 1;\n    }\n    return static_cast<int>(total);\n}\n",
+      "codeExplanation": [
+        "power,total describe the already appended geometric prefix; blockPower,blockSum describe the current power-of-two-length block.",
+        "A set bit appends that block using total+=power*blockSum and advances power by blockPower, all modulo modulus.",
+        "Doubling a block uses blockSum*(1+blockPower) and blockPower^2; this requires no modular inverse and works even when x-1 is not invertible."
+      ],
+      "trace": {
+        "input": "x=2,n=4,modulus=7",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "n4,block length1",
+            "No append; double block",
+            "blockPower4,blockSum3,n2"
+          ],
+          [
+            "n2,block length2",
+            "No append; double block",
+            "blockPower2,blockSum1,n1"
+          ],
+          [
+            "n1,block length4",
+            "Append block sum1 to total0",
+            "total1; return (1+2+4+8)%7=1"
+          ]
+        ],
+        "output": "1"
+      },
+      "walkthrough": [
+        "n4,block length1; No append; double block; blockPower4,blockSum3,n2.",
+        "n2,block length2; No append; double block; blockPower2,blockSum1,n1.",
+        "n1,block length4; Append block sum1 to total0; total1; return (1+2+4+8)%7=1."
+      ],
+      "complexityCpp": {
+        "time": "O(log(n+1))",
+        "space": "O(1)",
+        "notes": "n is uint64_t term count, x is signed-64-bit and modulus a positive int. Block products fit long long and no division by x-1 is needed."
+      },
+      "cppNotes": "n is uint64_t term count, x is signed-64-bit and modulus a positive int. Block products fit long long and no division by x-1 is needed."
+    }
+  ],
+  "testNotes": "Checks positive, negative and zero exponents plus a fractional base, with tolerance for floating-point rounding; variants verify modular powers and geometric sums. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "n is promoted to long long before negation, so INT_MIN is handled without signed overflow. A negative exponent reciprocates x and becomes positive.",
+    "result accumulates selected binary powers; an odd exponent bit multiplies the current x into it.",
+    "Squaring x and shifting exponent halve the remaining work each iteration. Floating-point rounding and overflow/underflow still follow normal double arithmetic."
+  ],
+  "trace": {
+    "input": "x=2,n=10",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "exponent10,result1,x2",
+        "Even bit: skip result; square x and shift",
+        "exponent5,x4,result1"
+      ],
+      [
+        "exponent5 then2",
+        "Take x4, then skip x16",
+        "exponent1,x256,result4"
+      ],
+      [
+        "exponent1",
+        "Take x256; square and shift to0",
+        "result1024; return"
+      ]
+    ],
+    "output": "1024"
+  },
+  "complexityCpp": {
+    "time": "O(log(abs(n)+1))",
+    "space": "O(1)",
+    "notes": "n is signed-int exponent. Promotion precedes negation, including INT_MIN. Floating-point double arithmetic has normal rounding/overflow/underflow behavior."
+  },
+  "cppNotes": "n is signed-int exponent. Promotion precedes negation, including INT_MIN. Floating-point double arithmetic has normal rounding/overflow/underflow behavior."
+}

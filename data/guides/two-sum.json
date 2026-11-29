@@ -1,0 +1,187 @@
+{
+  "slug": "two-sum",
+  "pattern": "Complement lookup",
+  "summary": "Look for the missing partner among earlier values before inserting the current index.",
+  "intuition": [
+    "For a current value x, the only useful partner is target-x. Searching all earlier values repeatedly is unnecessary if their indices are indexed by value.",
+    "Check the complement in a dictionary, then record the current value. This order guarantees the same input occurrence cannot be used twice, while allowing two different copies of an equal value."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate distinct index pairs",
+      "description": "For each i, test every j>i until nums[i]+nums[j] equals target.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Sort indexed values",
+      "description": "Sort (value,index) pairs and use two endpoints, returning original indices. Sorting adds time and storage.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "One-pass complement map",
+      "description": "Map earlier values to an index and check each incoming value’s required complement.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For [2,7,11,15], target=9, value 2 needs 7, which is not stored; record 2→0.",
+    "At value 7, complement 2 maps to index 0. Return [0,1]."
+  ],
+  "correctness": "Before processing index i, the dictionary contains an earlier index for every value seen so far. If the complement exists, those two distinct indices sum to target. Any guaranteed solution has an earlier and later endpoint; when its later endpoint is processed, its earlier value is already present, so a solution must be found.",
+  "complexity": {
+    "time": "O(n) expected",
+    "space": "O(n)",
+    "notes": "n is list length. Hash-table operations are expected constant time rather than worst-case guaranteed; indices returned are zero-based."
+  },
+  "pitfalls": [
+    "Insert only after checking the complement, otherwise target=2*x can incorrectly reuse one element.",
+    "Return original indices; sorting raw values would lose them."
+  ],
+  "variations": [
+    {
+      "name": "Return every index pair",
+      "description": "Return all pairs (i,j), i<j, whose values sum to target. Duplicate value occurrences produce distinct pairs.",
+      "intuition": "Store every earlier index per value, rather than one representative. For each current value, emit a pair for every earlier complement index.",
+      "time": "O(n+k) expected",
+      "space": "O(n+k)",
+      "code": "def all_two_sum_indices(nums: list[int], target: int) -> list[tuple[int, int]]:\n    \"\"\"Enumerate all matching index pairs; k can be quadratic.\"\"\"\n    earlier: dict[int, list[int]] = {}\n    pairs = []\n    for index, value in enumerate(nums):\n        for partner_index in earlier.get(target - value, []):\n            pairs.append((partner_index, index))\n        earlier.setdefault(value, []).append(index)\n    return pairs\n",
+      "example": "[1,1,1], target 2 gives [(0,1),(0,2),(1,2)].",
+      "codeCpp": "#include <unordered_map>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> all_two_sum_indices(const std::vector<int>& nums, int target) {\n    std::unordered_map<long long, std::vector<int>> earlier;\n    std::vector<std::pair<int, int>> pairs;\n    for (int index = 0; index < static_cast<int>(nums.size()); ++index) {\n        auto partners = earlier.find(static_cast<long long>(target) - nums[index]);\n        if (partners != earlier.end())\n            for (int partner_index : partners->second)\n                pairs.emplace_back(partner_index, index);\n        earlier[nums[index]].push_back(index);\n    }\n    return pairs;\n}\n",
+      "codeExplanation": [
+        "earlier stores a list of all preceding indices per value rather than one representative, because every matching index pair must be returned.",
+        "For current index, append one pair for every earlier complement occurrence, then append current index to its own value list.",
+        "Looking up before appending guarantees i<j and prevents self-pairs. Every valid pair is emitted exactly when its later endpoint is scanned; output can be quadratic."
+      ],
+      "trace": {
+        "input": "nums=[1,1,1], target=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=0",
+            "No earlier 1; save index 0",
+            "earlier[1]=[0],pairs=[]"
+          ],
+          [
+            "index=1",
+            "Pair with saved index 0; then save 1",
+            "pairs=[(0,1)],earlier[1]=[0,1]"
+          ],
+          [
+            "index=2",
+            "Pair with 0 and 1; finish",
+            "pairs=[(0,1),(0,2),(1,2)]"
+          ]
+        ],
+        "output": "[(0,1),(0,2),(1,2)]"
+      },
+      "walkthrough": [
+        "index=0. No earlier 1; save index 0 earlier[1]=[0],pairs=[]",
+        "index=1. Pair with saved index 0; then save 1 pairs=[(0,1)],earlier[1]=[0,1]",
+        "index=2. Pair with 0 and 1; finish pairs=[(0,1),(0,2),(1,2)]"
+      ],
+      "complexityCpp": {
+        "time": "O(n+k) expected; O(n²+k) worst case",
+        "space": "O(n+k)",
+        "notes": "n is input length, k index pairs. Lists retain all earlier occurrences; output can contain n(n-1)/2 pairs."
+      },
+      "cppNotes": "n is input length, k index pairs. Lists retain all earlier occurrences; output can contain n(n-1)/2 pairs."
+    },
+    {
+      "name": "Maintain a multiset for changing target queries",
+      "description": "Support add(value) and find(target), which asks whether two distinct stored occurrences sum to target. Values are never removed.",
+      "intuition": "Changing query targets prevent maintaining one fixed complement map. Keep value frequencies; for each distinct value in a query, require its complement, with count≥2 when both are equal.",
+      "time": "O(1) expected add; O(d) expected find",
+      "space": "O(d)",
+      "code": "class TwoSumMultiset:\n    \"\"\"An append-only multiset supporting arbitrary target-existence queries.\"\"\"\n\n    def __init__(self) -> None:\n        self._counts: dict[int, int] = {}\n\n    def add(self, value: int) -> None:\n        self._counts[value] = self._counts.get(value, 0) + 1\n\n    def find(self, target: int) -> bool:\n        for value, count in self._counts.items():\n            complement = target - value\n            if complement in self._counts and (complement != value or count >= 2):\n                return True\n        return False\n",
+      "example": "After add(1), find(2) is False; after another add(1), it is True.",
+      "codeCpp": "#include <cstddef>\n#include <unordered_map>\n\nclass TwoSumMultiset {\n    std::unordered_map<long long, std::size_t> counts_;\n\n  public:\n    void add(int value) {\n        ++counts_[value];\n    }\n    bool find(int target) const {\n        for (const auto& [value, count] : counts_) {\n            long long complement = static_cast<long long>(target) - value;\n            if (counts_.count(complement) && (complement != value || count >= 2))\n                return true;\n        }\n        return false;\n    }\n};\n",
+      "codeExplanation": [
+        "counts_ stores multiplicities for an append-only multiset. add increments a count without precomputing all pair sums.",
+        "find scans each distinct value and checks whether target-value exists. Widened keys prevent overflow in complement subtraction for int inputs.",
+        "When complement==value, require count>=2 to supply two distinct occurrences. A different complement needs only one occurrence of each value."
+      ],
+      "trace": {
+        "input": "add(1), find(2), add(1), find(2), add(3), find(4)",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "add first 1; find 2",
+            "Complement equals 1 but count is only 1",
+            "return false"
+          ],
+          [
+            "add second 1; find 2",
+            "Count 2 supplies two distinct occurrences",
+            "return true"
+          ],
+          [
+            "add 3; find 4",
+            "Values 1 and 3 both exist",
+            "return true"
+          ]
+        ],
+        "output": "Query results false,true,true"
+      },
+      "walkthrough": [
+        "add first 1; find 2. Complement equals 1 but count is only 1 return false",
+        "add second 1; find 2. Count 2 supplies two distinct occurrences return true",
+        "add 3; find 4. Values 1 and 3 both exist return true"
+      ],
+      "complexityCpp": {
+        "time": "O(1) expected add; O(d) expected find",
+        "space": "O(d)",
+        "notes": "d is number of distinct stored values. Hash collisions can make add O(d) and a full find O(d²); counts distinguish equal-value pairs requiring two occurrences."
+      },
+      "cppNotes": "d is number of distinct stored values. Hash collisions can make add O(d) and a full find O(d²); counts distinguish equal-value pairs requiring two occurrences."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "earlier_indices maps each processed value to an original index, allowing lookup of the exact complementary value for the current element.",
+    "Compute complement in long long before lookup. If found, return the earlier index and current index; lookup precedes insertion so a position cannot pair with itself.",
+    "Insert the current value only when no pair was found. Duplicate values remain usable across separate iterations, as required for targets like 3+3."
+  ],
+  "trace": {
+    "input": "nums=[3,2,4], target=6",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0,value=3",
+        "Complement 3 absent; insert value",
+        "earlier_indices={3:0}"
+      ],
+      [
+        "index=1,value=2",
+        "Complement 4 absent; insert value",
+        "earlier_indices={3:0,2:1}"
+      ],
+      [
+        "index=2,value=4",
+        "Complement 2 found at index 1",
+        "return [1,2]"
+      ]
+    ],
+    "output": "[1,2]"
+  },
+  "complexityCpp": {
+    "time": "O(n) expected; O(n²) worst case",
+    "space": "O(n)",
+    "notes": "n is vector length. Hash lookup stores prior indices; complement uses long long to avoid int subtraction overflow."
+  },
+  "cppNotes": "n is vector length. Hash lookup stores prior indices; complement uses long long to avoid int subtraction overflow."
+}

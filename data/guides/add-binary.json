@@ -1,0 +1,181 @@
+{
+  "slug": "add-binary",
+  "pattern": "Digitwise carry arithmetic",
+  "summary": "Add from the least significant end while carrying at most one bit, without converting the entire strings into integers.",
+  "intuition": [
+    "Each output bit depends only on the two current input bits and a carry.",
+    "Build bits backward in a list, then reverse and join once; repeatedly prepending to a Python string would copy the growing result."
+  ],
+  "approaches": [
+    {
+      "name": "Convert whole numbers",
+      "description": "Parse both strings as arbitrary-precision integers, add, and format in binary. Convenient, but it delegates the algorithm and uses large integer storage.",
+      "time": "O(L) or implementation-dependent big-integer conversion costs",
+      "space": "O(L) bits and formatted output"
+    },
+    {
+      "name": "Right-to-left carry scan",
+      "description": "Use two indices and a carry; append total%2 and set carry=total//2 until both inputs and carry are exhausted.",
+      "time": "O(L)",
+      "space": "O(L) output and temporary characters"
+    }
+  ],
+  "walkthrough": [
+    "For 11+1, the rightmost sum is 1+1=2: write 0 and carry 1.",
+    "The next sum is 1+0+1=2: write 0, carry 1; append the remaining carry to get 100."
+  ],
+  "correctness": "After each step, the collected reversed bits equal the low-order portion of the exact sum, and carry is the contribution to the next higher position. The arithmetic division by two preserves that invariant until no higher input or carry remains.",
+  "complexity": {
+    "time": "O(L)",
+    "space": "O(L) output and temporary characters",
+    "notes": "L=max(len(a),len(b)). No full-width integer conversion occurs; arithmetic operates on totals at most 3. The final string and its temporary character buffer are both linear size."
+  },
+  "pitfalls": [
+    "Continue while carry is nonzero even after both indices are exhausted.",
+    "Append low bits then reverse once; repeated front insertion is quadratic."
+  ],
+  "variations": [
+    {
+      "name": "Arbitrary radix up to 10",
+      "description": "Add nonempty digit strings in base 2..10, with valid digits and no leading zeros except zero.",
+      "intuition": "Replace division and remainder by two with the supplied base; carry logic is otherwise identical.",
+      "time": "O(L)",
+      "space": "O(L)",
+      "code": "from __future__ import annotations\n\ndef add_in_base(first: str, second: str, base: int) -> str:\n    \"\"\"Add digit strings in an explicitly bounded radix.\"\"\"\n    if not 2 <= base <= 10:\n        raise ValueError('Base must be between 2 and 10')\n    i, j, carry = (len(first) - 1, len(second) - 1, 0)\n    digits: list[str] = []\n    while i >= 0 or j >= 0 or carry:\n        total = carry\n        if i >= 0:\n            total += int(first[i])\n            i -= 1\n        if j >= 0:\n            total += int(second[j])\n            j -= 1\n        carry, digit = divmod(total, base)\n        digits.append(str(digit))\n    return ''.join(reversed(digits))\n",
+      "example": "Base 8: 77+1 gives 100.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <stdexcept>\n#include <string>\n\nstd::string add_in_base(const std::string& first, const std::string& second, int base) {\n    if (base < 2 || base > 10) {\n        throw std::invalid_argument(\"Base must be in 2..10\");\n    }\n    std::size_t i = first.size();\n    std::size_t j = second.size();\n    int carry = 0;\n    std::string digits;\n    while (i > 0 || j > 0 || carry != 0) {\n        int total = carry;\n        if (i > 0) {\n            total += first[--i] - '0';\n        }\n        if (j > 0) {\n            total += second[--j] - '0';\n        }\n        digits.push_back(static_cast<char>('0' + total % base));\n        carry = total / base;\n    }\n    std::reverse(digits.begin(), digits.end());\n    return digits;\n}\n",
+      "codeExplanation": [
+        "add_in_base validates the supported radix 2..10, where each digit fits one character.",
+        "i and j consume the operands from right to left; total%base is the output digit and total/base the carry.",
+        "digits is reversed once after the last carry, retaining linear time without converting a complete operand into a fixed-width integer."
+      ],
+      "trace": {
+        "input": "first=\"99\",second=\"2\",base=10",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Units",
+            "total=9+2=11",
+            "digits=\"1\",carry=1"
+          ],
+          [
+            "Tens",
+            "total=9+carry1=10",
+            "digits=\"10\",carry=1"
+          ],
+          [
+            "Final carry",
+            "Append1 then reverse",
+            "Return \"101\""
+          ]
+        ],
+        "output": "\"101\""
+      },
+      "walkthrough": [
+        "Units; total=9+2=11; digits=\"1\",carry=1.",
+        "Tens; total=9+carry1=10; digits=\"10\",carry=1.",
+        "Final carry; Append1 then reverse; Return \"101\"."
+      ],
+      "complexityCpp": {
+        "time": "O(L)",
+        "space": "O(L) output",
+        "notes": "L is maximum operand length; base is in 2..10 with valid digit characters. Totals are at most 2*base-1."
+      },
+      "cppNotes": "L is maximum operand length; base is in 2..10 with valid digit characters. Totals are at most 2*base-1."
+    },
+    {
+      "name": "Sum many binary strings",
+      "description": "Return the sum of a list of binary strings; an empty list sums to \"0\". Uses original Solution.",
+      "intuition": "Fold the two-operand adder over the collection; intermediate width grows by at most log₂(number of inputs).",
+      "time": "O(r · (L+log r)) upper bound",
+      "space": "O(L+log r) working result",
+      "code": "from __future__ import annotations\n\ndef sum_binary(values: list[str]) -> str:\n    \"\"\"Fold the original adder over multiple operands.\"\"\"\n    total = '0'\n    adder = Solution()\n    for value in values:\n        total = adder.addBinary(total, value)\n    return total\n",
+      "example": "[\"1\",\"10\",\"11\"] sums to \"110\".",
+      "codeCpp": "#include <string>\n#include <vector>\n\nstd::string sum_binary(const std::vector<std::string>& values) {\n    std::string total = \"0\";\n    Solution adder;\n    for (const auto& value : values) {\n        total = adder.addBinary(total, value);\n    }\n    return total;\n}\n",
+      "codeExplanation": [
+        "total starts at \"0\", defining the empty-list result without a special final branch.",
+        "The original Solution adder combines total with each value, so binary carry handling is reused for arbitrary string lengths.",
+        "Replacing total after each call maintains the sum of all processed operands; the growing intermediate string is included in the complexity."
+      ],
+      "trace": {
+        "input": "values=[\"1\",\"11\",\"10\"]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=\"1\"",
+            "adder.addBinary(\"0\",\"1\")",
+            "total=\"1\""
+          ],
+          [
+            "value=\"11\"",
+            "adder.addBinary(\"1\",\"11\")",
+            "total=\"100\""
+          ],
+          [
+            "value=\"10\"",
+            "adder.addBinary(\"100\",\"10\")",
+            "total=\"110\"; return"
+          ]
+        ],
+        "output": "\"110\""
+      },
+      "walkthrough": [
+        "value=\"1\"; adder.addBinary(\"0\",\"1\"); total=\"1\".",
+        "value=\"11\"; adder.addBinary(\"1\",\"11\"); total=\"100\".",
+        "value=\"10\"; adder.addBinary(\"100\",\"10\"); total=\"110\"; return."
+      ],
+      "complexityCpp": {
+        "time": "O(r(L+log(r+1))) upper bound",
+        "space": "O(L+log(r+1)) working/output",
+        "notes": "r is operand count and L maximum operand length. Partial sums can gain O(log(r+1)) bits; each fold scans both strings."
+      },
+      "cppNotes": "r is operand count and L maximum operand length. Partial sums can gain O(log(r+1)) bits; each fold scans both strings."
+    }
+  ],
+  "testNotes": "Checks final carry, all-zero and unequal-pattern inputs; seeded 60-bit operands are compared with Python integer addition. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "first and second count unread characters; predecrement accesses the next digit from the right without unsigned underflow.",
+    "Each iteration adds available bits and carry, appends total&1 and stores total>>1 as the next carry.",
+    "bits is built least-significant-first and reversed once. Continuing while carry remains handles an extra leading bit without whole-number conversion."
+  ],
+  "trace": {
+    "input": "a=\"11\",b=\"1\"",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "first=2,second=1,carry=0",
+        "Read1+1; total2; append0",
+        "bits=\"0\",carry=1"
+      ],
+      [
+        "first=1,second=0",
+        "Read1 plus carry1; total2; append0",
+        "bits=\"00\",carry=1"
+      ],
+      [
+        "Both exhausted",
+        "Append carry1; reverse \"001\"",
+        "Return \"100\""
+      ]
+    ],
+    "output": "\"100\""
+  },
+  "complexityCpp": {
+    "time": "O(L)",
+    "space": "O(L) output",
+    "notes": "L=max(a.size(),b.size()). Result is built backward in one string then reversed in place; no full-number conversion."
+  },
+  "cppNotes": "L=max(a.size(),b.size()). Result is built backward in one string then reversed in place; no full-number conversion."
+}

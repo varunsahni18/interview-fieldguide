@@ -1,0 +1,181 @@
+{
+  "slug": "sqrtx",
+  "pattern": "Monotone integer-root binary search",
+  "summary": "Find the largest integer r whose square does not exceed x, using division comparisons to avoid overflow in fixed-width languages.",
+  "intuition": [
+    "The predicate r²≤x is true up to the floor square root and false afterward.",
+    "Search that boundary directly rather than approximating with floating-point square roots, which can round near large squares."
+  ],
+  "approaches": [
+    {
+      "name": "Increment candidate roots",
+      "description": "Try roots 0,1,2,… until the next square exceeds x.",
+      "time": "O(√x)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Binary-search the last feasible root",
+      "description": "For positive x search [1,x]. Compare middle≤x//middle, keeping the best feasible candidate while shrinking the interval.",
+      "time": "O(log(x+1))",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For x=8, candidate 4 is too large because 4>8//4.",
+    "Candidate 2 is feasible, candidate 3 is too large, so the floor root is 2."
+  ],
+  "correctness": "The feasibility predicate is monotone on nonnegative candidates. Whenever middle is feasible it and all smaller values cannot exceed the desired last feasible root; searching larger candidates preserves the best-so-far answer. Infeasible candidates and all larger ones are safely discarded.",
+  "complexity": {
+    "time": "O(log(x+1))",
+    "space": "O(1)",
+    "notes": "Original x is nonnegative and bounded by signed 32-bit range. Integer division avoids multiplication overflow in other languages; Python itself has arbitrary-precision integers. Newton iteration offers fewer iterations but more intricate termination/rounding logic."
+  },
+  "pitfalls": [
+    "Return the floor, not a rounded floating-point root.",
+    "Avoid division by zero by handling x<2 before searching positive candidates."
+  ],
+  "variations": [
+    {
+      "name": "Perfect-square decision",
+      "description": "Return whether nonnegative x is a perfect square. Uses original Solution.",
+      "intuition": "Compute the floor root, then check whether its square equals x.",
+      "time": "O(log(x+1))",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef is_perfect_square(value: int) -> bool:\n    \"\"\"Turn the floor root into an exact square test.\"\"\"\n    if value < 0:\n        return False\n    root = Solution().mySqrt(value)\n    return root * root == value\n",
+      "example": "16 returns True; 15 returns False.",
+      "codeCpp": "\nbool is_perfect_square(int value) {\n    if (value < 0) {\n        return false;\n    }\n    const long long root = Solution{}.mySqrt(value);\n    return root * root == value;\n}\n",
+      "codeExplanation": [
+        "Negative values return false before invoking the nonnegative square-root contract.",
+        "The original mySqrt gives root=floor(sqrt(value)), leaving only one possible integer square root to check.",
+        "root is widened to long long before root*root, so the exact equality test cannot overflow for the int input domain."
+      ],
+      "trace": {
+        "input": "value=145",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Find floor root",
+            "Original binary search narrows to candidates12 and13",
+            "12 is feasible;13 is not"
+          ],
+          [
+            "root=12",
+            "Compute widened product12*12",
+            "product=144"
+          ],
+          [
+            "Compare",
+            "144!=145",
+            "Return false"
+          ]
+        ],
+        "output": "false"
+      },
+      "walkthrough": [
+        "Find floor root; Original binary search narrows to candidates12 and13; 12 is feasible;13 is not.",
+        "root=12; Compute widened product12*12; product=144.",
+        "Compare; 144!=145; Return false."
+      ],
+      "complexityCpp": {
+        "time": "O(log(x+1))",
+        "space": "O(1)",
+        "notes": "x is int input. Original floor root is widened before an exact square equality test."
+      },
+      "cppNotes": "x is int input. Original floor root is widened before an exact square equality test."
+    },
+    {
+      "name": "Integer kth root",
+      "description": "For x≥0 and integer k≥1, return the largest r with r^k≤x.",
+      "intuition": "Use the same monotone boundary and exponentiation by squaring for each feasibility test.",
+      "time": "O(log(x+1) · log k) multiplication operations",
+      "space": "O(1) integer slots; temporary powers grow with bit length",
+      "code": "from __future__ import annotations\n\ndef integer_kth_root(value: int, k: int) -> int:\n    \"\"\"Generalize the feasibility predicate from squares to kth powers.\"\"\"\n    if k < 1 or value < 0:\n        raise ValueError('Expected nonnegative value and positive degree')\n    left, right = (0, value + 1)\n    while left + 1 < right:\n        middle = (left + right) // 2\n        if pow(middle, k) <= value:\n            left = middle\n        else:\n            right = middle\n    return left\n",
+      "example": "The floor cube root of 28 is 3.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n\nstd::uint64_t integer_kth_root(std::uint64_t value, int k) {\n    if (k < 1) {\n        throw std::invalid_argument(\"Degree must be positive\");\n    }\n    if (k == 1 || value < 2) {\n        return value;\n    }\n    auto fits = [&](std::uint64_t candidate) {\n        std::uint64_t product = 1;\n        for (int power = 0; power < k; ++power) {\n            if (product > value / candidate) {\n                return false;\n            }\n            product *= candidate;\n        }\n        return true;\n    };\n    std::uint64_t left = 1;\n    std::uint64_t right = value;\n    while (left < right) {\n        const std::uint64_t middle = left + (right - left) / 2 + (right - left) % 2;\n        if (fits(middle)) {\n            left = middle;\n        } else {\n            right = middle - 1;\n        }\n    }\n    return left;\n}\n",
+      "codeExplanation": [
+        "integer_kth_root handles degree one and values below two directly; all searched candidates are positive.",
+        "fits multiplies at most k times but rejects before product*candidate would exceed value, preventing overflow by checking product>value/candidate.",
+        "The upper-biased middle guarantees progress when left is feasible and the closed upper bound might be feasible; final left is the largest fitting root."
+      ],
+      "trace": {
+        "input": "value=28,k=3",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=1,right=28",
+            "middle15 fails before15^2; right14, then middle8 fails",
+            "left=1,right=7"
+          ],
+          [
+            "middle=4",
+            "1*4*4=16;16>28/4=7 rejects third factor",
+            "right=3"
+          ],
+          [
+            "middle=2 then3",
+            "Both powers8 and27 fit",
+            "left=3=right; return3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "left=1,right=28; middle15 fails before15^2; right14, then middle8 fails; left=1,right=7.",
+        "middle=4; 1*4*4=16;16>28/4=7 rejects third factor; right=3.",
+        "middle=2 then3; Both powers8 and27 fit; left=3=right; return3."
+      ],
+      "complexityCpp": {
+        "time": "O(k log(x+1)) upper bound",
+        "space": "O(1)",
+        "notes": "x is uint64_t value and k>=1. The direct bounded-product predicate costs at most k operations per probe (often rejects earlier); k=1 or x<2 returns immediately."
+      },
+      "cppNotes": "x is uint64_t value and k>=1. The direct bounded-product predicate costs at most k operations per probe (often rejects earlier); k=1 or x<2 returns immediately."
+    }
+  ],
+  "testNotes": "Checks a square, a nonsquare, zero and the signed-int upper bound; seeded inputs are compared with math.isqrt. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "Values below two are returned directly; positive search candidates therefore never divide by zero.",
+    "middle<=x/middle tests middle^2<=x without a potentially overflowing multiplication.",
+    "answer retains the last feasible candidate. A feasible middle moves left upward, an infeasible one lowers right, and termination returns the floor square root."
+  ],
+  "trace": {
+    "input": "x=8",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=1,right=8",
+        "middle4; 4>8/4=2",
+        "right=3"
+      ],
+      [
+        "left=1,right=3",
+        "middle2; 2<=8/2=4",
+        "answer=2,left=3"
+      ],
+      [
+        "left=right=3",
+        "3>8/3=2",
+        "right=2; return answer2"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(log(x+1))",
+    "space": "O(1)",
+    "notes": "x is nonnegative signed-int input; division avoids squared midpoint overflow."
+  },
+  "cppNotes": "x is nonnegative signed-int input; division avoids squared midpoint overflow."
+}

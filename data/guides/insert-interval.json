@@ -1,0 +1,181 @@
+{
+  "slug": "insert-interval",
+  "pattern": "Three-phase interval insertion",
+  "summary": "Existing sorted disjoint intervals let insertion avoid a full sort.",
+  "intuition": [
+    "The input intervals are already sorted and nonoverlapping. Relative to the new interval, old intervals fall into three phases: entirely before it, overlapping its expanding union, and entirely after it.",
+    "Copy the before phase, merge overlapping intervals while extending new_start/new_end, then append the merged interval and the untouched after phase. The expanding endpoint must be used to detect transitive overlap."
+  ],
+  "approaches": [
+    {
+      "name": "Append and merge all",
+      "description": "Append the new interval, sort all intervals, and apply a general union sweep. Correct, but ignores the existing sorted disjoint structure.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Linear three-phase scan",
+      "description": "Copy intervals ending before the new start, absorb intervals starting at or before the evolving new end, then copy the remaining suffix.",
+      "time": "O(n)",
+      "space": "O(n) output; O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,2],[3,5],[6,7],[8,10],[12,16]] and [4,8], copy [1,2] because it ends before 4.",
+    "Absorb [3,5], [6,7] and [8,10], expanding the new interval to [3,10]. Append it and the suffix [12,16]."
+  ],
+  "correctness": "The before phase contains exactly intervals that cannot intersect the new interval. During merging, the maintained interval is the union of the new interval and every absorbed one; sortedness means the next interval overlaps exactly when its start is at most the current end. The first later start beyond that end makes all subsequent intervals disjoint. Combining the three phases therefore yields the sorted, nonoverlapping union of every original interval and the insertion.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n) returned output; O(1) other auxiliary",
+    "notes": "n is original interval count. Every output interval is copied so the function does not expose mutable aliases to the input. Closed intervals meeting at a point are merged."
+  },
+  "pitfalls": [
+    "The right endpoint changes as intervals are absorbed; comparing only to the original new end misses chained overlaps.",
+    "Use strict end<new_start to identify preceding closed intervals."
+  ],
+  "variations": [
+    {
+      "name": "Insert a batch of intervals",
+      "description": "Given any two interval lists, return their combined closed-interval union. Neither list is required to be pre-sorted or disjoint.",
+      "intuition": "The single-insertion phase structure no longer suffices when multiple unsorted additions interact. Sort the combined stream and perform one union sweep.",
+      "time": "O((n+m) log(n+m))",
+      "space": "O(n+m)",
+      "code": "def insert_interval_batch(existing: list[list[int]], additions: list[list[int]]) -> list[list[int]]:\n    \"\"\"Union arbitrary existing and added closed intervals without mutation.\"\"\"\n    combined = sorted(existing + additions, key=lambda interval: interval[0])\n    result = []\n    for start, end in combined:\n        if not result or start > result[-1][1]:\n            result.append([start, end])\n        else:\n            result[-1][1] = max(result[-1][1], end)\n    return result\n",
+      "example": "Existing [[1,2],[8,9]] plus [[2,5],[4,8]] becomes [[1,9]].",
+      "codeCpp": "#include <algorithm>\n#include <vector>\n\nstd::vector<std::vector<int>>\ninsert_interval_batch(const std::vector<std::vector<int>>& existing,\n                      const std::vector<std::vector<int>>& additions) {\n    auto combined = existing;\n    combined.insert(combined.end(), additions.begin(), additions.end());\n    std::sort(combined.begin(), combined.end());\n    std::vector<std::vector<int>> result;\n    for (const auto& interval : combined) {\n        if (result.empty() || interval[0] > result.back()[1])\n            result.push_back(interval);\n        else\n            result.back()[1] = std::max(result.back()[1], interval[1]);\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "combined copies existing and appends additions, because neither list is guaranteed sorted or disjoint. Sort the combined list by start.",
+        "Sweep into result, creating a component only when the next start is beyond the previous end; otherwise extend that end.",
+        "This generalizes insertion to an arbitrary batch at the cost of sorting. Equal endpoints merge because coverage uses closed intervals."
+      ],
+      "trace": {
+        "input": "existing=[[1,2],[8,9]], additions=[[2,5],[4,8]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "combine then sort",
+            "Order by start",
+            "combined=[[1,2],[2,5],[4,8],[8,9]]"
+          ],
+          [
+            "first three intervals",
+            "Each touches or overlaps current component",
+            "result=[[1,8]]"
+          ],
+          [
+            "last [8,9]",
+            "Closed endpoint 8 overlaps; extend",
+            "result=[[1,9]]; return"
+          ]
+        ],
+        "output": "[[1,9]]"
+      },
+      "walkthrough": [
+        "combine then sort. Order by start combined=[[1,2],[2,5],[4,8],[8,9]]",
+        "first three intervals. Each touches or overlaps current component result=[[1,8]]",
+        "last [8,9]. Closed endpoint 8 overlaps; extend result=[[1,9]]; return"
+      ],
+      "complexityCpp": {
+        "time": "O(N log(N+1))",
+        "space": "O(N) auxiliary and output",
+        "notes": "N is total existing plus added intervals. A combined deep copy is sorted; result owns its returned interval vectors."
+      },
+      "cppNotes": "N is total existing plus added intervals. A combined deep copy is sorted; result owns its returned interval vectors."
+    },
+    {
+      "name": "Subtract a half-open interval",
+      "description": "Given sorted disjoint half-open intervals [start,end), remove every point in [cut_start,cut_end) and return remaining half-open pieces. An empty cut leaves the input coverage unchanged.",
+      "intuition": "Instead of expanding an overlapping frontier, preserve up to two uncovered pieces of each intersected interval: before the cut and after it.",
+      "time": "O(n)",
+      "space": "O(n) output; O(1) auxiliary",
+      "code": "def subtract_interval(intervals: list[list[int]], cut_start: int, cut_end: int) -> list[list[int]]:\n    \"\"\"Subtract one half-open interval, potentially splitting input blocks.\"\"\"\n    if cut_start > cut_end:\n        raise ValueError('cut start must not exceed end')\n    result = []\n    for start, end in intervals:\n        if cut_start == cut_end or end <= cut_start or start >= cut_end:\n            result.append([start, end])\n            continue\n        if start < cut_start:\n            result.append([start, cut_start])\n        if end > cut_end:\n            result.append([cut_end, end])\n    return result\n",
+      "example": "Removing [3,7) from [[1,10]] gives [[1,3],[7,10]].",
+      "codeCpp": "#include <stdexcept>\n#include <vector>\n\nstd::vector<std::vector<int>> subtract_interval(const std::vector<std::vector<int>>& intervals,\n                                                int cut_start, int cut_end) {\n    if (cut_start > cut_end)\n        throw std::invalid_argument(\"cut start exceeds end\");\n    std::vector<std::vector<int>> result;\n    for (const auto& interval : intervals) {\n        int start = interval[0], end = interval[1];\n        if (cut_start == cut_end || end <= cut_start || start >= cut_end) {\n            result.push_back(interval);\n            continue;\n        }\n        if (start < cut_start)\n            result.push_back({start, cut_start});\n        if (end > cut_end)\n            result.push_back({cut_end, end});\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "Reject cut_start>cut_end. An empty cut or an interval wholly outside it is copied unchanged, respecting half-open boundary comparisons.",
+        "For an overlap, keep [start,cut_start) when start<cut_start and [cut_end,end) when end>cut_end.",
+        "Those two residual pieces cover exactly the input interval outside the cut, without empty fragments. Processing sorted disjoint intervals in order preserves that order in result."
+      ],
+      "trace": {
+        "input": "intervals=[[1,10]], cut_start=3,cut_end=7",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "interval [1,10)",
+            "Neither outside-cut guard applies",
+            "An overlapping interval must be split"
+          ],
+          [
+            "start=1<cut_start=3",
+            "Append left residual",
+            "result=[[1,3]]"
+          ],
+          [
+            "end=10>cut_end=7",
+            "Append right residual; input ends",
+            "result=[[1,3],[7,10]]"
+          ]
+        ],
+        "output": "[[1,3],[7,10]]"
+      },
+      "walkthrough": [
+        "interval [1,10). Neither outside-cut guard applies An overlapping interval must be split",
+        "start=1<cut_start=3. Append left residual result=[[1,3]]",
+        "end=10>cut_end=7. Append right residual; input ends result=[[1,3],[7,10]]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output; O(1) other auxiliary",
+        "notes": "n is original interval count. Each original interval contributes at most two residual pieces; half-open endpoints require no +/-1 arithmetic."
+      },
+      "cppNotes": "n is original interval count. Each original interval contributes at most two residual pieces; half-open endpoints require no +/-1 arithmetic."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "Copy all intervals ending strictly before new_start directly into result. Their sorted disjoint positions cannot overlap the new closed interval.",
+    "While starts are <=new_end, expand new_start/new_end to absorb overlaps. Updating new_end may bring additional intervals into the merged component.",
+    "Append the combined component once, then copy the untouched suffix. All phases move index forward, preserving sorted disjoint order without modifying either input."
+  ],
+  "trace": {
+    "input": "intervals=[[1,2],[3,5],[6,7],[8,10],[12,16]], newInterval=[4,8]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0",
+        "[1,2] ends before 4; copy",
+        "result=[[1,2]],index=1"
+      ],
+      [
+        "indices 1,2,3",
+        "Absorb [3,5],[6,7],[8,10] as endpoint expands",
+        "new_start=3,new_end=10,index=4"
+      ],
+      [
+        "next start 12>10",
+        "Append [3,10], then copy [12,16]",
+        "result=[[1,2],[3,10],[12,16]]"
+      ]
+    ],
+    "output": "[[1,2],[3,10],[12,16]]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n) output; O(1) other auxiliary",
+    "notes": "n is original interval count. Output intervals are copied, inputs untouched; every interval is consumed once across the three phases."
+  },
+  "cppNotes": "n is original interval count. Output intervals are copied, inputs untouched; every interval is consumed once across the three phases."
+}

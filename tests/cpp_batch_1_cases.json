@@ -1,0 +1,563 @@
+{
+  "merge-sorted-array": {
+    "original": [
+      "Solution solver;\nstd::vector<int> a{1,2,3,0,0,0}, b{2,5,6}; solver.merge(a,3,b,3); assert((a==std::vector<int>{1,2,2,3,5,6}));",
+      "Solution solver;\nstd::vector<int> a{1,2,3,0,0,0}, b{2,5,6}; solver.merge(a,3,b,3); assert((a==std::vector<int>{1,2,2,3,5,6}));\na={0}; b={1}; solver.merge(a,0,b,1); assert((a==std::vector<int>{1}));",
+      "Solution solver;\nstd::vector<int> a{1,2,3,0,0,0}, b{2,5,6}; solver.merge(a,3,b,3); assert((a==std::vector<int>{1,2,2,3,5,6}));\na={0}; b={1}; solver.merge(a,0,b,1); assert((a==std::vector<int>{1}));\na={-2,0}; b={}; solver.merge(a,2,b,0); assert((a==std::vector<int>{-2,0}));"
+    ],
+    "variations": [
+      "assert((merged_copy({1,3},{2,3})==std::vector<int>{1,2,3,3}));",
+      "assert((merge_streams({{1,4},{},{1,3}})==std::vector<int>{1,1,3,4}));assert(merge_streams({{}, {}}).empty());"
+    ]
+  },
+  "remove-element": {
+    "original": [
+      "Solution solver; std::vector<int> a{3,2,2,3}; assert(solver.removeElement(a,3)==2 && a[0]==2 && a[1]==2);",
+      "Solution solver; std::vector<int> a{3,2,2,3}; assert(solver.removeElement(a,3)==2 && a[0]==2 && a[1]==2);\na={}; assert(solver.removeElement(a,0)==0);",
+      "Solution solver; std::vector<int> a{3,2,2,3}; assert(solver.removeElement(a,3)==2 && a[0]==2 && a[1]==2);\na={}; assert(solver.removeElement(a,0)==0);\na={1,1}; assert(solver.removeElement(a,1)==0);"
+    ],
+    "variations": [
+      "std::vector<int> a{3,2,2,3};assert(remove_unordered(a,3)==2 && a[0]==2 && a[1]==2);",
+      "std::vector<int> a{-1,2,0,3};assert(retain_if(a,[](int x){return x>0;})==2 && a[0]==2 && a[1]==3);"
+    ]
+  },
+  "remove-duplicates-from-sorted-array": {
+    "original": [
+      "Solution solver; std::vector<int> a{1,1,2}; assert(solver.removeDuplicates(a)==2 && a[0]==1 && a[1]==2);",
+      "Solution solver; std::vector<int> a{1,1,2}; assert(solver.removeDuplicates(a)==2 && a[0]==1 && a[1]==2);\na={}; assert(solver.removeDuplicates(a)==0);",
+      "Solution solver; std::vector<int> a{1,1,2}; assert(solver.removeDuplicates(a)==2 && a[0]==1 && a[1]==2);\na={}; assert(solver.removeDuplicates(a)==0);\na={-2,-2,-2}; assert(solver.removeDuplicates(a)==1 && a[0]==-2);",
+      "std::vector<int> a{0,0,1,1,2};assert(Solution().removeDuplicates(a)==3);assert((std::vector<int>(a.begin(),a.begin()+3)==std::vector<int>{0,1,2}));"
+    ],
+    "variations": [
+      "assert((run_lengths({1,1,2})==std::vector<std::pair<int,std::size_t>>{{1,2},{2,1}}));",
+      "std::vector<int> a{2,1,2,3,1};assert(unique_unsorted(a)==3 && a[0]==2 && a[1]==1 && a[2]==3);"
+    ]
+  },
+  "remove-duplicates-from-sorted-array-ii": {
+    "original": [
+      "Solution solver; std::vector<int> a{1,1,1,2,2,3}; assert(solver.removeDuplicates(a)==5 && a[4]==3);",
+      "Solution solver; std::vector<int> a{1,1,1,2,2,3}; assert(solver.removeDuplicates(a)==5 && a[4]==3);\na={}; assert(solver.removeDuplicates(a)==0);",
+      "Solution solver; std::vector<int> a{1,1,1,2,2,3}; assert(solver.removeDuplicates(a)==5 && a[4]==3);\na={}; assert(solver.removeDuplicates(a)==0);\na={0,0,0,0}; assert(solver.removeDuplicates(a)==2);"
+    ],
+    "variations": [
+      "std::vector<int> a{1,1,1,2};assert(retain_at_most(a,1)==2 && a[1]==2);assert(retain_at_most(a,0)==0);",
+      "std::vector<int> a{1,1,2,3,3,4};assert(retain_singletons(a)==2 && a[0]==2 && a[1]==4);"
+    ]
+  },
+  "majority-element": {
+    "original": [
+      "Solution solver; std::vector<int> a{3,2,3}; assert(solver.majorityElement(a)==3);",
+      "Solution solver; std::vector<int> a{3,2,3}; assert(solver.majorityElement(a)==3);\na={2,2,1,1,1,2,2}; assert(solver.majorityElement(a)==2);",
+      "Solution solver; std::vector<int> a{3,2,3}; assert(solver.majorityElement(a)==3);\na={2,2,1,1,1,2,2}; assert(solver.majorityElement(a)==2);\na={-1}; assert(solver.majorityElement(a)==-1);"
+    ],
+    "variations": [
+      "std::vector<int> a{1,2,3};assert(!verified_majority(a));a={1,1,2};assert(verified_majority(a)==1);",
+      "auto a=majority_thirds({1,1,1,2,2,2,3});std::sort(a.begin(),a.end());assert((a==std::vector<int>{1,2}));assert(majority_thirds({1,2,3}).empty());"
+    ]
+  },
+  "rotate-array": {
+    "original": [
+      "Solution solver; std::vector<int> a{1,2,3,4,5,6,7}; solver.rotate(a,3); assert((a==std::vector<int>{5,6,7,1,2,3,4}));",
+      "Solution solver; std::vector<int> a{1,2,3,4,5,6,7}; solver.rotate(a,3); assert((a==std::vector<int>{5,6,7,1,2,3,4}));\na={1,2}; solver.rotate(a,4); assert((a==std::vector<int>{1,2}));",
+      "Solution solver; std::vector<int> a{1,2,3,4,5,6,7}; solver.rotate(a,3); assert((a==std::vector<int>{5,6,7,1,2,3,4}));\na={1,2}; solver.rotate(a,4); assert((a==std::vector<int>{1,2}));\na={}; solver.rotate(a,7); assert(a.empty());"
+    ],
+    "variations": [
+      "std::vector<int> a{1,2,3,4};rotate_signed(a,-1);assert((a==std::vector<int>{2,3,4,1}));",
+      "std::vector<int> a{1,2,3};RotatedView view(a);view.rotate(1);assert(view.get(0)==3 && view.get(1)==1);view.rotate(-1);assert(view.get(0)==1);"
+    ]
+  },
+  "best-time-to-buy-and-sell-stock": {
+    "original": [
+      "Solution solver; std::vector<int> a{7,1,5,3,6,4}; assert(solver.maxProfit(a)==5);",
+      "Solution solver; std::vector<int> a{7,1,5,3,6,4}; assert(solver.maxProfit(a)==5);\na={7,6,4,3,1}; assert(solver.maxProfit(a)==0);",
+      "Solution solver; std::vector<int> a{7,1,5,3,6,4}; assert(solver.maxProfit(a)==5);\na={7,6,4,3,1}; assert(solver.maxProfit(a)==0);\na={1}; assert(solver.maxProfit(a)==0);"
+    ],
+    "variations": [
+      "auto [profit,buy,sell]=best_trade({7,1,5,3,6,4});assert(profit==5 && buy==1 && sell==4);assert(std::get<0>(best_trade({3,2,1}))==0);",
+      "assert(profit_two_trades({3,3,5,0,0,3,1,4})==6);"
+    ]
+  },
+  "best-time-to-buy-and-sell-stock-ii": {
+    "original": [
+      "Solution solver; std::vector<int> a{7,1,5,3,6,4}; assert(solver.maxProfit(a)==7);",
+      "Solution solver; std::vector<int> a{7,1,5,3,6,4}; assert(solver.maxProfit(a)==7);\na={1,2,3,4,5}; assert(solver.maxProfit(a)==4);",
+      "Solution solver; std::vector<int> a{7,1,5,3,6,4}; assert(solver.maxProfit(a)==7);\na={1,2,3,4,5}; assert(solver.maxProfit(a)==4);\na={7,6,4,3,1}; assert(solver.maxProfit(a)==0);"
+    ],
+    "variations": [
+      "assert(profit_with_fee({1,3,2,8,4,9},2)==8);",
+      "assert(profit_with_cooldown({1,2,3,0,2})==3);"
+    ]
+  },
+  "jump-game": {
+    "original": [
+      "Solution solver; std::vector<int> a{2,3,1,1,4}; assert(solver.canJump(a));",
+      "Solution solver; std::vector<int> a{2,3,1,1,4}; assert(solver.canJump(a));\na={3,2,1,0,4}; assert(!solver.canJump(a));",
+      "Solution solver; std::vector<int> a{2,3,1,1,4}; assert(solver.canJump(a));\na={3,2,1,0,4}; assert(!solver.canJump(a));\na={0}; assert(solver.canJump(a));"
+    ],
+    "variations": [
+      "assert((shortest_jump_path({2,3,1,1,4})==std::vector<std::size_t>{0,1,4}));assert(shortest_jump_path({0,1}).empty());",
+      "assert(can_reach_zero({4,2,3,0,3,1,2},5));assert(!can_reach_zero({3,0,2,1,2},2));"
+    ]
+  },
+  "jump-game-ii": {
+    "original": [
+      "Solution solver; std::vector<int> a{2,3,1,1,4}; assert(solver.jump(a)==2);",
+      "Solution solver; std::vector<int> a{2,3,1,1,4}; assert(solver.jump(a)==2);\na={0}; assert(solver.jump(a)==0);",
+      "Solution solver; std::vector<int> a{2,3,1,1,4}; assert(solver.jump(a)==2);\na={0}; assert(solver.jump(a)==0);\na={1,1,1,1}; assert(solver.jump(a)==3);"
+    ],
+    "variations": [
+      "assert(minimum_landing_cost({2,1,1},{0,100,1})==1);assert(!minimum_landing_cost({0,1},{0,1}));",
+      "assert((count_shortest_jump_paths({2,2,1,0})==std::pair<int,std::uint64_t>{2,2}));"
+    ]
+  },
+  "h-index": {
+    "original": [
+      "Solution solver; std::vector<int> a{3,0,6,1,5}; assert(solver.hIndex(a)==3);",
+      "Solution solver; std::vector<int> a{3,0,6,1,5}; assert(solver.hIndex(a)==3);\na={0,0}; assert(solver.hIndex(a)==0);",
+      "Solution solver; std::vector<int> a{3,0,6,1,5}; assert(solver.hIndex(a)==3);\na={0,0}; assert(solver.hIndex(a)==0);\na={100}; assert(solver.hIndex(a)==1);"
+    ],
+    "variations": [
+      "assert(sorted_h_index({0,1,3,5,6})==3);assert(sorted_h_index({})==0);",
+      "assert(g_index({25,1,1,1,1})==5);"
+    ]
+  },
+  "insert-delete-getrandom-o1": {
+    "original": [
+      "RandomizedSet set; assert(set.insert(1) && !set.insert(1) && set.getRandom()==1);",
+      "RandomizedSet set; assert(set.insert(1) && !set.insert(1) && set.getRandom()==1);\nassert(!set.remove(2) && set.insert(2) && set.remove(1) && set.getRandom()==2);",
+      "RandomizedSet set; assert(set.insert(1) && !set.insert(1) && set.getRandom()==1);\nassert(!set.remove(2) && set.insert(2) && set.remove(1) && set.getRandom()==2);\nassert(set.remove(2) && set.insert(3) && set.getRandom()==3);",
+      "RandomizedSet s;assert(s.insert(10));assert(s.insert(20));assert(s.insert(30));assert(s.remove(20));int draw=s.getRandom();assert(draw==10 || draw==30);assert(s.remove(10));assert(s.getRandom()==30);"
+    ],
+    "variations": [
+      "RandomizedCollection collection;assert(collection.insert(1));assert(!collection.insert(1));assert(collection.insert(2));assert(collection.remove(1));assert(collection.remove(1));assert(collection.getRandom()==2);",
+      "RandomPopSet popping;popping.insert(4);popping.insert(9);std::set<int> removed{popping.pop_random(),popping.pop_random()};assert((removed==std::set<int>{4,9}));"
+    ]
+  },
+  "product-of-array-except-self": {
+    "original": [
+      "Solution solver; std::vector<int> a{1,2,3,4}; assert((solver.productExceptSelf(a)==std::vector<int>{24,12,8,6}));",
+      "Solution solver; std::vector<int> a{1,2,3,4}; assert((solver.productExceptSelf(a)==std::vector<int>{24,12,8,6}));\na={-1,1,0,-3,3}; assert((solver.productExceptSelf(a)==std::vector<int>{0,0,9,0,0}));",
+      "Solution solver; std::vector<int> a{1,2,3,4}; assert((solver.productExceptSelf(a)==std::vector<int>{24,12,8,6}));\na={-1,1,0,-3,3}; assert((solver.productExceptSelf(a)==std::vector<int>{0,0,9,0,0}));\na={0,0}; assert((solver.productExceptSelf(a)==std::vector<int>{0,0}));"
+    ],
+    "variations": [
+      "assert((exclusion_products_mod({2,3,4},6)==std::vector<std::int64_t>{0,2,0}));assert((exclusion_products_mod({-2,3},1)==std::vector<std::int64_t>{0,0}));",
+      "assert((products_outside_radius({1,2,3,4},1)==std::vector<std::int64_t>{12,4,1,2}));"
+    ]
+  },
+  "gas-station": {
+    "original": [
+      "Solution solver; std::vector<int> gas{1,2,3,4,5},cost{3,4,5,1,2}; assert(solver.canCompleteCircuit(gas,cost)==3);",
+      "Solution solver; std::vector<int> gas{1,2,3,4,5},cost{3,4,5,1,2}; assert(solver.canCompleteCircuit(gas,cost)==3);\ngas={2,3,4}; cost={3,4,3}; assert(solver.canCompleteCircuit(gas,cost)==-1);",
+      "Solution solver; std::vector<int> gas{1,2,3,4,5},cost{3,4,5,1,2}; assert(solver.canCompleteCircuit(gas,cost)==3);\ngas={2,3,4}; cost={3,4,3}; assert(solver.canCompleteCircuit(gas,cost)==-1);\ngas={1}; cost={1}; assert(solver.canCompleteCircuit(gas,cost)==0);"
+    ],
+    "variations": [
+      "assert(initial_fuel_needed({1,2},{2,1},0)==1);",
+      "assert((all_circuit_starts({2,2},{1,1})==std::vector<std::size_t>{0,1}));"
+    ]
+  },
+  "candy": {
+    "original": [
+      "Solution solver; std::vector<int> a{1,0,2}; assert(solver.candy(a)==5);",
+      "Solution solver; std::vector<int> a{1,0,2}; assert(solver.candy(a)==5);\na={1,2,2}; assert(solver.candy(a)==4);",
+      "Solution solver; std::vector<int> a{1,0,2}; assert(solver.candy(a)==5);\na={1,2,2}; assert(solver.candy(a)==4);\na={1,2,3,2,1}; assert(solver.candy(a)==9);",
+      "for(int length=1;length<=7;++length){int combinations=1;for(int i=0;i<length;++i)combinations*=3;for(int encoded=0;encoded<combinations;++encoded){int remaining=encoded;std::vector<int> ratings(length);for(int& value:ratings){value=remaining%3;remaining/=3;}auto assigned=candy_distribution(ratings);assert(Solution().candy(ratings)==static_cast<int>(std::accumulate(assigned.begin(),assigned.end(),std::size_t{0})));}}"
+    ],
+    "variations": [
+      "assert((candy_distribution({1,0,2})==std::vector<std::size_t>{2,1,2}));",
+      "assert(circular_candy({1,2,2})==5);assert(circular_candy({1,2,3})==6);"
+    ]
+  },
+  "trapping-rain-water": {
+    "original": [
+      "Solution solver; std::vector<int> a{0,1,0,2,1,0,1,3,2,1,2,1}; assert(solver.trap(a)==6);",
+      "Solution solver; std::vector<int> a{0,1,0,2,1,0,1,3,2,1,2,1}; assert(solver.trap(a)==6);\na={4,2,0,3,2,5}; assert(solver.trap(a)==9);",
+      "Solution solver; std::vector<int> a{0,1,0,2,1,0,1,3,2,1,2,1}; assert(solver.trap(a)==6);\na={4,2,0,3,2,5}; assert(solver.trap(a)==9);\na={1,2,3}; assert(solver.trap(a)==0);",
+      "std::vector<int> a{3,0,3};assert(Solution().trap(a)==3);"
+    ],
+    "variations": [
+      "assert(trap_with_widths({3,0,3},{1,2,1})==6);",
+      "assert(trap_on_map({{3,3,3},{3,0,3},{3,3,3}})==3);"
+    ]
+  },
+  "roman-to-integer": {
+    "original": [
+      "Solution solver; assert(solver.romanToInt(\"III\")==3);",
+      "Solution solver; assert(solver.romanToInt(\"III\")==3);\nassert(solver.romanToInt(\"LVIII\")==58);",
+      "Solution solver; assert(solver.romanToInt(\"III\")==3);\nassert(solver.romanToInt(\"LVIII\")==58);\nassert(solver.romanToInt(\"MCMXCIV\")==1994);"
+    ],
+    "variations": [
+      "assert(parse_canonical_roman(\"XLIX\")==49);bool rejected=false;try {parse_canonical_roman(\"IC\");}catch(const std::invalid_argument&){rejected=true;}assert(rejected);",
+      "assert(add_roman(\"IV\",\"VI\")==\"X\");"
+    ]
+  },
+  "integer-to-roman": {
+    "original": [
+      "Solution solver; assert(solver.intToRoman(3749)==\"MMMDCCXLIX\");",
+      "Solution solver; assert(solver.intToRoman(3749)==\"MMMDCCXLIX\");\nassert(solver.intToRoman(4)==\"IV\");",
+      "Solution solver; assert(solver.intToRoman(3749)==\"MMMDCCXLIX\");\nassert(solver.intToRoman(4)==\"IV\");\nassert(solver.intToRoman(1994)==\"MCMXCIV\");"
+    ],
+    "variations": [
+      "assert(additive_roman(9)==\"VIIII\");assert(additive_roman(44)==\"XXXXIIII\");",
+      "assert(extended_roman(4009)==\"(IV)IX\" && extended_roman(4000000)==\"((IV))\");assert(extended_roman(4000009)==\"((IV))IX\");"
+    ]
+  },
+  "length-of-last-word": {
+    "original": [
+      "Solution solver; assert(solver.lengthOfLastWord(\"Hello World\")==5);",
+      "Solution solver; assert(solver.lengthOfLastWord(\"Hello World\")==5);\nassert(solver.lengthOfLastWord(\"   fly me   to   the moon  \")==4);",
+      "Solution solver; assert(solver.lengthOfLastWord(\"Hello World\")==5);\nassert(solver.lengthOfLastWord(\"   fly me   to   the moon  \")==4);\nassert(solver.lengthOfLastWord(\"a\")==1);",
+      "assert(Solution().lengthOfLastWord(\"  fly me   to   the moon  \")==4);"
+    ],
+    "variations": [
+      "assert(last_word_whitespace(\"one\\ttwo\\n\")==3);assert(last_word_whitespace(U\"one\\u00A0two\\u3000\")==3);assert(last_word_whitespace(U\"\\u2003\\u001c\")==0);",
+      "std::string input=\"hello world  \";assert(streamed_last_word(input.begin(),input.end())==5);"
+    ]
+  },
+  "longest-common-prefix": {
+    "original": [
+      "Solution solver; std::vector<std::string> a{\"flower\",\"flow\",\"flight\"}; assert(solver.longestCommonPrefix(a)==\"fl\");",
+      "Solution solver; std::vector<std::string> a{\"flower\",\"flow\",\"flight\"}; assert(solver.longestCommonPrefix(a)==\"fl\");\na={\"dog\",\"racecar\",\"car\"}; assert(solver.longestCommonPrefix(a).empty());",
+      "Solution solver; std::vector<std::string> a{\"flower\",\"flow\",\"flight\"}; assert(solver.longestCommonPrefix(a)==\"fl\");\na={\"dog\",\"racecar\",\"car\"}; assert(solver.longestCommonPrefix(a).empty());\na={\"\",\"a\"}; assert(solver.longestCommonPrefix(a).empty());"
+    ],
+    "variations": [
+      "assert(longest_common_suffix({\"walking\",\"talking\",\"king\"})==\"king\");",
+      "PrefixAccumulator accumulator;assert(!accumulator.get_prefix());accumulator.add(\"flower\");assert(accumulator.get_prefix()==\"flower\");accumulator.add(\"flow\");assert(accumulator.get_prefix()==\"flow\");accumulator.add(\"flight\");assert(accumulator.get_prefix()==\"fl\");"
+    ]
+  },
+  "reverse-words-in-a-string": {
+    "original": [
+      "Solution solver; assert(solver.reverseWords(\"the sky is blue\")==\"blue is sky the\");",
+      "Solution solver; assert(solver.reverseWords(\"the sky is blue\")==\"blue is sky the\");\nassert(solver.reverseWords(\"  hello   world  \")==\"world hello\");",
+      "Solution solver; assert(solver.reverseWords(\"the sky is blue\")==\"blue is sky the\");\nassert(solver.reverseWords(\"  hello   world  \")==\"world hello\");\nassert(solver.reverseWords(\"a good   example\")==\"example good a\");"
+    ],
+    "variations": [
+      "std::string text=\"  one  two \";std::vector<char> buffer(text.begin(),text.end());auto length=reverse_words_buffer(buffer);assert(std::string(buffer.begin(),buffer.begin()+static_cast<std::ptrdiff_t>(length))==\"two one\" && buffer.size()==text.size());",
+      "assert(reverse_words_keep_separators(\"one  two\\tthree\")==\"three  two\\tone\");"
+    ]
+  },
+  "zigzag-conversion": {
+    "original": [
+      "Solution solver; assert(solver.convert(\"PAYPALISHIRING\",3)==\"PAHNAPLSIIGYIR\");",
+      "Solution solver; assert(solver.convert(\"PAYPALISHIRING\",3)==\"PAHNAPLSIIGYIR\");\nassert(solver.convert(\"PAYPALISHIRING\",4)==\"PINALSIGYAHRPI\");",
+      "Solution solver; assert(solver.convert(\"PAYPALISHIRING\",3)==\"PAHNAPLSIIGYIR\");\nassert(solver.convert(\"PAYPALISHIRING\",4)==\"PINALSIGYAHRPI\");\nassert(solver.convert(\"A\",1)==\"A\");",
+      "assert(Solution().convert(\"ABCDEF\",3)==\"AEBDFC\");"
+    ],
+    "variations": [
+      "assert(decode_zigzag(\"PAHNAPLSIIGYIR\",3)==\"PAYPALISHIRING\");assert(decode_zigzag(\"AEBDFC\",3)==\"ABCDEF\");",
+      "assert(convert_route(\"ABCDEF\",3,{0,2,1})==\"ADCFBE\");"
+    ]
+  },
+  "find-the-index-of-the-first-occurrence-in-a-string": {
+    "original": [
+      "Solution solver; assert(solver.strStr(\"sadbutsad\",\"sad\")==0);",
+      "Solution solver; assert(solver.strStr(\"sadbutsad\",\"sad\")==0);\nassert(solver.strStr(\"leetcode\",\"leeto\")==-1);",
+      "Solution solver; assert(solver.strStr(\"sadbutsad\",\"sad\")==0);\nassert(solver.strStr(\"leetcode\",\"leeto\")==-1);\nassert(solver.strStr(\"abababac\",\"ababac\")==2);",
+      "assert(Solution().strStr(\"ababc\",\"abc\")==2);"
+    ],
+    "variations": [
+      "assert((all_occurrences(\"aaaa\",\"aa\")==std::vector<std::size_t>{0,1,2}));assert((all_occurrences(\"a\",\"\")==std::vector<std::size_t>{0,1}));",
+      "assert(repeating_unit(\"ababab\")==\"ab\" && repeating_unit(\"ababa\")==\"ababa\");"
+    ]
+  },
+  "text-justification": {
+    "original": [
+      "Solution solver; std::vector<std::string> words{\"This\",\"is\",\"an\",\"example\",\"of\",\"text\",\"justification.\"}; assert((solver.fullJustify(words,16)==std::vector<std::string>{\"This    is    an\",\"example  of text\",\"justification.  \"}));",
+      "Solution solver; std::vector<std::string> words{\"This\",\"is\",\"an\",\"example\",\"of\",\"text\",\"justification.\"}; assert((solver.fullJustify(words,16)==std::vector<std::string>{\"This    is    an\",\"example  of text\",\"justification.  \"}));\nwords={\"a\"}; assert((solver.fullJustify(words,3)==std::vector<std::string>{\"a  \"}));",
+      "Solution solver; std::vector<std::string> words{\"This\",\"is\",\"an\",\"example\",\"of\",\"text\",\"justification.\"}; assert((solver.fullJustify(words,16)==std::vector<std::string>{\"This    is    an\",\"example  of text\",\"justification.  \"}));\nwords={\"a\"}; assert((solver.fullJustify(words,3)==std::vector<std::string>{\"a  \"}));\nwords={\"a\",\"b\",\"c\"}; assert((solver.fullJustify(words,3)==std::vector<std::string>{\"a b\",\"c  \"}));",
+      "std::vector<std::string> w{\"a\",\"b\",\"c\",\"dddd\"};assert((Solution().fullJustify(w,5)==std::vector<std::string>{\"a b c\",\"dddd \"}));"
+    ],
+    "variations": [
+      "assert((wrap_left({\"a\",\"bb\",\"c\"},4)==std::vector<std::string>{\"a bb\",\"c   \"}));",
+      "assert((minimum_ragged_wrap({\"aaa\",\"bb\",\"cc\",\"ddddd\"},6)==std::vector<std::string>{\"aaa\",\"bb cc\",\"ddddd\"}));"
+    ]
+  },
+  "valid-palindrome": {
+    "original": [
+      "Solution solver; assert(solver.isPalindrome(\"A man, a plan, a canal: Panama\"));",
+      "Solution solver; assert(solver.isPalindrome(\"A man, a plan, a canal: Panama\"));\nassert(!solver.isPalindrome(\"race a car\"));",
+      "Solution solver; assert(solver.isPalindrome(\"A man, a plan, a canal: Panama\"));\nassert(!solver.isPalindrome(\"race a car\"));\nassert(solver.isPalindrome(\" ,; \"));",
+      "assert(Solution().isPalindrome(\"A, b:a\"));"
+    ],
+    "variations": [
+      "assert(palindrome_after_one_deletion(U\"abca\") && !palindrome_after_one_deletion(U\"abc\"));",
+      "assert(has_palindromic_permutation(U\"carrace\") && !has_palindromic_permutation(U\"daily\"));"
+    ]
+  },
+  "is-subsequence": {
+    "original": [
+      "Solution solver; assert(solver.isSubsequence(\"abc\",\"ahbgdc\"));",
+      "Solution solver; assert(solver.isSubsequence(\"abc\",\"ahbgdc\"));\nassert(!solver.isSubsequence(\"axc\",\"ahbgdc\"));",
+      "Solution solver; assert(solver.isSubsequence(\"abc\",\"ahbgdc\"));\nassert(!solver.isSubsequence(\"axc\",\"ahbgdc\"));\nassert(solver.isSubsequence(\"\",\"abc\"));"
+    ],
+    "variations": [
+      "SubsequenceIndex index(U\"ahbgdc\");assert(index.contains(U\"abc\") && !index.contains(U\"axc\"));",
+      "assert(count_subsequences(U\"rabbbit\",U\"rabbit\")==3);"
+    ]
+  },
+  "two-sum-ii-input-array-is-sorted": {
+    "original": [
+      "Solution solver; std::vector<int> a{2,7,11,15}; assert((solver.twoSum(a,9)==std::vector<int>{1,2}));",
+      "Solution solver; std::vector<int> a{2,7,11,15}; assert((solver.twoSum(a,9)==std::vector<int>{1,2}));\na={2,3,4}; assert((solver.twoSum(a,6)==std::vector<int>{1,3}));",
+      "Solution solver; std::vector<int> a{2,7,11,15}; assert((solver.twoSum(a,9)==std::vector<int>{1,2}));\na={2,3,4}; assert((solver.twoSum(a,6)==std::vector<int>{1,3}));\na={-1,0}; assert((solver.twoSum(a,-1)==std::vector<int>{1,2}));",
+      "std::vector<int> a{1,2,4,6};assert((Solution().twoSum(a,8)==std::vector<int>{2,4}));"
+    ],
+    "variations": [
+      "assert((distinct_sum_pairs({1,1,2,2,3,3},4)==std::vector<std::pair<int,int>>{{1,3},{2,2}}));",
+      "auto best=closest_sorted_pair({1,4,7,10},12);assert((best==std::make_tuple(std::int64_t{11},std::size_t{0},std::size_t{3})));"
+    ]
+  },
+  "container-with-most-water": {
+    "original": [
+      "Solution solver; std::vector<int> a{1,8,6,2,5,4,8,3,7}; assert(solver.maxArea(a)==49);",
+      "Solution solver; std::vector<int> a{1,8,6,2,5,4,8,3,7}; assert(solver.maxArea(a)==49);\na={1,1}; assert(solver.maxArea(a)==1);",
+      "Solution solver; std::vector<int> a{1,8,6,2,5,4,8,3,7}; assert(solver.maxArea(a)==49);\na={1,1}; assert(solver.maxArea(a)==1);\na={0,0,0}; assert(solver.maxArea(a)==0);"
+    ],
+    "variations": [
+      "assert(max_area_coordinates({0,2,10},{3,9,3})==30);",
+      "assert((fixed_height_areas({3,1,3},{2,4,0})==std::vector<std::int64_t>{4,0,0}));"
+    ]
+  },
+  "3sum": {
+    "original": [
+      "Solution solver; std::vector<int> a{-1,0,1,2,-1,-4}; assert((solver.threeSum(a)==std::vector<std::vector<int>>{{-1,-1,2},{-1,0,1}}));",
+      "Solution solver; std::vector<int> a{-1,0,1,2,-1,-4}; assert((solver.threeSum(a)==std::vector<std::vector<int>>{{-1,-1,2},{-1,0,1}}));\na={0,0,0,0}; assert((solver.threeSum(a)==std::vector<std::vector<int>>{{0,0,0}}));",
+      "Solution solver; std::vector<int> a{-1,0,1,2,-1,-4}; assert((solver.threeSum(a)==std::vector<std::vector<int>>{{-1,-1,2},{-1,0,1}}));\na={0,0,0,0}; assert((solver.threeSum(a)==std::vector<std::vector<int>>{{0,0,0}}));\na={0,1,1}; assert(solver.threeSum(a).empty());"
+    ],
+    "variations": [
+      "assert(three_sum_closest({-1,2,1,-4},1)==2);",
+      "assert(count_three_sum_smaller({-2,0,1,3},2)==2);"
+    ]
+  },
+  "minimum-size-subarray-sum": {
+    "original": [
+      "Solution solver; std::vector<int> a{2,3,1,2,4,3}; assert(solver.minSubArrayLen(7,a)==2);",
+      "Solution solver; std::vector<int> a{2,3,1,2,4,3}; assert(solver.minSubArrayLen(7,a)==2);\na={1,4,4}; assert(solver.minSubArrayLen(4,a)==1);",
+      "Solution solver; std::vector<int> a{2,3,1,2,4,3}; assert(solver.minSubArrayLen(7,a)==2);\na={1,4,4}; assert(solver.minSubArrayLen(4,a)==1);\na={1,1,1,1,1,1,1,1}; assert(solver.minSubArrayLen(11,a)==0);"
+    ],
+    "variations": [
+      "assert(shortest_signed_subarray({2,-1,2},3)==3);for(int length=0;length<=6;++length){int combinations=1;for(int i=0;i<length;++i)combinations*=3;for(int encoded=0;encoded<combinations;++encoded){int remaining=encoded;std::vector<int>a(length);for(int&v:a){v=remaining%3-1;remaining/=3;}for(int target=1;target<=3;++target){std::size_t best=a.size()+1;for(std::size_t left=0;left<a.size();++left){int sum=0;for(std::size_t right=left;right<a.size();++right){sum+=a[right];if(sum>=target)best=std::min(best,right-left+1);}}assert(shortest_signed_subarray(a,target)==(best>a.size()?0:best));}}}",
+      "assert(count_threshold_subarrays({1,2,3},3)==4);"
+    ]
+  },
+  "longest-substring-without-repeating-characters": {
+    "original": [
+      "assert(Solution().lengthOfLongestSubstring(\"abba\") == 2);",
+      "assert(Solution().lengthOfLongestSubstring(\"\") == 0);",
+      "assert(Solution().lengthOfLongestSubstring(\"abcabcbb\") == 3);"
+    ],
+    "variations": [
+      "assert(longest_with_k_distinct(U\"eceba\", 2) == 3 && longest_with_k_distinct(U\"abc\",0)==0);assert(longest_with_k_distinct(U\"\u00e9\u00e9\u754c\",1)==2);",
+      "assert(longest_frequency_bounded(U\"aabbaa\",2)==4 && longest_frequency_bounded(U\"a\",0)==0);assert(longest_frequency_bounded(U\"\u00e9\u754c\u00e9\",1)==2);"
+    ]
+  },
+  "substring-with-concatenation-of-all-words": {
+    "original": [
+      "std::vector<std::string> words{\"foo\",\"bar\"}; auto a=Solution().findSubstring(\"barfoothefoobarman\",words); std::sort(a.begin(),a.end()); assert((a==std::vector<int>{0,9}));",
+      "std::vector<std::string> words{\"word\",\"good\",\"best\",\"good\"}; assert((Solution().findSubstring(\"wordgoodgoodgoodbestword\",words)==std::vector<int>{8}));",
+      "std::vector<std::string> words{\"a\",\"b\"}; assert(Solution().findSubstring(\"a\",words).empty());"
+    ],
+    "variations": [
+      "assert((variable_word_concatenations(\"abcab\",{\"ab\",\"c\"})==std::vector<int>{0,2})); assert((variable_word_concatenations(\"aaaa\",{\"a\",\"aa\"})==std::vector<int>{0,1}));",
+      "assert((ordered_phrase_starts(\"aaaa\",{\"a\",\"aa\"})==std::vector<int>{0,1})); assert((ordered_phrase_starts(\"a\",{})==std::vector<int>{0,1}));"
+    ]
+  },
+  "minimum-window-substring": {
+    "original": [
+      "assert(Solution().minWindow(\"ADOBECODEBANC\",\"ABC\")==\"BANC\");",
+      "assert(Solution().minWindow(\"a\",\"aa\").empty());",
+      "assert(Solution().minWindow(\"aa\",\"aa\")==\"aa\");",
+      "for(int length=0;length<=7;++length){for(int mask=0;mask<(1<<length);++mask){std::string s;for(int i=0;i<length;++i)s+=(mask&(1<<i))?'a':'b';for(const std::string& target:std::vector<std::string>{\"a\",\"ab\",\"aa\",\"aab\"}){std::string expected;std::size_t best=s.size()+1;for(std::size_t left=0;left<s.size();++left)for(std::size_t end=left+1;end<=s.size();++end){auto candidate=s.substr(left,end-left);bool valid=std::count(candidate.begin(),candidate.end(),'a')>=std::count(target.begin(),target.end(),'a')&&std::count(candidate.begin(),candidate.end(),'b')>=std::count(target.begin(),target.end(),'b');if(valid&&candidate.size()<best){best=candidate.size();expected=candidate;}}assert(Solution().minWindow(s,target)==expected);}}}"
+    ],
+    "variations": [
+      "assert(minimum_subsequence_window(\"abcdebdde\",\"bde\")==\"bcde\"); assert(minimum_subsequence_window(\"a\",\"aa\").empty());",
+      "assert((anagram_window_starts(\"cbaebabacd\",\"abc\")==std::vector<int>{0,6})); assert((anagram_window_starts(\"a\", \"\")==std::vector<int>{0,1}));"
+    ]
+  },
+  "valid-sudoku": {
+    "original": [
+      "std::vector<std::vector<char>> b(9,std::vector<char>(9,'.')); b[0][0]='5'; b[1][1]='3'; assert(Solution().isValidSudoku(b));",
+      "std::vector<std::vector<char>> b(9,std::vector<char>(9,'.')); b[0][0]='5'; b[0][8]='5'; assert(!Solution().isValidSudoku(b));",
+      "std::vector<std::vector<char>> b(9,std::vector<char>(9,'.')); b[0][0]='5'; b[1][1]='5'; assert(!Solution().isValidSudoku(b));"
+    ],
+    "variations": [
+      "assert(valid_general_sudoku({{1,0,0,4},{0,4,1,0},{0,1,4,0},{4,0,0,1}})); assert(!valid_general_sudoku({{1,0,0,0},{0,1,0,0},{0,0,0,0},{0,0,0,0}}));",
+      "std::vector<std::vector<char>> b; for(const std::string& s:std::vector<std::string>{\".34678912\",\"6.2195348\",\"19.342567\",\"859761423\",\"426853791\",\"713924856\",\"961537284\",\"287419635\",\"345286179\"}) b.emplace_back(s.begin(),s.end()); assert(solve_sudoku(b)); assert(b[0][0]=='5' && b[1][1]=='7' && b[2][2]=='8' && Solution().isValidSudoku(b)); b[0][1]='5'; assert(!solve_sudoku(b));"
+    ]
+  },
+  "spiral-matrix": {
+    "original": [
+      "std::vector<std::vector<int>> m{{1,2,3},{4,5,6},{7,8,9}}; assert((Solution().spiralOrder(m)==std::vector<int>{1,2,3,6,9,8,7,4,5}));",
+      "std::vector<std::vector<int>> m{{1,2,3}}; assert((Solution().spiralOrder(m)==std::vector<int>{1,2,3}));",
+      "std::vector<std::vector<int>> m{{1},{2},{3}}; assert((Solution().spiralOrder(m)==std::vector<int>{1,2,3}));"
+    ],
+    "variations": [
+      "assert((generate_spiral(2,3)==std::vector<std::vector<int>>{{1,2,3},{6,5,4}})); assert(generate_spiral(0,3).empty());",
+      "assert((outward_spiral(2,3,0,1)==std::vector<std::pair<int,int>>{{0,1},{0,2},{1,2},{1,1},{1,0},{0,0}})); assert((outward_spiral(1,4,0,0)==std::vector<std::pair<int,int>>{{0,0},{0,1},{0,2},{0,3}}));"
+    ]
+  },
+  "rotate-image": {
+    "original": [
+      "std::vector<std::vector<int>> m{{1,2},{3,4}}; Solution().rotate(m); assert((m==std::vector<std::vector<int>>{{3,1},{4,2}}));",
+      "std::vector<std::vector<int>> m{{1}}; Solution().rotate(m); assert(m[0][0]==1);",
+      "std::vector<std::vector<int>> m{{1,2,3},{4,5,6},{7,8,9}}; Solution().rotate(m); assert((m==std::vector<std::vector<int>>{{7,4,1},{8,5,2},{9,6,3}}));"
+    ],
+    "variations": [
+      "assert((rotate_rectangle({{1,2,3},{4,5,6}})==std::vector<std::vector<int>>{{4,1},{5,2},{6,3}})); assert(rotate_rectangle({}).empty());",
+      "std::vector<std::vector<int>> m{{1,2},{3,4}}; rotate_rings(m,1); assert((m==std::vector<std::vector<int>>{{3,1},{4,2}})); rotate_rings(m,-1); assert((m==std::vector<std::vector<int>>{{1,2},{3,4}})); m={{1,2,3}};rotate_rings(m,1); assert((m==std::vector<std::vector<int>>{{3,1,2}}));"
+    ]
+  },
+  "set-matrix-zeroes": {
+    "original": [
+      "std::vector<std::vector<int>> m{{1,1,1},{1,0,1},{1,1,1}};Solution().setZeroes(m); assert((m==std::vector<std::vector<int>>{{1,0,1},{0,0,0},{1,0,1}}));",
+      "std::vector<std::vector<int>> m{{0,1},{1,1}};Solution().setZeroes(m); assert((m==std::vector<std::vector<int>>{{0,0},{0,1}}));",
+      "std::vector<std::vector<int>> m{{1,2,3}};Solution().setZeroes(m); assert((m==std::vector<std::vector<int>>{{1,2,3}}));"
+    ],
+    "variations": [
+      "std::vector<std::vector<int>> m{{1,-1},{2,3}};int calls=0;replace_triggered(m,[&](int v){++calls;return v<0;},9);assert(calls==4);assert((m==std::vector<std::vector<int>>{{9,9},{2,9}}));",
+      "std::vector<std::vector<int>> m{{1,2,3},{4,0,6},{7,8,9}};zero_diagonals(m);assert((m==std::vector<std::vector<int>>{{0,2,0},{4,0,6},{0,8,0}}));"
+    ]
+  },
+  "game-of-life": {
+    "original": [
+      "std::vector<std::vector<int>> b{{0,1,0},{0,1,0},{0,1,0}};Solution().gameOfLife(b);assert((b==std::vector<std::vector<int>>{{0,0,0},{1,1,1},{0,0,0}}));",
+      "std::vector<std::vector<int>> b{{1,1},{1,1}};Solution().gameOfLife(b);assert((b==std::vector<std::vector<int>>{{1,1},{1,1}}));",
+      "std::vector<std::vector<int>> b{{1}};Solution().gameOfLife(b);assert(b[0][0]==0);"
+    ],
+    "variations": [
+      "assert((sparse_life({{-1,0},{0,0},{1,0}})==std::set<std::pair<long long,long long>>{{0,-1},{0,0},{0,1}}));assert(sparse_life({{5,5}}).empty());",
+      "assert((toroidal_life({{1,0,1},{0,0,0},{1,0,0}})==std::vector<std::vector<int>>(3,std::vector<int>(3,1))));"
+    ]
+  },
+  "ransom-note": {
+    "original": [
+      "assert(Solution().canConstruct(\"aa\",\"aab\"));",
+      "assert(!Solution().canConstruct(\"aa\",\"ab\"));",
+      "assert(Solution().canConstruct(\"\",\"a\"));"
+    ],
+    "variations": [
+      "assert(maximum_note_copies(U\"ab\",U\"aaabbb\")==3);assert(maximum_note_copies(U\"aa\",U\"aaa\")==1);assert(maximum_note_copies(U\"\u00e9\",U\"\u00e9\u00e9\u754c\")==2);",
+      "assert(construct_with_wildcards(U\"aab\",U\"a??\")); assert(!construct_with_wildcards(U\"aaab\",U\"a??\"));assert(construct_with_wildcards(U\"\u00e9\u754c\",U\"\u00e9?\"));"
+    ]
+  },
+  "isomorphic-strings": {
+    "original": [
+      "assert(Solution().isIsomorphic(\"egg\",\"add\"));",
+      "assert(!Solution().isIsomorphic(\"foo\",\"bar\"));",
+      "assert(!Solution().isIsomorphic(\"ab\",\"aa\"));"
+    ],
+    "variations": [
+      "assert((group_isomorphic({U\"egg\",U\"add\",U\"foo\",U\"bar\"})==std::vector<std::vector<std::u32string>>{{U\"egg\",U\"add\",U\"foo\"},{U\"bar\"}}));assert((group_isomorphic({U\"\",U\"\"})==std::vector<std::vector<std::u32string>>{{U\"\",U\"\"}}));",
+      "assert(isomorphic_prefix_length(U\"foo\",U\"bar\")==2);assert(isomorphic_prefix_length(U\"abc\",U\"ab\")==2);"
+    ]
+  },
+  "word-pattern": {
+    "original": [
+      "assert(Solution().wordPattern(\"abba\",\"dog cat cat dog\"));",
+      "assert(!Solution().wordPattern(\"abba\",\"dog cat cat fish\"));",
+      "assert(!Solution().wordPattern(\"ab\",\"dog dog\"));"
+    ],
+    "variations": [
+      "assert(wildcard_word_pattern(\"a?a\",\"dog cat dog\"));assert(wildcard_word_pattern(\"a?a\",\"dog dog dog\"));assert(!wildcard_word_pattern(\"a?b\",\"dog cat dog\"));",
+      "assert(substring_word_pattern(\"abab\",\"redblueredblue\"));assert(substring_word_pattern(\"aaaa\",\"asdasdasdasd\"));assert(!substring_word_pattern(\"ab\",\"aa\"));"
+    ]
+  },
+  "valid-anagram": {
+    "original": [
+      "assert(Solution().isAnagram(\"anagram\",\"nagaram\"));",
+      "assert(!Solution().isAnagram(\"rat\",\"car\"));",
+      "assert(!Solution().isAnagram(\"a\",\"aa\"));"
+    ],
+    "variations": [
+      "assert(anagram_deletion_distance(U\"cde\",U\"abc\")==4);assert(anagram_deletion_distance(U\"aa\",U\"a\")==1);assert(anagram_deletion_distance(U\"\u00e9\u754c\",U\"\u00e9a\")==2);",
+      "assert(normalized_anagrams(\"Tea!\",\"!eat\"));assert(!normalized_anagrams(\"Tea!\",\"eat\"));assert(!normalized_anagrams(\"a b\",\"ab\"));bool rejected=false;try{normalized_anagrams(\"\\xC3\\xA9\",\"e\");}catch(const std::invalid_argument&){rejected=true;}assert(rejected);"
+    ]
+  },
+  "group-anagrams": {
+    "original": [
+      "std::vector<std::string> w{\"eat\",\"tea\",\"tan\",\"ate\",\"nat\",\"bat\"};assert((Solution().groupAnagrams(w)==std::vector<std::vector<std::string>>{{\"eat\",\"tea\",\"ate\"},{\"tan\",\"nat\"},{\"bat\"}}));",
+      "std::vector<std::string> w{\"\"};assert((Solution().groupAnagrams(w)==std::vector<std::vector<std::string>>{{\"\"}}));",
+      "std::vector<std::string> w{\"a\",\"b\",\"a\"};assert((Solution().groupAnagrams(w)==std::vector<std::vector<std::string>>{{\"a\",\"a\"},{\"b\"}}));"
+    ],
+    "variations": [
+      "assert((group_shifted({\"abc\",\"bcd\",\"xyz\",\"az\",\"ba\",\"\"})==std::vector<std::vector<std::string>>{{\"abc\",\"bcd\",\"xyz\"},{\"az\",\"ba\"},{\"\"}}));",
+      "assert((group_phrase_anagrams({\"Dormitory\",\"Dirty room\",\"Tea!\",\"!eat\",\"tea\"})==std::vector<std::vector<std::string>>{{\"Dormitory\",\"Dirty room\"},{\"Tea!\",\"!eat\"},{\"tea\"}}));bool rejected=false;try{group_phrase_anagrams({\"\\xC3\\xA9\"});}catch(const std::invalid_argument&){rejected=true;}assert(rejected);"
+    ]
+  },
+  "two-sum": {
+    "original": [
+      "std::vector<int> n{2,7,11,15};assert((Solution().twoSum(n,9)==std::vector<int>{0,1}));",
+      "std::vector<int> n{3,2,4};assert((Solution().twoSum(n,6)==std::vector<int>{1,2}));",
+      "std::vector<int> n{3,3};assert((Solution().twoSum(n,6)==std::vector<int>{0,1}));"
+    ],
+    "variations": [
+      "assert((all_two_sum_indices({1,1,1},2)==std::vector<std::pair<int,int>>{{0,1},{0,2},{1,2}}));assert(all_two_sum_indices({1},2).empty());",
+      "TwoSumMultiset s;s.add(1);assert(!s.find(2));s.add(1);assert(s.find(2));s.add(3);assert(s.find(4));assert(!s.find(6));"
+    ]
+  },
+  "happy-number": {
+    "original": [
+      "assert(Solution().isHappy(19));",
+      "assert(!Solution().isHappy(2));",
+      "assert(Solution().isHappy(1));"
+    ],
+    "variations": [
+      "assert(generalized_happy(7,2,2));assert(!generalized_happy(2));assert(generalized_happy(19));",
+      "assert((happy_trajectory(19)==std::make_pair(std::vector<std::uint64_t>{19,82,68,100,1},std::uint64_t{1})));assert(happy_trajectory(2).second==4);"
+    ]
+  },
+  "contains-duplicate-ii": {
+    "original": [
+      "std::vector<int> n{1,2,3,1};assert(Solution().containsNearbyDuplicate(n,3));",
+      "std::vector<int> n{1,2,3,1,2,3};assert(!Solution().containsNearbyDuplicate(n,2));",
+      "std::vector<int> n{1,1};assert(!Solution().containsNearbyDuplicate(n,0));"
+    ],
+    "variations": [
+      "assert(minimum_duplicate_distance({1,2,1,1})==1);assert(!minimum_duplicate_distance({1,2}));",
+      "assert(!nearby_almost_duplicate({1,5,9,1,5,9},2,3));assert(nearby_almost_duplicate({-3,-1},1,2));assert(!nearby_almost_duplicate({std::numeric_limits<int>::min(),std::numeric_limits<int>::max()},1,std::numeric_limits<int>::max()));"
+    ]
+  },
+  "longest-consecutive-sequence": {
+    "original": [
+      "std::vector<int> n{100,4,200,1,3,2};assert(Solution().longestConsecutive(n)==4);",
+      "std::vector<int> n;assert(Solution().longestConsecutive(n)==0);",
+      "std::vector<int> n{std::numeric_limits<int>::max()-1,std::numeric_limits<int>::max(),std::numeric_limits<int>::min()};assert(Solution().longestConsecutive(n)==2);"
+    ],
+    "variations": [
+      "assert((longest_run_endpoints({8,9,1,2})==std::make_pair(1,2)));assert(!longest_run_endpoints({}));",
+      "ConsecutiveStream s;assert(s.add(1)==1);assert(s.add(3)==1);assert(s.add(2)==3);assert(s.add(2)==3);ConsecutiveStream edge;assert(edge.add(std::numeric_limits<int>::max())==1);assert(edge.add(std::numeric_limits<int>::max()-1)==2);"
+    ]
+  },
+  "summary-ranges": {
+    "original": [
+      "std::vector<int> n{0,1,2,4,5,7};assert((Solution().summaryRanges(n)==std::vector<std::string>{\"0->2\",\"4->5\",\"7\"}));",
+      "std::vector<int> n;assert(Solution().summaryRanges(n).empty());",
+      "std::vector<int> n{std::numeric_limits<int>::min(),std::numeric_limits<int>::max()};assert((Solution().summaryRanges(n)==std::vector<std::string>{\"-2147483648\",\"2147483647\"}));"
+    ],
+    "variations": [
+      "assert((missing_ranges({0,1,3},0,5)==std::vector<std::pair<long long,long long>>{{2,2},{4,5}}));assert(missing_ranges({std::numeric_limits<int>::max()},std::numeric_limits<int>::max(),std::numeric_limits<int>::max()).empty());",
+      "assert((summary_unsorted({3,1,2,2,8})==std::vector<std::string>{\"1->3\",\"8\"}));assert(summary_unsorted({}).empty());"
+    ]
+  },
+  "merge-intervals": {
+    "original": [
+      "std::vector<std::vector<int>> v{{1,3},{2,6},{8,10},{15,18}};assert((Solution().merge(v)==std::vector<std::vector<int>>{{1,6},{8,10},{15,18}}));assert(v[0][1]==3);",
+      "std::vector<std::vector<int>> v{{1,4},{4,5}};assert((Solution().merge(v)==std::vector<std::vector<int>>{{1,5}}));",
+      "std::vector<std::vector<int>> v{{1,4},{2,3}};assert((Solution().merge(v)==std::vector<std::vector<int>>{{1,4}}));"
+    ],
+    "variations": [
+      "assert(covered_length({{1,4},{2,6},{8,10}})==7);assert(covered_length({{0,0}})==0);assert(covered_length({{std::numeric_limits<int>::min(),std::numeric_limits<int>::max()}})==4294967295LL);",
+      "assert(maximum_overlap({{1,3},{2,4},{3,5}})==2);assert(maximum_overlap({{1,1}})==0);"
+    ]
+  },
+  "insert-interval": {
+    "original": [
+      "std::vector<std::vector<int>> v{{1,3},{6,9}};std::vector<int> n{2,5};assert((Solution().insert(v,n)==std::vector<std::vector<int>>{{1,5},{6,9}}));",
+      "std::vector<std::vector<int>> v{{1,2},{3,5},{6,7},{8,10},{12,16}};std::vector<int> n{4,8};assert((Solution().insert(v,n)==std::vector<std::vector<int>>{{1,2},{3,10},{12,16}}));",
+      "std::vector<std::vector<int>> v;std::vector<int> n{5,7};assert((Solution().insert(v,n)==std::vector<std::vector<int>>{{5,7}}));"
+    ],
+    "variations": [
+      "assert((insert_interval_batch({{1,2},{8,9}},{{2,5},{4,8}})==std::vector<std::vector<int>>{{1,9}}));assert(insert_interval_batch({},{}).empty());",
+      "assert((subtract_interval({{1,10}},3,7)==std::vector<std::vector<int>>{{1,3},{7,10}}));assert((subtract_interval({{1,10}},3,3)==std::vector<std::vector<int>>{{1,10}}));"
+    ]
+  }
+}

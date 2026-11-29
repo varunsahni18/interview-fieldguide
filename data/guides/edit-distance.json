@@ -1,0 +1,181 @@
+{
+  "slug": "edit-distance",
+  "pattern": "Rolling Levenshtein prefix DP",
+  "summary": "Compare the last characters of two prefixes and minimize the three ways to resolve a mismatch.",
+  "intuition": [
+    "The final edit either deletes from the source, inserts into it, or matches/replaces the last character.",
+    "Those choices need only the previous row, the current left cell and one saved diagonal, so a full matrix is unnecessary for distance alone."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive edit choices",
+      "description": "Recursively explore insertion, deletion and replacement on mismatched prefixes. Many prefix pairs are recomputed.",
+      "time": "O(3^(m+n)) loose upper bound",
+      "space": "O(m+n) recursion"
+    },
+    {
+      "name": "One-row Levenshtein DP",
+      "description": "Initialize transforming the empty source into each target prefix. At each cell preserve the old above value as the next diagonal, use equal-character diagonal directly, or add one to the cheapest edit predecessor.",
+      "time": "O(mn+m+n)",
+      "space": "O(min(m,n))"
+    }
+  ],
+  "walkthrough": [
+    "For \"horse\"→\"ros\", replacing h with r, deleting the extra r, and deleting e gives three edits.",
+    "The DP systematically compares this route with every other alignment by storing the minimum for each prefix pair."
+  ],
+  "correctness": "For each pair of prefixes, an optimal transformation’s final step is one of insertion, deletion or match/replacement, and removing that step leaves the corresponding smaller-prefix problem. Every candidate predecessor also constructs a valid transformation when that step is appended. Their minimum is therefore exactly the edit distance.",
+  "complexity": {
+    "time": "O(mn+m+n)",
+    "space": "O(min(m,n))",
+    "notes": "m,n are word lengths. Swapping the words is safe because insertion and deletion both cost one. The implementation stores no operation sequence; recovering edits needs additional storage or a divide-and-conquer reconstruction."
+  },
+  "pitfalls": [
+    "Save the old above value before overwriting the rolling slot; it becomes the next diagonal.",
+    "Equal last characters use the diagonal with no additional cost."
+  ],
+  "variations": [
+    {
+      "name": "Weighted edits",
+      "description": "Return the minimum cost with supplied nonnegative insertion, deletion and replacement costs.",
+      "intuition": "Keep the same three transitions but use their individual prices; avoid swapping source and target because insertion/deletion prices may differ.",
+      "time": "O(mn+m+n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\n\ndef weighted_edit(source: str, target: str, insertion: int, deletion: int, replacement: int) -> int:\n    \"\"\"Apply directional edit prices to the prefix recurrence.\"\"\"\n    costs = [j * insertion for j in range(len(target) + 1)]\n    for i, a in enumerate(source, 1):\n        diagonal = costs[0]\n        costs[0] = i * deletion\n        for j, b in enumerate(target, 1):\n            above = costs[j]\n            costs[j] = min(above + deletion, costs[j - 1] + insertion, diagonal + (0 if a == b else replacement))\n            diagonal = above\n    return costs[-1]\n",
+      "example": "\"a\"→\"b\" with insertion=1,deletion=1,replacement=5 costs 2 via delete and insert.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <string>\n#include <vector>\n\nlong long weighted_edit(const std::string& source, const std::string& target, int insertion,\n                        int deletion, int replacement) {\n    std::vector<long long> costs(target.size() + 1);\n    for (std::size_t j = 0; j <= target.size(); ++j) {\n        costs[j] = static_cast<long long>(j) * insertion;\n    }\n    for (std::size_t i = 1; i <= source.size(); ++i) {\n        long long diagonal = costs[0];\n        costs[0] = static_cast<long long>(i) * deletion;\n        for (std::size_t j = 1; j <= target.size(); ++j) {\n            const long long above = costs[j];\n            costs[j] = std::min({above + deletion, costs[j - 1] + insertion,\n                                 diagonal + (source[i - 1] == target[j - 1] ? 0 : replacement)});\n            diagonal = above;\n        }\n    }\n    return costs.back();\n}\n",
+      "codeExplanation": [
+        "costs starts with j*insertion and each row begins with i*deletion, respecting directional edit prices.",
+        "The three candidates explicitly add deletion to above, insertion to left and replacement-or-zero to diagonal.",
+        "Source and target are not swapped because asymmetric prices would change the problem. long long stores costs for bounded int prices and declared finite inputs."
+      ],
+      "trace": {
+        "input": "source=\"ab\",target=\"ac\",insertion=1,deletion=1,replacement=5",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "Insert each target prefix",
+            "costs=[0,1,2]"
+          ],
+          [
+            "Source a",
+            "Matching a costs0; reaching ac costs1",
+            "costs=[1,0,1]"
+          ],
+          [
+            "Source b",
+            "At final cell, delete+insert costs2 versus replacement5",
+            "costs=[2,1,2]; return2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "Initialize; Insert each target prefix; costs=[0,1,2].",
+        "Source a; Matching a costs0; reaching ac costs1; costs=[1,0,1].",
+        "Source b; At final cell, delete+insert costs2 versus replacement5; costs=[2,1,2]; return2."
+      ],
+      "complexityCpp": {
+        "time": "O(mn+m+n)",
+        "space": "O(n+1)",
+        "notes": "m is source length and n target length. Directional prices forbid naive role swapping; nonnegative int prices and total costs fitting signed64 are required."
+      },
+      "cppNotes": "m is source length and n target length. Directional prices forbid naive role swapping; nonnegative int prices and total costs fitting signed64 are required."
+    },
+    {
+      "name": "Insertions and deletions only",
+      "description": "Return the minimum number of insertions/deletions transforming source into target; replacements are forbidden.",
+      "intuition": "On mismatched endpoints use only above+1 or left+1. Equivalently the distance is m+n-2·LCS_length.",
+      "time": "O(mn+m+n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\n\ndef insertion_deletion_distance(source: str, target: str) -> int:\n    \"\"\"Remove the replacement transition from edit DP.\"\"\"\n    costs = list(range(len(target) + 1))\n    for i, a in enumerate(source, 1):\n        diagonal = costs[0]\n        costs[0] = i\n        for j, b in enumerate(target, 1):\n            above = costs[j]\n            costs[j] = diagonal if a == b else 1 + min(above, costs[j - 1])\n            diagonal = above\n    return costs[-1]\n",
+      "example": "\"sea\"→\"eat\" costs 2 by deleting s and inserting t.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <numeric>\n#include <string>\n#include <vector>\n\nint insertion_deletion_distance(const std::string& source, const std::string& target) {\n    std::vector<int> costs(target.size() + 1);\n    std::iota(costs.begin(), costs.end(), 0);\n    for (std::size_t i = 1; i <= source.size(); ++i) {\n        int diagonal = costs[0];\n        costs[0] = static_cast<int>(i);\n        for (std::size_t j = 1; j <= target.size(); ++j) {\n            const int above = costs[j];\n            costs[j] =\n                source[i - 1] == target[j - 1] ? diagonal : 1 + std::min(above, costs[j - 1]);\n            diagonal = above;\n        }\n    }\n    return costs.back();\n}\n",
+      "codeExplanation": [
+        "costs stores prefix insertion/deletion distances, initialized by inserting the target prefix into empty source.",
+        "Matching characters use diagonal at no extra cost; mismatches allow only deletion from above or insertion from left.",
+        "Removing the replacement transition forces changing a character to cost two actions when needed. above is saved before overwrite to maintain the next diagonal."
+      ],
+      "trace": {
+        "input": "source=\"sea\",target=\"eat\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "Empty source to target prefixes",
+            "costs=[0,1,2,3]"
+          ],
+          [
+            "Rows s then e",
+            "s matches nothing; e matches first target character",
+            "After e, costs=[2,1,2,3]"
+          ],
+          [
+            "Row a",
+            "Match target a then insert t",
+            "costs=[3,2,1,2]; return2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "Initialize; Empty source to target prefixes; costs=[0,1,2,3].",
+        "Rows s then e; s matches nothing; e matches first target character; After e, costs=[2,1,2,3].",
+        "Row a; Match target a then insert t; costs=[3,2,1,2]; return2."
+      ],
+      "complexityCpp": {
+        "time": "O(mn+m+n)",
+        "space": "O(n+1)",
+        "notes": "m is source length and n target length. Only insertion/deletion transitions remain; lengths and result fit int."
+      },
+      "cppNotes": "m is source length and n target length. Only insertion/deletion transitions remain; lengths and result fit int."
+    }
+  ],
+  "testNotes": "Checks standard transformations, empty prefixes and equality; seeded short strings are compared with a full two-dimensional edit matrix. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "outer and inner select the longer and shorter words because unit insertion/deletion costs make the distance symmetric.",
+    "costs initially holds distances from an empty outer prefix. Each row updates costs[0]=i while diagonal retains the previous empty-prefix state.",
+    "For equal characters use diagonal; otherwise one plus min(above,left,diagonal) chooses deletion,insertion,replacement. Saving above before overwrite preserves the next diagonal."
+  ],
+  "trace": {
+    "input": "word1=\"ab\",word2=\"ac\"",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Initialize",
+        "Empty-source costs equal target prefix lengths",
+        "costs=[0,1,2]"
+      ],
+      [
+        "i1,outer a",
+        "Match a at j1; insert c at j2",
+        "costs=[1,0,1]"
+      ],
+      [
+        "i2,outer b",
+        "j1 delete b; j2 replace b with c",
+        "costs=[2,1,1]; return1"
+      ]
+    ],
+    "output": "1"
+  },
+  "complexityCpp": {
+    "time": "O(mn+m+n)",
+    "space": "O(min(m,n)+1)",
+    "notes": "m,n are word lengths. Unit-price symmetry permits source-role swapping via references; no strings are copied."
+  },
+  "cppNotes": "m,n are word lengths. Unit-price symmetry permits source-role swapping via references; no strings are copied."
+}

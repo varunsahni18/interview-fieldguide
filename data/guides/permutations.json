@@ -1,0 +1,181 @@
+{
+  "slug": "permutations",
+  "pattern": "Swap backtracking",
+  "summary": "Fix one position at a time and undo each swap so every ordering is produced without allocating a new remaining-elements list.",
+  "intuition": [
+    "Each permutation has a first value, followed by a permutation of the unused values.",
+    "Swapping a candidate into the current position represents that choice in place; swapping back restores the state for its siblings."
+  ],
+  "approaches": [
+    {
+      "name": "Generate and reject repeated indices",
+      "description": "Enumerate n^n length-n sequences of input indices and retain only those using every index once. This constructs many invalid sequences.",
+      "time": "O(n · n^n)",
+      "space": "O(n), excluding output"
+    },
+    {
+      "name": "In-place swap search",
+      "description": "At position i, try each candidate in i..n-1, recurse on i+1, then restore the swap. Copy the full array only at a leaf.",
+      "time": "O(n · n!)",
+      "space": "O(n) auxiliary; O(n · n!) output"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3], fix 1 in the first slot, then generate [1,2,3] and [1,3,2].",
+    "Restore the array, fix 2 and then 3 in the first slot, generating the remaining four orderings."
+  ],
+  "correctness": "At depth i, the prefix contains distinct chosen elements and the suffix contains exactly the unused ones. Each suffix candidate is placed at i once; induction enumerates every suffix ordering exactly once. Distinct input values ensure distinct output permutations.",
+  "complexity": {
+    "time": "O(n · n!)",
+    "space": "O(n) auxiliary; O(n · n!) output",
+    "notes": "The input is copied before swaps so caller data remains unchanged. Each output list costs O(n). Recursive depth n is small under the original constraint."
+  },
+  "pitfalls": [
+    "Restore each swap even when a recursive branch has finished.",
+    "This version assumes distinct values; repeated values require duplicate suppression."
+  ],
+  "variations": [
+    {
+      "name": "Repeated input values",
+      "description": "Return each distinct permutation when values can repeat.",
+      "intuition": "At each position, skip a candidate value already tried at that position; equal choices lead to identical subtrees.",
+      "time": "O(n · n!) upper bound",
+      "space": "O(n²) auxiliary in the recursion sets, plus output",
+      "code": "from __future__ import annotations\n\ndef unique_permutations(nums: list[int]) -> list[list[int]]:\n    \"\"\"Suppress equal candidate values at each depth.\"\"\"\n    values = nums.copy()\n    results: list[list[int]] = []\n\n    def visit(position: int) -> None:\n        if position == len(values):\n            results.append(values.copy())\n            return\n        tried: set[int] = set()\n        for candidate in range(position, len(values)):\n            if values[candidate] in tried:\n                continue\n            tried.add(values[candidate])\n            values[position], values[candidate] = (values[candidate], values[position])\n            visit(position + 1)\n            values[position], values[candidate] = (values[candidate], values[position])\n    visit(0)\n    return results\n",
+      "example": "[1,1,2] gives three distinct permutations.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n\nstd::vector<std::vector<int>> unique_permutations(std::vector<int> values) {\n    std::vector<std::vector<int>> result;\n    std::function<void(std::size_t)> visit = [&](std::size_t position) {\n        if (position == values.size()) {\n            result.push_back(values);\n            return;\n        }\n        std::unordered_set<int> tried;\n        for (std::size_t candidate = position; candidate < values.size(); ++candidate) {\n            if (!tried.insert(values[candidate]).second)\n                continue;\n            std::swap(values[position], values[candidate]);\n            visit(position + 1);\n            std::swap(values[position], values[candidate]);\n        }\n    };\n    visit(0);\n    return result;\n}\n",
+      "cppNotes": "n is input length. Per-depth tried unordered_sets have at most O(n²) total entries on a recursion path; expected hash operations. An adversarial hash distribution may add an O(n) factor.",
+      "codeExplanation": [
+        "values is a local copy and visit fixes one prefix position at a time using swaps.",
+        "tried belongs to one recursion level. A repeated candidate value is skipped only at that level, so equal values can still occupy different positions.",
+        "Every accepted branch is swapped back after recursion; complete values vectors are copied into result exactly once per distinct permutation."
+      ],
+      "trace": {
+        "input": "nums=[1,1,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "position=0,first 1",
+            "tried={1}; explore suffix [1,2]",
+            "Emit [1,1,2] and [1,2,1]"
+          ],
+          [
+            "position=0,second 1",
+            "tried already contains 1",
+            "Skip duplicate root branch"
+          ],
+          [
+            "position=0,value=2",
+            "Swap 2 into prefix; suffix contains two 1s",
+            "Emit [2,1,1]; return three results"
+          ]
+        ],
+        "output": "[[1,1,2],[1,2,1],[2,1,1]]"
+      },
+      "walkthrough": [
+        "position=0,first 1; tried={1}; explore suffix [1,2]; Emit [1,1,2] and [1,2,1].",
+        "position=0,second 1; tried already contains 1; Skip duplicate root branch.",
+        "position=0,value=2; Swap 2 into prefix; suffix contains two 1s; Emit [2,1,1]; return three results."
+      ],
+      "complexityCpp": {
+        "time": "O(n n!) expected upper bound",
+        "space": "O(n²) auxiliary plus output",
+        "notes": "n is input length. Per-depth tried unordered_sets have at most O(n²) total entries on a recursion path; expected hash operations. An adversarial hash distribution may add an O(n) factor."
+      }
+    },
+    {
+      "name": "Next lexicographic ordering",
+      "description": "Mutate a list, possibly containing duplicates, into its next lexicographic permutation, wrapping to the smallest ordering.",
+      "intuition": "Find the rightmost ascent, swap its left value with the smallest larger suffix value, then reverse the descending suffix.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef next_permutation(values: list[int]) -> None:\n    \"\"\"Advance in lexicographic order in place.\"\"\"\n    pivot = len(values) - 2\n    while pivot >= 0 and values[pivot] >= values[pivot + 1]:\n        pivot -= 1\n    if pivot >= 0:\n        successor = len(values) - 1\n        while values[successor] <= values[pivot]:\n            successor -= 1\n        values[pivot], values[successor] = (values[successor], values[pivot])\n    left, right = (pivot + 1, len(values) - 1)\n    while left < right:\n        values[left], values[right] = (values[right], values[left])\n        left += 1\n        right -= 1\n",
+      "example": "[1,3,2] becomes [2,1,3].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <utility>\n#include <vector>\n\nvoid next_permutation(std::vector<int>& values) {\n    auto pivot = static_cast<std::ptrdiff_t>(values.size()) - 2;\n    while (pivot >= 0 &&\n           values[static_cast<std::size_t>(pivot)] >= values[static_cast<std::size_t>(pivot + 1)])\n        --pivot;\n    if (pivot >= 0) {\n        auto successor = static_cast<std::ptrdiff_t>(values.size()) - 1;\n        while (values[static_cast<std::size_t>(successor)] <=\n               values[static_cast<std::size_t>(pivot)])\n            --successor;\n        std::swap(values[static_cast<std::size_t>(pivot)],\n                  values[static_cast<std::size_t>(successor)]);\n    }\n    std::reverse(values.begin() + pivot + 1, values.end());\n}\n",
+      "cppNotes": "n is vector length. Suffix scans and reversal are linear; caller data is mutated in place.",
+      "codeExplanation": [
+        "pivot scans left across a nonincreasing suffix; changing any later position alone cannot increase the ordering.",
+        "successor is the rightmost suffix value greater than values[pivot], giving the smallest increase at the last improvable position.",
+        "After swapping, reverse makes the suffix minimal. If pivot is negative, reversing the whole array implements wraparound."
+      ],
+      "trace": {
+        "input": "values=[1,3,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Find pivot",
+            "3>=2, then 1<3",
+            "pivot=0"
+          ],
+          [
+            "Find successor",
+            "Rightmost value greater than 1 is 2",
+            "Swap: values=[2,3,1]"
+          ],
+          [
+            "Minimize suffix",
+            "Reverse indices 1..2",
+            "values=[2,1,3]; return"
+          ]
+        ],
+        "output": "[2,1,3]"
+      },
+      "walkthrough": [
+        "Find pivot; 3>=2, then 1<3; pivot=0.",
+        "Find successor; Rightmost value greater than 1 is 2; Swap: values=[2,3,1].",
+        "Minimize suffix; Reverse indices 1..2; values=[2,1,3]; return."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is vector length. Suffix scans and reversal are linear; caller data is mutated in place."
+      }
+    }
+  ],
+  "testNotes": "Checks singleton and two-/three-element inputs, distinct outputs and input preservation; compares all permutations against itertools through six values. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is input length. The working vector copy and recursion each use O(n); each complete permutation is copied.",
+  "codeExplanation": [
+    "values copies nums so swap-based search can modify a working permutation without changing caller data.",
+    "visit(position) fixes the prefix before position. Each candidate in the remaining suffix is swapped into that position once.",
+    "The base case copies a complete ordering into result; swapping back after each call restores the suffix for sibling choices."
+  ],
+  "trace": {
+    "input": "nums=[1,2]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "position=0,candidate=0",
+        "Keep 1 at index 0; fix remaining 2",
+        "Emit [1,2]"
+      ],
+      [
+        "Return to position=0",
+        "Swap back, then swap indices 0 and 1",
+        "values=[2,1]"
+      ],
+      [
+        "position=1",
+        "Fix 1; emit and undo swaps",
+        "Emit [2,1]; caller nums remains [1,2]"
+      ]
+    ],
+    "output": "[[1,2],[2,1]]"
+  },
+  "complexityCpp": {
+    "time": "O(n n!)",
+    "space": "O(n) auxiliary plus O(n n!) output",
+    "notes": "n is input length. The working vector copy and recursion each use O(n); each complete permutation is copied."
+  }
+}

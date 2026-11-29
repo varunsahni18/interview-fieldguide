@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "problemCount": 50,
+  "originalScenarios": 161,
+  "variationScenarios": 100,
+  "standaloneUnits": 150,
+  "compiler": "/usr/bin/clang++",
+  "standard": "C++17",
+  "sanitizers": true,
+  "warnings": [],
+  "elapsedSeconds": 33.22,
+  "sourceDigest": "5496ce88cc66f5ab2e399f59519e55586bea60ce08303786a5af2516c0ecfe8c"
+}

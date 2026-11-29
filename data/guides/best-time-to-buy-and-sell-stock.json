@@ -1,0 +1,181 @@
+{
+  "slug": "best-time-to-buy-and-sell-stock",
+  "pattern": "Prefix minimum",
+  "summary": "For each sale day, only the cheapest earlier purchase matters.",
+  "intuition": [
+    "Trying every buy/sell pair repeats the search for a cheap purchase. Once a sale day is fixed, the best earlier buy is simply the minimum price in its prefix.",
+    "Carry that minimum forward and compare each day’s achievable profit with the best so far. A zero initial profit encodes the option to make no transaction."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate day pairs",
+      "description": "For every buy day, examine each later sell day and maximize the nonnegative difference.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Track the minimum prefix",
+      "description": "Update the cheapest seen price, then the maximum sale profit. The same-day difference is zero and cannot create an invalid positive transaction.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [7,1,5,3,6,4], the minimum falls from 7 to 1 on day 1. Selling at 5 then gives profit 4.",
+    "The sale at 6 improves profit to 5; the last price gives only 3, so return 5."
+  ],
+  "correctness": "Before each sale evaluation, minimum_price is the smallest price on or before that day. Subtracting it gives the largest nonnegative profit from selling that day. Every legal transaction has one sale day covered by the scan, and its buy price is no better than this prefix minimum. Taking the maximum therefore finds the optimal legal profit.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of prices; prices are read without mutation."
+  },
+  "pitfalls": [
+    "A low price after a high price cannot serve as the earlier purchase for that high price.",
+    "A falling market should return 0, not a negative loss."
+  ],
+  "variations": [
+    {
+      "name": "Return transaction days",
+      "description": "Return (profit,buy_day,sell_day); use (0,None,None) when no positive trade exists. Ties keep the first best sale encountered.",
+      "intuition": "Track the day whenever the minimum changes and snapshot both days when profit strictly improves.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def best_trade(prices: list[int]) -> tuple[int, int | None, int | None]:\n    \"\"\"Return profit and zero-based trade dates, omitting unprofitable trades.\"\"\"\n    lowest = float('inf')\n    lowest_day = 0\n    answer: tuple[int, int | None, int | None] = (0, None, None)\n    for day, price in enumerate(prices):\n        if price < lowest:\n            lowest, lowest_day = (price, day)\n        elif price - lowest > answer[0]:\n            answer = (int(price - lowest), lowest_day, day)\n    return answer\n",
+      "example": "[7,1,5,3,6,4] returns (5,1,4).",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <optional>\n#include <tuple>\n#include <vector>\n\nstd::tuple<std::int64_t, std::optional<std::size_t>, std::optional<std::size_t>>\nbest_trade(const std::vector<int>& prices) {\n    std::int64_t lowest = std::numeric_limits<std::int64_t>::max(), profit = 0;\n    std::size_t lowest_day = 0;\n    std::optional<std::size_t> buy_day, sell_day;\n    for (std::size_t day = 0; day < prices.size(); ++day) {\n        if (prices[day] < lowest) {\n            lowest = prices[day];\n            lowest_day = day;\n        } else if (static_cast<std::int64_t>(prices[day]) - lowest > profit) {\n            profit = static_cast<std::int64_t>(prices[day]) - lowest;\n            buy_day = lowest_day;\n            sell_day = day;\n        }\n    }\n    return {profit, buy_day, sell_day};\n}\n",
+      "codeExplanation": [
+        "lowest and lowest_day track the earliest strictly lower purchase price; equal lows do not replace the stored day.",
+        "Only a strict improvement over profit records buy_day and sell_day. This keeps the first best sale encountered when profits tie.",
+        "The optional days remain empty when no positive trade exists. int64_t subtraction supports all int-valued prices without overflowing int."
+      ],
+      "trace": {
+        "input": "prices=[7,1,5,3,6,4]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "day 0, then 1",
+            "Lower price from 7 to 1",
+            "lowest=1,lowest_day=1"
+          ],
+          [
+            "day 2, then 3",
+            "Record profit 4 at day 2; profit 2 loses",
+            "profit=4,buy_day=1,sell_day=2"
+          ],
+          [
+            "day 4, then 5",
+            "Record profit 5; later profit 3 loses",
+            "return (5,1,4)"
+          ]
+        ],
+        "output": "(5,1,4)"
+      },
+      "walkthrough": [
+        "day 0, then 1. Lower price from 7 to 1 lowest=1,lowest_day=1",
+        "day 2, then 3. Record profit 4 at day 2; profit 2 loses profit=4,buy_day=1,sell_day=2",
+        "day 4, then 5. Record profit 5; later profit 3 loses return (5,1,4)"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is number of days. Profit is widened to int64_t; optional size_t indices carry the no-trade state."
+      },
+      "cppNotes": "n is number of days. Profit is widened to int64_t; optional size_t indices carry the no-trade state."
+    },
+    {
+      "name": "At most two transactions",
+      "description": "Maximize profit with two nonoverlapping buy/sell transactions and at most one held share.",
+      "intuition": "Four states track the best balances after first buy, first sale, second buy and second sale. Each transition extends a valid earlier state. Same-day sale/buy is permitted and never creates extra profit.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def profit_two_trades(prices: list[int]) -> int:\n    \"\"\"Return best profit with at most two completed transactions.\"\"\"\n    first_buy = second_buy = float('-inf')\n    first_sale = second_sale = 0\n    for price in prices:\n        first_buy = max(first_buy, -price)\n        first_sale = max(first_sale, first_buy + price)\n        second_buy = max(second_buy, first_sale - price)\n        second_sale = max(second_sale, second_buy + price)\n    return int(second_sale)\n",
+      "example": "[3,3,5,0,0,3,1,4] gives 6 via 0→3 and 1→4.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <vector>\n\nstd::int64_t profit_two_trades(const std::vector<int>& prices) {\n    std::int64_t first_buy = std::numeric_limits<std::int64_t>::lowest() / 4;\n    std::int64_t second_buy = first_buy, first_sale = 0, second_sale = 0;\n    for (std::int64_t price : prices) {\n        first_buy = std::max(first_buy, -price);\n        first_sale = std::max(first_sale, first_buy + price);\n        second_buy = std::max(second_buy, first_sale - price);\n        second_sale = std::max(second_sale, second_buy + price);\n    }\n    return second_sale;\n}\n",
+      "codeExplanation": [
+        "first_buy/first_sale and second_buy/second_sale represent best balances after each of four buy/sell stages, initially making holdings impossible.",
+        "Each price updates those states in transaction order. Same-day transitions add zero profit, so they permit fewer than two trades without inventing gains.",
+        "second_buy may spend the first trade’s profit, and second_sale is the best completed balance. Constant state replaces a day-by-day DP table."
+      ],
+      "trace": {
+        "input": "prices=[3,3,5,0,0,3,1,4]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "after prices 3,3,5",
+            "First trade can earn 2; second can be empty",
+            "first_buy=-3,first_sale=2,second_buy=-3,second_sale=2"
+          ],
+          [
+            "after prices 0,0,3",
+            "Buy again at 0 using first profit 2; sell at 3",
+            "first_buy=0,first_sale=3,second_buy=2,second_sale=5"
+          ],
+          [
+            "after prices 1,4",
+            "second_buy stays 2; sell at 4",
+            "second_sale=6; return 6"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "after prices 3,3,5. First trade can earn 2; second can be empty first_buy=-3,first_sale=2,second_buy=-3,second_sale=2",
+        "after prices 0,0,3. Buy again at 0 using first profit 2; sell at 3 first_buy=0,first_sale=3,second_buy=2,second_sale=5",
+        "after prices 1,4. second_buy stays 2; sell at 4 second_sale=6; return 6"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is number of days. Four int64_t DP balances encode at most two trades; no per-day table."
+      },
+      "cppNotes": "n is number of days. Four int64_t DP balances encode at most two trades; no per-day table."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "minimum_price remembers the cheapest purchase price in the processed prefix; it starts at the largest int so the first price becomes the minimum.",
+    "For each sale price, update minimum_price and compare price-minimum_price to best_profit. The same-day zero-profit option is harmless.",
+    "Every profitable transaction has a sale day. Checking the best earlier buy for each such day considers its best possible profit; best_profit stays zero if prices only fall."
+  ],
+  "trace": {
+    "input": "prices=[7,1,5,3,6,4]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "prices 7,1",
+        "Update minimum; no profit",
+        "minimum_price=1,best_profit=0"
+      ],
+      [
+        "prices 5,3",
+        "Sale profits 4 and 2",
+        "best_profit=4"
+      ],
+      [
+        "prices 6,4",
+        "Sale profits 5 and 3",
+        "best_profit=5; return"
+      ]
+    ],
+    "output": "5"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of days. Original nonnegative bounded prices keep max profit within int."
+  },
+  "cppNotes": "n is number of days. Original nonnegative bounded prices keep max profit within int."
+}

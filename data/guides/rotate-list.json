@@ -1,0 +1,176 @@
+{
+  "slug": "rotate-list",
+  "pattern": "Circular relinking",
+  "summary": "Rotation moves a cut in a circle rather than repeatedly moving individual tail nodes.",
+  "intuition": [
+    "Moving the final node to the front k times costs a traversal each time.",
+    "Only k modulo length matters; temporarily connect tail to head, then cut before the new head."
+  ],
+  "approaches": [
+    {
+      "name": "Repeat single rotations",
+      "description": "For each of k steps locate the predecessor of the tail, detach the tail, and prepend it.",
+      "time": "O(nk)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Measure, close, cut",
+      "description": "Count nodes and find the tail. Reduce k modulo length; connect the tail to head, walk to position length-k-1, and break the ring.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 1→2→3→4→5 and k=2, length is 5 and the new head must be 4.",
+    "Link 5 to 1, then cut 3.next. The result is 4→5→1→2→3."
+  ],
+  "correctness": "A right rotation by k puts the final k nodes before the first n-k while preserving each block’s internal order. The ring contains precisely that order starting at node n-k, and cutting its predecessor yields exactly one finite rotated chain.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length, and k is nonnegative. The modulo operation prevents dependence on huge k under bounded-integer assumptions."
+  },
+  "pitfalls": [
+    "Return early for an empty list before taking modulo zero.",
+    "Always break the temporary cycle before returning."
+  ],
+  "variations": [
+    {
+      "name": "Left rotation",
+      "description": "Rotate left by k>=0. Uses original Solution and ListNode.",
+      "intuition": "Left k equals right (-k) modulo length; the original modulo logic already handles the signed shift.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def rotate_left(head: ListNode | None, k: int) -> ListNode | None:\n    \"\"\"Rotate left by k>=0. Uses original Solution and ListNode.\"\"\"\n    return Solution().rotateRight(head, -k)\n",
+      "example": "[1,2,3,4], k=1 gives [2,3,4,1].",
+      "codeCpp": "\nListNode* rotate_left(ListNode* head, int shift) {\n    if (!head || !head->next)\n        return head;\n    int length = 0;\n    for (auto node = head; node; node = node->next)\n        ++length;\n    int left_shift = shift % length;\n    if (left_shift < 0)\n        left_shift += length;\n    return Solution().rotateRight(head, (length - left_shift) % length);\n}\n",
+      "cppNotes": "n is list length. Count length then call the original right rotation with a bounded equivalent offset; all nodes are reused.",
+      "codeExplanation": [
+        "Count length after guarding empty and singleton lists. Normalize left_shift modulo length, including an adjustment if a signed negative shift is supplied.",
+        "A left rotation by s has the same cut as a right rotation by (length-s)%length, avoiding a second ring-cut implementation.",
+        "Delegate to Solution().rotateRight with the equivalent offset. It reuses input nodes and breaks its temporary cycle before returning."
+      ],
+      "trace": {
+        "input": "head=[1,2,3,4], shift=1",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "count nodes",
+            "length=4, left_shift=1"
+          ],
+          [
+            "convert direction",
+            "right offset=(4-1)%4=3"
+          ],
+          [
+            "rotateRight by3",
+            "Cut after original node1; new head2"
+          ]
+        ],
+        "output": "Return [2,3,4,1]."
+      },
+      "walkthrough": [
+        "count nodes: length=4, left_shift=1",
+        "convert direction: right offset=(4-1)%4=3",
+        "rotateRight by3: Cut after original node1; new head2",
+        "Return [2,3,4,1]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length. Count length then call the original right rotation with a bounded equivalent offset; all nodes are reused."
+      }
+    },
+    {
+      "name": "Split into balanced parts",
+      "description": "Split a list into k positive-count slots, with earlier parts at most one node larger; empty parts are None. Uses original ListNode.",
+      "intuition": "Length division determines every cut before relinking, preventing imbalance from local choices.",
+      "time": "O(n+k)",
+      "space": "O(k) output",
+      "code": "def split_parts(head: ListNode | None, k: int) -> list[ListNode | None]:\n    \"\"\"Split a list into k positive-count slots, with earlier parts at most one node larger; empty parts are None. Uses original ListNode.\"\"\"\n    if k < 1:\n        raise ValueError('k must be positive')\n    length = 0\n    current = head\n    while current:\n        length += 1\n        current = current.next\n    size, extra = divmod(length, k)\n    result = []\n    current = head\n    for index in range(k):\n        part_size = size + (index < extra)\n        result.append(current)\n        for offset in range(part_size):\n            following = current.next\n            if offset == part_size - 1:\n                current.next = None\n            current = following\n    return result\n",
+      "example": "[1,2,3,4,5], k=3 gives [1,2], [3,4], [5].",
+      "codeCpp": "#include <stdexcept>\n#include <vector>\n\nstd::vector<ListNode*> split_parts(ListNode* head, int count) {\n    if (count < 1)\n        throw std::invalid_argument(\"part count must be positive\");\n    int length = 0;\n    for (auto node = head; node; node = node->next)\n        ++length;\n    int size = length / count, extra = length % count;\n    std::vector<ListNode*> result;\n    result.reserve(count);\n    for (int index = 0; index < count; ++index) {\n        int part_size = size + (index < extra);\n        result.push_back(head);\n        for (int offset = 0; offset < part_size; ++offset) {\n            auto following = head->next;\n            if (offset == part_size - 1)\n                head->next = nullptr;\n            head = following;\n        }\n    }\n    return result;\n}\n",
+      "cppNotes": "n is list length, k=count>0. Walk n nodes and create k output head slots, using O(k) output and O(1) auxiliary pointer state.",
+      "codeExplanation": [
+        "After rejecting nonpositive count, measure length. size=length/count gives every part’s guaranteed length and extra=length%count counts early parts that receive one more node.",
+        "Append the current head for each of exactly count parts. part_size=size+(index<extra) makes part lengths nonincreasing and differ by at most one.",
+        "Walk part_size nodes while saving following before cutting the part’s final next pointer. Empty trailing parts simply append null, preserving the exact requested output length."
+      ],
+      "trace": {
+        "input": "head=[1,2,3,4,5], count=3",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "length=5,count=3",
+            "size=1, extra=2; target lengths=[2,2,1]"
+          ],
+          [
+            "index0",
+            "Record head1, cut after2; next head=3"
+          ],
+          [
+            "index1",
+            "Record head3, cut after4; next head=5"
+          ],
+          [
+            "index2",
+            "Record head5, cut after5; next head=null"
+          ]
+        ],
+        "output": "Return heads of [1,2], [3,4], [5]."
+      },
+      "walkthrough": [
+        "length=5,count=3: size=1, extra=2; target lengths=[2,2,1]",
+        "index0: Record head1, cut after2; next head=3",
+        "index1: Record head3, cut after4; next head=5",
+        "index2: Record head5, cut after5; next head=null",
+        "Return heads of [1,2], [3,4], [5]."
+      ],
+      "complexityCpp": {
+        "time": "O(n+k)",
+        "space": "O(k) output",
+        "notes": "n is list length, k=count>0. Walk n nodes and create k output head slots, using O(k) output and O(1) auxiliary pointer state."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random rotation results are compared with array models. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Find length and tail in one pass, then reduce shift modulo length. Empty/single-node lists and offset zero return without creating a cycle.",
+    "Set tail->next=head to form a temporary ring. A right rotation by offset begins at old position length-offset, so its preceding node is length-offset-1 hops from head.",
+    "Save new_head before breaking new_tail->next. Returning it yields the rotated chain with the same nodes and no remaining cycle."
+  ],
+  "trace": {
+    "input": "head=[1,2,3,4,5], shift=2",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "length scan",
+        "length=5, tail=5, offset=2"
+      ],
+      [
+        "close ring and advance new_tail",
+        "From1 take2 hops to3; new_head=4"
+      ],
+      [
+        "break ring at new_tail=3",
+        "3.next=null; new_head chain is4->5->1->2->3"
+      ]
+    ],
+    "output": "Return [4,5,1,2,3]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length. A full scan finds length, shift is reduced modulo n, and one cut determines the answer. No allocation occurs; the temporary ring is always broken before return."
+  },
+  "cppNotes": "n is list length. A full scan finds length, shift is reduced modulo n, and one cut determines the answer. No allocation occurs; the temporary ring is always broken before return."
+}

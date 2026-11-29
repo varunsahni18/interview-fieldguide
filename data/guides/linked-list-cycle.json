@@ -1,0 +1,180 @@
+{
+  "slug": "linked-list-cycle",
+  "pattern": "Floyd cycle detection",
+  "summary": "Different traversal speeds detect a cycle without remembering all visited nodes.",
+  "intuition": [
+    "A visited-node set detects repetition but grows with the path.",
+    "Inside a cycle the fast pointer gains one node per step on the slow pointer, so their relative position must eventually be zero."
+  ],
+  "approaches": [
+    {
+      "name": "Visited identities",
+      "description": "Walk next pointers and insert each node object into a set; a repeated identity means a cycle.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    },
+    {
+      "name": "Tortoise and hare",
+      "description": "Move slow once and fast twice. Return true on identity equality; a null fast pointer proves the path terminates.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 3→2→0→-4 with -4 pointing back to 2, fast enters the cycle early.",
+    "The gap shrinks modulo the three-node cycle until the pointers meet; no value comparison is involved."
+  ],
+  "correctness": "If the list terminates, fast reaches null and no cycle is reported. If it cycles, after both pointers enter the cycle their relative offset advances by one modulo the cycle length, so they meet within one cycle length.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is the number of distinct reachable nodes, including any acyclic prefix. Nodes are compared by identity, so duplicate values are harmless."
+  },
+  "pitfalls": [
+    "Never compare node values to detect repetition.",
+    "Guard both fast and fast.next before advancing twice."
+  ],
+  "variations": [
+    {
+      "name": "Locate cycle entry",
+      "description": "Return the node where a cycle begins, or None. Uses original ListNode.",
+      "intuition": "After a meeting, advance one pointer from head and the other from the meeting point at equal speed; they meet at the entry.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def cycle_entry(head: ListNode | None) -> ListNode | None:\n    \"\"\"Return the node where a cycle begins, or None. Uses original ListNode.\"\"\"\n    slow = fast = head\n    while fast and fast.next:\n        slow, fast = (slow.next, fast.next.next)\n        if slow is fast:\n            slow = head\n            while slow is not fast:\n                slow, fast = (slow.next, fast.next)\n            return slow\n    return None\n",
+      "example": "A→B→C→B returns B by identity.",
+      "codeCpp": "\nListNode* cycle_entry(ListNode* head) {\n    auto slow = head;\n    auto fast = head;\n    while (fast && fast->next) {\n        slow = slow->next;\n        fast = fast->next->next;\n        if (slow == fast) {\n            slow = head;\n            while (slow != fast) {\n                slow = slow->next;\n                fast = fast->next;\n            }\n            return slow;\n        }\n    }\n    return nullptr;\n}\n",
+      "cppNotes": "n is distinct reachable nodes. Floyd detection plus entry search uses constant borrowed pointers and no mutation.",
+      "codeExplanation": [
+        "The first loop repeats Floyd’s detection and returns null if the guarded fast traversal ends.",
+        "At a meeting, reset slow to head and advance both pointers one hop. The meeting offset is congruent to the negative prefix length modulo the cycle length, so the two walks meet at the entry.",
+        "Return the actual entry pointer, preserving identity. This works even if the cycle begins at head or contains a single node."
+      ],
+      "trace": {
+        "input": "A -> B -> C -> D -> B",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "Floyd iterations1..3",
+            "Meeting occurs at D; slow resets to A while fast stays D"
+          ],
+          [
+            "entry-search step1",
+            "slow=B, fast=B"
+          ],
+          [
+            "slow==fast",
+            "Stop and return pointer B"
+          ]
+        ],
+        "output": "Return B, the cycle entry node."
+      },
+      "walkthrough": [
+        "Floyd iterations1..3: Meeting occurs at D; slow resets to A while fast stays D",
+        "entry-search step1: slow=B, fast=B",
+        "slow==fast: Stop and return pointer B",
+        "Return B, the cycle entry node."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is distinct reachable nodes. Floyd detection plus entry search uses constant borrowed pointers and no mutation."
+      }
+    },
+    {
+      "name": "Measure cycle length",
+      "description": "Return the number of nodes in the cycle, or zero. Uses original ListNode and cycle_entry from the preceding extension.",
+      "intuition": "One traversal from the entry back to itself counts each cycle node once.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def cycle_length(head: ListNode | None) -> int:\n    \"\"\"Return the number of nodes in the cycle, or zero. Uses original ListNode and cycle_entry from the preceding extension.\"\"\"\n    entry = cycle_entry(head)\n    if entry is None:\n        return 0\n    length = 1\n    current = entry.next\n    while current is not entry:\n        length += 1\n        current = current.next\n    return length\n",
+      "example": "A→B→C→B gives cycle length 2.",
+      "codeCpp": "\nint cycle_length(ListNode* head) {\n    auto entry = cycle_entry(head);\n    if (!entry)\n        return 0;\n    int length = 1;\n    for (auto node = entry->next; node != entry; node = node->next)\n        ++length;\n    return length;\n}\n",
+      "cppNotes": "n is distinct reachable nodes. cycle_entry costs O(n), then a single tour counts the cycle with O(1) extra state.",
+      "codeExplanation": [
+        "cycle_length calls cycle_entry from the preceding extension, so that helper and the original ListNode declarations must be available.",
+        "A null entry returns zero for an acyclic list; otherwise one cycle node has already been counted before the counting loop begins.",
+        "Walk from entry->next until returning to the same entry identity. Each step visits one distinct cycle node, excluding every node in the acyclic prefix."
+      ],
+      "trace": {
+        "input": "A -> B -> C -> D -> B",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "cycle_entry(head)",
+            "entry=B, length=1"
+          ],
+          [
+            "node=C",
+            "Increment length to 2; advance to D"
+          ],
+          [
+            "node=D",
+            "Increment length to 3; advance to B"
+          ],
+          [
+            "node==entry",
+            "Terminate without counting B twice"
+          ]
+        ],
+        "output": "Return 3."
+      },
+      "walkthrough": [
+        "cycle_entry(head): entry=B, length=1",
+        "node=C: Increment length to 2; advance to D",
+        "node=D: Increment length to 3; advance to B",
+        "node==entry: Terminate without counting B twice",
+        "Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is distinct reachable nodes. cycle_entry costs O(n), then a single tour counts the cycle with O(1) extra state."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "slow and fast begin at the same node; the loop advances slow once and fast twice before checking equality. Starting together must not itself count as a cycle.",
+    "The fast && fast->next guard ensures both fast hops are safe. Reaching null proves the finite next chain has ended.",
+    "Inside a cycle, fast gains one position on slow per iteration modulo the cycle length, so equality of pointers is inevitable. Compare node identity rather than val so repeated values in an acyclic list remain harmless."
+  ],
+  "trace": {
+    "input": "next chain A(3) -> B(2) -> C(0) -> D(-4) -> B",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "initial slow=A, fast=A",
+        "Advance before comparing"
+      ],
+      [
+        "iteration1",
+        "slow=B, fast=C; pointers differ"
+      ],
+      [
+        "iteration2",
+        "slow=C, fast=B; pointers differ"
+      ],
+      [
+        "iteration3",
+        "slow=D, fast=D; identity matches"
+      ]
+    ],
+    "output": "Return true; the cycle length is three."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n counts distinct reachable nodes, including any prefix and cycle. Both pointers are borrowed and compared by identity; no allocations or mutations occur."
+  },
+  "cppNotes": "n counts distinct reachable nodes, including any prefix and cycle. Both pointers are borrowed and compared by identity; no allocations or mutations occur."
+}

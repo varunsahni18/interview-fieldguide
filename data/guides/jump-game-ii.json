@@ -1,0 +1,187 @@
+{
+  "slug": "jump-game-ii",
+  "pattern": "Greedy BFS layers",
+  "summary": "Count jumps by finishing one reachable interval at a time.",
+  "intuition": [
+    "The indices reachable using at most one jump form an interval; processing that interval reveals the next BFS layer’s endpoint.",
+    "Keep current_end for the current jump budget and furthest for the next budget. Crossing current_end commits exactly one more jump. There is no need to enqueue every destination."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate routes",
+      "description": "Try all possible next jumps recursively and minimize path length; the same suffix is solved through many routes.",
+      "time": "O(2^n) upper bound",
+      "space": "O(n) recursion"
+    },
+    {
+      "name": "Minimum-jump dynamic programming",
+      "description": "For each index, relax every reachable forward destination with dp[index]+1.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Compressed BFS layers",
+      "description": "Scan the current layer, accumulate its maximum reach, and increment the jump count only at the layer boundary.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [2,3,1,1,4], index 0 closes the zero-jump layer and sets end=2; count becomes 1.",
+    "Indices 1 and 2 expand the next frontier to 4. At index 2 close the layer; count becomes 2 and the last index is covered."
+  ],
+  "correctness": "At every layer boundary, current_end is the furthest index reachable with jumps jumps. All indices through it are reachable, so taking the greatest outgoing endpoint across that layer gives exactly the next layer’s reach. BFS discovers the destination in the smallest possible number of layers; therefore the count returned when its index is covered is minimal.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of indices. Original inputs guarantee reachability; this implementation additionally returns -1 for unreachable inputs. A single position needs zero jumps."
+  },
+  "pitfalls": [
+    "Stop scanning before the last index, otherwise a nonexistent extra jump may be counted.",
+    "Choosing the largest raw nums[i] is insufficient; compare i+nums[i]."
+  ],
+  "variations": [
+    {
+      "name": "Charge a landing cost",
+      "description": "Each landed-on index has a nonnegative cost; minimize the sum to reach the last index, excluding index 0. Return None if unreachable.",
+      "intuition": "Fewest jumps and cheapest cost are different objectives. Since all jumps go forward, relax weighted edges in index order using dynamic programming.",
+      "time": "O(n²)",
+      "space": "O(n)",
+      "code": "def minimum_landing_cost(jumps: list[int], costs: list[int]) -> int | None:\n    \"\"\"Solve the forward-jump DAG with landing costs.\"\"\"\n    if len(jumps) != len(costs):\n        raise ValueError('jumps and costs must have matching lengths')\n    if not jumps:\n        return None\n    best = [float('inf')] * len(jumps)\n    best[0] = 0\n    for index, jump_limit in enumerate(jumps):\n        for destination in range(index + 1, min(len(jumps), index + jump_limit + 1)):\n            best[destination] = min(best[destination], best[index] + costs[destination])\n    return None if best[-1] == float('inf') else int(best[-1])\n",
+      "example": "jumps=[2,1,1], costs=[0,100,1] gives 1 by jumping straight to index 2.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <optional>\n#include <stdexcept>\n#include <vector>\n\nstd::optional<std::int64_t> minimum_landing_cost(const std::vector<int>& jumps,\n                                                 const std::vector<int>& costs) {\n    if (jumps.size() != costs.size())\n        throw std::invalid_argument(\"lengths must match\");\n    if (jumps.empty())\n        return std::nullopt;\n    const auto infinity = std::numeric_limits<std::int64_t>::max();\n    std::vector<std::int64_t> best(jumps.size(), infinity);\n    best[0] = 0;\n    for (std::size_t index = 0; index < jumps.size(); ++index) {\n        if (best[index] == infinity)\n            continue;\n        const auto reach =\n            index + std::min(static_cast<std::size_t>(jumps[index]), jumps.size() - 1 - index);\n        for (auto destination = index + 1; destination <= reach; ++destination) {\n            if (costs[destination] < 0)\n                throw std::invalid_argument(\"costs must be nonnegative\");\n            if (best[index] > infinity - costs[destination])\n                throw std::overflow_error(\"cost overflow\");\n            best[destination] = std::min(best[destination], best[index] + costs[destination]);\n        }\n    }\n    return best.back() == infinity ? std::nullopt : std::optional<std::int64_t>{best.back()};\n}\n",
+      "codeExplanation": [
+        "best[destination] is the cheapest cost of reaching that index; infinity means unreachable and best[0]=0 excludes the starting cost.",
+        "Forward-only jumps form an acyclic graph. Process indices in increasing order and relax every reachable destination with best[index]+costs[destination].",
+        "Skip infinity to avoid adding to an unreachable sentinel; the overflow guard precedes finite addition. Return nullopt if the last state remains infinity."
+      ],
+      "trace": {
+        "input": "jumps=[2,1,1], costs=[0,100,1]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "best=[0,∞,∞],index=0",
+            "Relax landing indices 1 and 2",
+            "best=[0,100,1]"
+          ],
+          [
+            "index=1,best=100",
+            "Candidate for 2 costs 101; keep 1",
+            "best=[0,100,1]"
+          ],
+          [
+            "index=2",
+            "No later destination; scan ends",
+            "return best.back()=1"
+          ]
+        ],
+        "output": "1"
+      },
+      "walkthrough": [
+        "best=[0,∞,∞],index=0. Relax landing indices 1 and 2 best=[0,100,1]",
+        "index=1,best=100. Candidate for 2 costs 101; keep 1 best=[0,100,1]",
+        "index=2. No later destination; scan ends return best.back()=1"
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n)",
+        "notes": "n is number of positions. Relax at most n(n-1)/2 forward edges. C++ returns optional<int64_t> and throws on a cost sum overflow."
+      },
+      "cppNotes": "n is number of positions. Relax at most n(n-1)/2 forward edges. C++ returns optional<int64_t> and throws on a cost sum overflow."
+    },
+    {
+      "name": "Count minimum-jump paths",
+      "description": "Return (minimum_jumps,number_of_shortest_index_paths), or (-1,0) if unreachable.",
+      "intuition": "Record both shortest distance and count at every position. An equally short relaxation adds counts, while a shorter one replaces them. This version favors clarity over a more involved range-sum optimization.",
+      "time": "O(n²) arithmetic operations",
+      "space": "O(n)",
+      "code": "def count_shortest_jump_paths(nums: list[int]) -> tuple[int, int]:\n    \"\"\"Count distinct shortest forward index paths; Python integers are exact.\"\"\"\n    if not nums:\n        return (-1, 0)\n    distance = [len(nums) + 1] * len(nums)\n    ways = [0] * len(nums)\n    distance[0], ways[0] = (0, 1)\n    for index, jump_limit in enumerate(nums):\n        if ways[index] == 0:\n            continue\n        for destination in range(index + 1, min(len(nums), index + jump_limit + 1)):\n            candidate = distance[index] + 1\n            if candidate < distance[destination]:\n                distance[destination], ways[destination] = (candidate, ways[index])\n            elif candidate == distance[destination]:\n                ways[destination] += ways[index]\n    return (-1, 0) if ways[-1] == 0 else (distance[-1], ways[-1])\n",
+      "example": "[2,2,1,0] has shortest paths [0,1,3] and [0,2,3], so returns (2,2).",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nstd::pair<int, std::uint64_t> count_shortest_jump_paths(const std::vector<int>& nums) {\n    if (nums.empty())\n        return {-1, 0};\n    std::vector<int> distance(nums.size(), std::numeric_limits<int>::max());\n    std::vector<std::uint64_t> ways(nums.size(), 0);\n    distance[0] = 0;\n    ways[0] = 1;\n    for (std::size_t index = 0; index < nums.size(); ++index) {\n        if (ways[index] == 0)\n            continue;\n        auto reach =\n            index + std::min(static_cast<std::size_t>(nums[index]), nums.size() - 1 - index);\n        for (auto destination = index + 1; destination <= reach; ++destination) {\n            int candidate = distance[index] + 1;\n            if (candidate < distance[destination]) {\n                distance[destination] = candidate;\n                ways[destination] = ways[index];\n            } else if (candidate == distance[destination]) {\n                if (ways[destination] > std::numeric_limits<std::uint64_t>::max() - ways[index])\n                    throw std::overflow_error(\"path count overflow\");\n                ways[destination] += ways[index];\n            }\n        }\n    }\n    return ways.back() == 0 ? std::pair<int, std::uint64_t>{-1, 0}\n                            : std::pair<int, std::uint64_t>{distance.back(), ways.back()};\n}\n",
+      "codeExplanation": [
+        "distance records minimum jumps to each index and ways counts paths achieving that distance. Initialize only index 0 with distance 0 and one empty path.",
+        "Relax every forward edge. A strictly shorter candidate replaces both distance and ways; an equal candidate adds ways[index] because it creates distinct index paths.",
+        "All predecessors are smaller indices, so increasing-index processing finalizes their contributions first. uint64_t addition is checked; unreachable input yields (-1,0)."
+      ],
+      "trace": {
+        "input": "nums=[2,2,1,0]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=0",
+            "Reach 1 and 2 in one jump",
+            "distance=[0,1,1,∞],ways=[1,1,1,0]"
+          ],
+          [
+            "index=1",
+            "Path to 2 is longer; first reach of 3 costs 2 jumps",
+            "distance[3]=2,ways[3]=1"
+          ],
+          [
+            "index=2",
+            "Another two-jump route to 3",
+            "ways[3]=2; return (2,2)"
+          ]
+        ],
+        "output": "(2,2)"
+      },
+      "walkthrough": [
+        "index=0. Reach 1 and 2 in one jump distance=[0,1,1,∞],ways=[1,1,1,0]",
+        "index=1. Path to 2 is longer; first reach of 3 costs 2 jumps distance[3]=2,ways[3]=1",
+        "index=2. Another two-jump route to 3 ways[3]=2; return (2,2)"
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n)",
+        "notes": "n is number of positions. Each forward edge contributes once. Path counts use uint64_t and additions throw on overflow; Python counts are exact arbitrary integers."
+      },
+      "cppNotes": "n is number of positions. Each forward edge contributes once. Path counts use uint64_t and additions throw on overflow; Python counts are exact arbitrary integers."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is number of positions. The scan summarizes BFS layers using two boundaries; unreachable input additionally returns -1.",
+  "codeExplanation": [
+    "boundary is the last index reachable with jumps committed so far. furthest gathers the next layer’s farthest reach while scanning the current layer.",
+    "Only when index==boundary is another jump committed; choosing earlier would omit other landing positions in the same reachable layer.",
+    "If the layer cannot expand, return -1. Reaching the final boundary returns jumps immediately; a singleton array needs zero jumps."
+  ],
+  "trace": {
+    "input": "nums=[2,3,1,1,4]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0,boundary=0",
+        "Extend furthest to 2; commit jump",
+        "jumps=1,boundary=2"
+      ],
+      [
+        "index=1",
+        "Extend furthest to 4; do not commit yet",
+        "jumps=1,boundary=2,furthest=4"
+      ],
+      [
+        "index=2==boundary",
+        "Commit next layer, which reaches last index",
+        "jumps=2; return"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of positions. The scan summarizes BFS layers using two boundaries; unreachable input additionally returns -1."
+  }
+}

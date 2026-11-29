@@ -1,0 +1,179 @@
+{
+  "slug": "minimum-number-of-arrows-to-burst-balloons",
+  "pattern": "Greedy interval stabbing",
+  "summary": "The earliest finishing balloon gives a safe place for the next arrow.",
+  "intuition": [
+    "An arrow can burst an entire group exactly when their closed intervals share a point.",
+    "Move a group’s arrow to its earliest right endpoint: no interval in that group is lost, and future intervals become easier to hit."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated earliest-finish selection",
+      "description": "Among remaining balloons, scan for the smallest right endpoint, fire there, then scan again to remove every interval containing that arrow. The greedy choice is correct, but up to n rounds repeatedly inspect the remaining intervals. Sorting by finish once makes those decisions possible in a single forward scan.",
+      "time": "O(n²)",
+      "space": "O(n) retained interval collection"
+    },
+    {
+      "name": "Earliest finish first",
+      "description": "Sort by right endpoint. Keep the last arrow position and add an arrow only when the next interval starts strictly after it.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,6], [2,8], [7,12], [10,16], sort by ends 6,8,12,16.",
+    "Shoot at 6 to hit the first two; 7 is beyond 6, so shoot at 12 to hit the last two. Answer: 2."
+  ],
+  "correctness": "The first interval must be hit at or before its right endpoint. Moving any arrow hitting it to that endpoint preserves every interval it previously hit whose end is no earlier. Remove the hit intervals and repeat this exchange argument.",
+  "complexity": {
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "notes": "n is the number of balloons. sorted creates an O(n) list and Python sorting may use O(n) temporary space. The greedy scan itself uses O(1)."
+  },
+  "pitfalls": [
+    "Endpoints are inclusive: touching intervals can share an arrow.",
+    "Do not sort by start and forget to shrink the current intersection."
+  ],
+  "variations": [
+    {
+      "name": "Return arrow positions",
+      "description": "Return one minimum set of real-valued arrow coordinates.",
+      "intuition": "The same greedy choice is a witness, so retain each selected right endpoint.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "def arrow_positions(points: list[list[int]]) -> list[int]:\n    \"\"\"Return one minimum set of real-valued arrow coordinates.\"\"\"\n    positions = []\n    for start, end in sorted(points, key=lambda item: item[1]):\n        if not positions or start > positions[-1]:\n            positions.append(end)\n    return positions\n",
+      "example": "[[1,2],[2,3],[4,5]] gives [2,5].",
+      "codeCpp": "#include <algorithm>\n#include <vector>\n\nstd::vector<int> arrow_positions(std::vector<std::vector<int>> points) {\n    std::sort(points.begin(), points.end(),\n              [](const auto& first, const auto& second) { return first[1] < second[1]; });\n    std::vector<int> positions;\n    for (const auto& interval : points) {\n        if (positions.empty() || interval[0] > positions.back())\n            positions.push_back(interval[1]);\n    }\n    return positions;\n}\n",
+      "cppNotes": "n is interval count. Local by-value sorting preserves caller data, stores O(n) intervals plus O(log n) sort stack, and returns at most n coordinates.",
+      "codeExplanation": [
+        "points is sorted locally by the right endpoint so the earliest possible finishing interval is handled first.",
+        "positions.back() replaces the original scalar arrow location and also records a witness. An interval beginning exactly at that coordinate is already covered because endpoints are inclusive.",
+        "Only uncovered intervals append interval[1]. Thus every recorded coordinate is necessary for the greedy scan, and the vector length is the minimum arrow count."
+      ],
+      "trace": {
+        "input": "points=[[1,2],[2,3],[4,5]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "[1,2]",
+            "positions is empty; append 2"
+          ],
+          [
+            "[2,3]",
+            "2 is not greater than positions.back()=2; retain [2]"
+          ],
+          [
+            "[4,5]",
+            "4>2; append 5 and finish"
+          ]
+        ],
+        "output": "Return [2,5], two actual arrow positions."
+      },
+      "walkthrough": [
+        "[1,2]: positions is empty; append 2",
+        "[2,3]: 2 is not greater than positions.back()=2; retain [2]",
+        "[4,5]: 4>2; append 5 and finish",
+        "Return [2,5], two actual arrow positions."
+      ],
+      "complexityCpp": {
+        "time": "O(n log n)",
+        "space": "O(n)",
+        "notes": "n is interval count. Local by-value sorting preserves caller data, stores O(n) intervals plus O(log n) sort stack, and returns at most n coordinates."
+      }
+    },
+    {
+      "name": "Minimum interval removals",
+      "description": "Remove the fewest positive-length closed intervals so their interiors do not overlap; touching is allowed.",
+      "intuition": "Instead of hitting overlapping intervals, keep the maximum number of compatible ones by earliest finish.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "def minimum_removals(intervals: list[list[int]]) -> int:\n    \"\"\"Remove the fewest positive-length closed intervals so their interiors do not overlap; touching is allowed.\"\"\"\n    kept = 0\n    last_end = float('-inf')\n    for start, end in sorted(intervals, key=lambda item: item[1]):\n        if start >= last_end:\n            kept += 1\n            last_end = end\n    return len(intervals) - kept\n",
+      "example": "[[1,3],[2,4],[3,5]] gives 1 removal.",
+      "codeCpp": "#include <algorithm>\n#include <optional>\n#include <vector>\n\nint minimum_removals(std::vector<std::vector<int>> intervals) {\n    std::sort(intervals.begin(), intervals.end(),\n              [](const auto& first, const auto& second) { return first[1] < second[1]; });\n    std::optional<int> last_end;\n    int kept = 0;\n    for (const auto& interval : intervals) {\n        if (!last_end || interval[0] >= *last_end) {\n            ++kept;\n            last_end = interval[1];\n        }\n    }\n    return static_cast<int>(intervals.size()) - kept;\n}\n",
+      "cppNotes": "n is interval count. intervals is copied by value and sorted; last_end/kept use constant scan state. Touching endpoints are compatible for this removal contract.",
+      "codeExplanation": [
+        "Sort intervals by finishing time so a selected interval leaves the most room for later compatible intervals.",
+        "last_end stores the end of the last kept interval. The test interval[0] >= *last_end deliberately permits touching intervals; this differs from the inclusive overlap used when shooting balloons.",
+        "kept counts a maximum compatible subset. Every other interval must be removed, so subtract kept from the original number of intervals."
+      ],
+      "trace": {
+        "input": "intervals=[[1,3],[2,4],[3,5]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "[1,3]",
+            "last_end absent; keep it, kept=1, last_end=3"
+          ],
+          [
+            "[2,4]",
+            "2<3; skip this conflicting interval"
+          ],
+          [
+            "[3,5]",
+            "3>=3; keep it, kept=2; total=3"
+          ]
+        ],
+        "output": "Return 3-2=1 removal."
+      },
+      "walkthrough": [
+        "[1,3]: last_end absent; keep it, kept=1, last_end=3",
+        "[2,4]: 2<3; skip this conflicting interval",
+        "[3,5]: 3>=3; keep it, kept=2; total=3",
+        "Return 3-2=1 removal."
+      ],
+      "complexityCpp": {
+        "time": "O(n log n)",
+        "space": "O(n)",
+        "notes": "n is interval count. intervals is copied by value and sorted; last_end/kept use constant scan state. Touching endpoints are compatible for this removal contract."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "ordered copies the intervals before sorting by their right endpoint. Preserving points costs linear space, but avoids changing the caller’s balloon order.",
+    "position is the location of the latest arrow. Every interval already scanned either contains that position or was assigned an earlier arrow; interval[0] > *position is the precise condition that a new arrow is necessary.",
+    "When an uncovered interval is found, increment arrows and choose its right endpoint. Moving a necessary arrow this far right preserves coverage of that interval and leaves the greatest chance of hitting later intervals; equality at a left endpoint still counts as a hit."
+  ],
+  "trace": {
+    "input": "points=[[10,16],[2,8],[1,6],[7,12]]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "ordered=[[1,6],[2,8],[7,12],[10,16]]",
+        "position absent; arrows=0"
+      ],
+      [
+        "interval=[1,6]",
+        "Choose position=6; arrows=1"
+      ],
+      [
+        "interval=[2,8]",
+        "2<=6, so reuse the arrow"
+      ],
+      [
+        "interval=[7,12]",
+        "7>6; position=12, arrows=2"
+      ],
+      [
+        "interval=[10,16]",
+        "10<=12; finish with arrows=2"
+      ]
+    ],
+    "output": "Return 2; arrows at 6 and 12 cover every balloon."
+  },
+  "complexityCpp": {
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "notes": "n is balloon count. ordered is an O(n) copy; std::sort adds O(log n) stack, and the greedy scan uses O(1) state. Input order is preserved."
+  },
+  "cppNotes": "n is balloon count. ordered is an O(n) copy; std::sort adds O(log n) stack, and the greedy scan uses O(1) state. Input order is preserved."
+}

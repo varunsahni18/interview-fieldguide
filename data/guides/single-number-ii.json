@@ -1,0 +1,181 @@
+{
+  "slug": "single-number-ii",
+  "pattern": "Bitwise modulo-three state machine",
+  "summary": "Track each bit’s occurrence count modulo three using two masks, preserving constant space for signed 32-bit values.",
+  "intuition": [
+    "XOR only cancels even multiplicities, so triples require counting each bit modulo three.",
+    "Two bit masks encode remainder states one and two; a third occurrence clears both, implementing independent three-state counters in parallel."
+  ],
+  "approaches": [
+    {
+      "name": "Frequency map",
+      "description": "Count integer occurrences and return the only key with count one. It is straightforward but stores up to n distinct keys.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    },
+    {
+      "name": "Two-mask finite-state counters",
+      "description": "Update ones=(ones XOR value) AND NOT twos, then twos=(twos XOR value) AND NOT updated_ones. Mask input to 32 bits and decode the final sign. Per-bit counting over 32 positions is a simpler O(32n) alternative.",
+      "time": "O(n) fixed-width word operations",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For one bit appearing in three copies, states (ones,twos) cycle (0,0)→(1,0)→(0,1)→(0,0).",
+    "Bits contributed by the unique value remain in state (1,0), so the ones mask reconstructs it."
+  ],
+  "correctness": "For every bit independently, the update rules implement addition of the input bit modulo three. Triple-occurring values contribute three identical bits and thus zero modulo three. The sole once-occurring value contributes its own bits, which remain exactly in ones. Two’s-complement decoding recovers negative answers.",
+  "complexity": {
+    "time": "O(n) fixed-width word operations",
+    "space": "O(1)",
+    "notes": "The original inputs are signed 32-bit integers. Explicit masking prevents reliance on unbounded sign extension, and subtracting 2^32 decodes a set sign bit. Generalized widths would change bit-operation costs."
+  },
+  "pitfalls": [
+    "The second mask update uses the newly updated ones mask.",
+    "A reconstructed unsigned bit pattern above 2^31-1 must be converted back to a negative signed value."
+  ],
+  "variations": [
+    {
+      "name": "Other values repeat k times",
+      "description": "All signed 32-bit values repeat k times except one once; k≥2.",
+      "intuition": "Count each bit modulo k, then reconstruct the singleton’s bit pattern.",
+      "time": "O(32n), hence O(n) fixed-width",
+      "space": "O(1) fixed-size counters",
+      "code": "from __future__ import annotations\n\ndef singleton_mod_k(nums: list[int], k: int) -> int:\n    \"\"\"Generalize bit remainders to an arbitrary repetition factor.\"\"\"\n    result = 0\n    for bit in range(32):\n        if sum((value >> bit & 1 for value in nums)) % k:\n            result |= 1 << bit\n    return result if result < 1 << 31 else result - (1 << 32)\n",
+      "example": "[6,6,6,6,-2], k=4 gives -2.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n#include <vector>\n\nint singleton_mod_k(const std::vector<int>& nums, int k) {\n    if (k < 2) {\n        throw std::invalid_argument(\"Repetition factor must be at least two\");\n    }\n    std::uint32_t result = 0;\n    for (int bit = 0; bit < 32; ++bit) {\n        int remainder = 0;\n        for (int value : nums) {\n            remainder = static_cast<int>((static_cast<long long>(remainder) +\n                                          ((static_cast<std::uint32_t>(value) >> bit) & 1U)) %\n                                         k);\n        }\n        if (remainder != 0) {\n            result |= std::uint32_t{1} << bit;\n        }\n    }\n    return result <= 0x7fffffffU\n               ? static_cast<int>(result)\n               : static_cast<int>(static_cast<std::int64_t>(result) - (1LL << 32));\n}\n",
+      "codeExplanation": [
+        "For each of 32 positions, remainder sums the input bits modulo k, removing every k-occurring value.",
+        "An unsigned cast before right shift exposes signed input bits as an explicit 32-bit pattern; wide addition prevents remainder+1 overflow for large k.",
+        "Every nonzero remainder sets that result bit; the final sign decoding subtracts 2^32 when needed to return a signed int."
+      ],
+      "trace": {
+        "input": "nums=[5,5,5,5,-3],k=4",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "bit=0",
+            "All four5 bits plus -3 bit1 give sum5",
+            "remainder1; result bit0=1"
+          ],
+          [
+            "bits=1..2",
+            "bit1 sum0; bit2 sum5",
+            "bit1=0,bit2=1"
+          ],
+          [
+            "bits=3..31",
+            "Only -3 contributes1 in each position",
+            "result=0xfffffffd; decode to -3"
+          ]
+        ],
+        "output": "-3"
+      },
+      "walkthrough": [
+        "bit=0; All four5 bits plus -3 bit1 give sum5; remainder1; result bit0=1.",
+        "bits=1..2; bit1 sum0; bit2 sum5; bit1=0,bit2=1.",
+        "bits=3..31; Only -3 contributes1 in each position; result=0xfffffffd; decode to -3."
+      ],
+      "complexityCpp": {
+        "time": "O(32n), hence O(n)",
+        "space": "O(1)",
+        "notes": "n is input length and k>=2 repetition factor. Each bit remainder stays below k; addition widens before modulo."
+      },
+      "cppNotes": "n is input length and k>=2 repetition factor. Each bit remainder stays below k; addition widens before modulo."
+    },
+    {
+      "name": "Exceptional value occurs twice",
+      "description": "Every signed 32-bit value occurs three times except one that occurs exactly twice.",
+      "intuition": "The exceptional set bits have remainder two modulo three, so select that remainder instead of one.",
+      "time": "O(32n), hence O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef doubleton_among_triples(nums: list[int]) -> int:\n    \"\"\"Recover the value with multiplicity two instead of one.\"\"\"\n    result = 0\n    for bit in range(32):\n        if sum((value >> bit & 1 for value in nums)) % 3 == 2:\n            result |= 1 << bit\n    return result if result < 1 << 31 else result - (1 << 32)\n",
+      "example": "[5,5,5,-7,-7] gives -7.",
+      "codeCpp": "#include <cstdint>\n#include <vector>\n\nint doubleton_among_triples(const std::vector<int>& nums) {\n    std::uint32_t result = 0;\n    for (int bit = 0; bit < 32; ++bit) {\n        int remainder = 0;\n        for (int value : nums) {\n            remainder = (remainder + ((static_cast<std::uint32_t>(value) >> bit) & 1U)) % 3;\n        }\n        if (remainder == 2) {\n            result |= std::uint32_t{1} << bit;\n        }\n    }\n    return result <= 0x7fffffffU\n               ? static_cast<int>(result)\n               : static_cast<int>(static_cast<std::int64_t>(result) - (1LL << 32));\n}\n",
+      "codeExplanation": [
+        "Each bit position accumulates occurrences modulo three using unsigned extraction.",
+        "The exceptional value occurs twice, so a remainder of two identifies its set bits; remainder zero belongs to canceled triples.",
+        "The 32-bit result is explicitly decoded through int64_t when the sign bit is set, preserving negative doubletons without signed overflow."
+      ],
+      "trace": {
+        "input": "nums=[2,2,2,-7,-7]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "bit=0",
+            "Only two -7 patterns contribute1",
+            "remainder2; result bit0=1"
+          ],
+          [
+            "bits=1..2",
+            "Three2 values contribute3 to bit1; -7 has zeros here",
+            "Both result bits remain0"
+          ],
+          [
+            "bits=3..31",
+            "Both -7 patterns contribute1",
+            "result=0xfffffff9; return -7"
+          ]
+        ],
+        "output": "-7"
+      },
+      "walkthrough": [
+        "bit=0; Only two -7 patterns contribute1; remainder2; result bit0=1.",
+        "bits=1..2; Three2 values contribute3 to bit1; -7 has zeros here; Both result bits remain0.",
+        "bits=3..31; Both -7 patterns contribute1; result=0xfffffff9; return -7."
+      ],
+      "complexityCpp": {
+        "time": "O(32n), hence O(n)",
+        "space": "O(1)",
+        "notes": "n is signed-32-bit input count; remainders modulo three identify the doubleton bits."
+      },
+      "cppNotes": "n is signed-32-bit input count; remainders modulo three identify the doubleton bits."
+    }
+  ],
+  "testNotes": "Checks triples containing zero, an ordinary singleton, a negative answer and the minimum signed value; seeded shuffled triples verify the state machine. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "ones and twos are unsigned 32-bit masks encoding each bit’s count modulo three, avoiding signed bit-shift assumptions.",
+    "ones updates first using the old twos; twos then uses the new ones, cycling each incoming set bit through states 00->01->10->00.",
+    "Triple-occurring values vanish and ones retains the singleton pattern. An int64_t subtraction decodes a set sign bit without implementation-defined unsigned-to-signed narrowing."
+  ],
+  "trace": {
+    "input": "nums=[2,2,3,2]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "First2",
+        "Bit1 enters ones",
+        "ones=2,twos=0"
+      ],
+      [
+        "Second2",
+        "Bit1 moves from ones to twos",
+        "ones=0,twos=2"
+      ],
+      [
+        "Then3,then2",
+        "3 clears twos bit1 and sets ones bit0; final2 sets ones bit1",
+        "ones=3,twos=0; return 3"
+      ]
+    ],
+    "output": "3"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is signed-32-bit input count. Two uint32_t masks encode 32 modulo-three counters; int64_t sign decoding avoids out-of-range narrowing."
+  },
+  "cppNotes": "n is signed-32-bit input count. Two uint32_t masks encode 32 modulo-three counters; int64_t sign decoding avoids out-of-range narrowing."
+}

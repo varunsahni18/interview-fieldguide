@@ -1,0 +1,181 @@
+{
+  "slug": "container-with-most-water",
+  "pattern": "Shorter-wall dominance",
+  "summary": "A shorter endpoint cannot improve if the opposite endpoint moves inward.",
+  "intuition": [
+    "Area is width times the shorter wall. Starting with maximum width exposes a tradeoff: moving an endpoint decreases width, so it is useful only if the limiting height can rise.",
+    "If the left wall is no taller than the right, any pair retaining that left wall and moving the right inward has no greater limiting height and smaller width. Evaluate the current pair, then discard the shorter wall."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate wall pairs",
+      "description": "Compute (j-i)·min(height[i],height[j]) for all i<j and retain the maximum.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Two-pointer elimination",
+      "description": "Evaluate outer endpoints and repeatedly move the shorter one inward. Each discarded wall has no unexamined pairing that can beat the evaluated pair.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,8,6,2,5,4,8,3,7], the outer pair has area 8·1=8. Move the height-1 wall inward.",
+    "Walls at indices 1 and 8 give width 7 and limiting height 7, area 49. Remaining candidates cannot exceed the best; final answer is 49."
+  ],
+  "correctness": "For endpoints l<r with height[l]≤height[r], every remaining pair (l,j), j<r, has width at most r-l and limiting height at most height[l]. Its area is therefore no greater than the evaluated (l,r). Discarding l cannot remove an unseen better solution. The symmetric argument applies to r. Repeating this safe elimination preserves a global optimum until its value has been evaluated.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of nonnegative unit-spaced wall heights. Each pointer moves inward at most n times combined."
+  },
+  "pitfalls": [
+    "The taller wall does not determine area; the minimum endpoint height does.",
+    "This is container area between two walls, not trapped water summed across intermediate bars."
+  ],
+  "variations": [
+    {
+      "name": "Unequally spaced walls",
+      "description": "Given strictly increasing horizontal coordinates and matching nonnegative heights, maximize container area.",
+      "intuition": "Width becomes coordinates[right]-coordinates[left]. It still decreases when either endpoint moves inward, so the same shorter-wall dominance proof applies.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def max_area_coordinates(coordinates: list[int], heights: list[int]) -> int:\n    \"\"\"Find maximum area for walls placed at arbitrary sorted coordinates.\"\"\"\n    if len(coordinates) != len(heights):\n        raise ValueError('coordinates and heights must have matching lengths')\n    if any((coordinates[i] >= coordinates[i + 1] for i in range(len(coordinates) - 1))):\n        raise ValueError('coordinates must be strictly increasing')\n    left, right = (0, len(heights) - 1)\n    answer = 0\n    while left < right:\n        answer = max(answer, (coordinates[right] - coordinates[left]) * min(heights[left], heights[right]))\n        if heights[left] <= heights[right]:\n            left += 1\n        else:\n            right -= 1\n    return answer\n",
+      "example": "coordinates=[0,2,10], heights=[3,9,3] gives area 30.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <stdexcept>\n#include <vector>\n\nstd::int64_t max_area_coordinates(const std::vector<int>& coordinates,\n                                  const std::vector<int>& heights) {\n    if (coordinates.size() != heights.size())\n        throw std::invalid_argument(\"array lengths must match\");\n    for (std::size_t index = 1; index < coordinates.size(); ++index)\n        if (coordinates[index] <= coordinates[index - 1])\n            throw std::invalid_argument(\"coordinates must strictly increase\");\n    if (heights.empty())\n        return 0;\n    std::size_t left = 0, right = heights.size() - 1;\n    std::int64_t answer = 0;\n    while (left < right) {\n        const auto width = static_cast<std::int64_t>(coordinates[right]) - coordinates[left];\n        answer = std::max(answer, width * std::min(heights[left], heights[right]));\n        if (heights[left] <= heights[right])\n            ++left;\n        else\n            --right;\n    }\n    return answer;\n}\n",
+      "codeExplanation": [
+        "Validate matching lengths and strictly increasing coordinates. width is coordinates[right]-coordinates[left], computed after widening.",
+        "The shorter-wall elimination still holds because moving inward strictly decreases physical width, even when gaps are unequal.",
+        "answer records the maximum width*min(heights) using int64_t. The height comparison, rather than coordinate spacing, determines which endpoint can be safely discarded."
+      ],
+      "trace": {
+        "input": "coordinates=[0,2,10], heights=[3,9,3]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=2",
+            "width=10,limiting height=3",
+            "answer=30; advance left on tie"
+          ],
+          [
+            "left=1,right=2",
+            "width=8,limiting height=3",
+            "area=24; answer remains 30"
+          ],
+          [
+            "advance right",
+            "right meets left",
+            "return 30"
+          ]
+        ],
+        "output": "30"
+      },
+      "walkthrough": [
+        "left=0,right=2. width=10,limiting height=3 answer=30; advance left on tie",
+        "left=1,right=2. width=8,limiting height=3 area=24; answer remains 30",
+        "advance right. right meets left return 30"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is wall count. Strictly increasing int coordinates are validated; widened distance times nonnegative int height fits int64_t."
+      },
+      "cppNotes": "n is wall count. Strictly increasing int coordinates are validated; widened distance times nonnegative int height fits int64_t."
+    },
+    {
+      "name": "Fixed fill-height queries",
+      "description": "For each nonnegative query height h, return the maximum area at exactly that fill height using walls at least h tall; return 0 if fewer than two qualify. Walls have unit spacing.",
+      "intuition": "Process queries from tallest to shortest while activating walls in descending height order. Only the minimum and maximum active indices matter for the widest eligible container.",
+      "time": "O(n log n + q log q)",
+      "space": "O(n+q)",
+      "code": "def fixed_height_areas(heights: list[int], queries: list[int]) -> list[int]:\n    \"\"\"Answer exact fill-height container queries offline.\"\"\"\n    walls = sorted(range(len(heights)), key=heights.__getitem__, reverse=True)\n    query_order = sorted(range(len(queries)), key=queries.__getitem__, reverse=True)\n    answers = [0] * len(queries)\n    next_wall = 0\n    leftmost, rightmost = (len(heights), -1)\n    for query_index in query_order:\n        level = queries[query_index]\n        if level < 0:\n            raise ValueError('fill heights must be nonnegative')\n        while next_wall < len(walls) and heights[walls[next_wall]] >= level:\n            position = walls[next_wall]\n            leftmost, rightmost = (min(leftmost, position), max(rightmost, position))\n            next_wall += 1\n        if rightmost > leftmost:\n            answers[query_index] = (rightmost - leftmost) * level\n    return answers\n",
+      "example": "heights=[3,1,3], queries=[2,4,0] gives [4,0,0].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <numeric>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<std::int64_t> fixed_height_areas(const std::vector<int>& heights,\n                                             const std::vector<int>& queries) {\n    std::vector<std::size_t> walls(heights.size()), order(queries.size());\n    std::iota(walls.begin(), walls.end(), 0);\n    std::iota(order.begin(), order.end(), 0);\n    std::sort(walls.begin(), walls.end(),\n              [&](auto first, auto second) { return heights[first] > heights[second]; });\n    std::sort(order.begin(), order.end(),\n              [&](auto first, auto second) { return queries[first] > queries[second]; });\n    std::vector<std::int64_t> answers(queries.size(), 0);\n    std::size_t next = 0, leftmost = heights.size(), rightmost = 0;\n    bool active = false;\n    for (auto query_index : order) {\n        int level = queries[query_index];\n        if (level < 0)\n            throw std::invalid_argument(\"height must be nonnegative\");\n        while (next < walls.size() && heights[walls[next]] >= level) {\n            auto position = walls[next++];\n            leftmost = std::min(leftmost, position);\n            rightmost = std::max(rightmost, position);\n            active = true;\n        }\n        if (active && rightmost > leftmost)\n            answers[query_index] = static_cast<std::int64_t>(rightmost - leftmost) * level;\n    }\n    return answers;\n}\n",
+      "codeExplanation": [
+        "Sort walls by decreasing height and query indices by decreasing requested level. next identifies walls not yet activated for the current level.",
+        "Activate every wall with height>=level and maintain leftmost/rightmost positions. They are the widest usable pair for that exact fill height.",
+        "Write span*level back to answers[query_index], restoring input query order. Fewer than two qualifying positions produce zero, and level zero also has zero area."
+      ],
+      "trace": {
+        "input": "heights=[3,1,3], queries=[2,4,0]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "query_index=1,level=4",
+            "No wall tall enough",
+            "answers[1]=0; active=false"
+          ],
+          [
+            "query_index=0,level=2",
+            "Activate positions 0,2 (equal-height order irrelevant)",
+            "leftmost=0,rightmost=2; answers[0]=4"
+          ],
+          [
+            "query_index=2,level=0",
+            "Activate position 1; span remains 2",
+            "answers[2]=0; return [4,0,0]"
+          ]
+        ],
+        "output": "[4,0,0]"
+      },
+      "walkthrough": [
+        "query_index=1,level=4. No wall tall enough answers[1]=0; active=false",
+        "query_index=0,level=2. Activate positions 0,2 (equal-height order irrelevant) leftmost=0,rightmost=2; answers[0]=4",
+        "query_index=2,level=0. Activate position 1; span remains 2 answers[2]=0; return [4,0,0]"
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1)+q log(q+1))",
+        "space": "O(n+q)",
+        "notes": "n is wall count and q query count. Sorted index arrays preserve original data and output ordering; each wall activates at most once."
+      },
+      "cppNotes": "n is wall count and q query count. Sorted index arrays preserve original data and output ordering; each wall activates at most once."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "The candidate area is endpoint distance times the smaller height; widen the distance before multiplication and maintain best.",
+    "Only the shorter wall limits the fill level. Pairing that wall with an interior wall reduces width without increasing its limiting height, so it cannot beat the current pair.",
+    "Discard the shorter endpoint, choosing left on equal heights. Repeating until the endpoints meet considers enough pairs to retain an optimum."
+  ],
+  "trace": {
+    "input": "height=[1,8,6,2,5,4,8,3,7]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=8",
+        "area=8*1=8; discard height 1",
+        "best=8,left=1"
+      ],
+      [
+        "left=1,right=8",
+        "area=7*7=49; discard height 7",
+        "best=49,right=7"
+      ],
+      [
+        "remaining pairs",
+        "Areas 18,40,24,6,10,4 do not exceed 49",
+        "pointers meet; return 49"
+      ]
+    ],
+    "output": "49"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is wall count. Widen area multiplication; official bounds keep returned result within int."
+  },
+  "cppNotes": "n is wall count. Widen area multiplication; official bounds keep returned result within int."
+}

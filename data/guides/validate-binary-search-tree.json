@@ -1,0 +1,171 @@
+{
+  "slug": "validate-binary-search-tree",
+  "pattern": "Strict inorder monotonicity",
+  "summary": "A BST requires global ancestor ordering, which becomes strict increase during inorder traversal.",
+  "intuition": [
+    "Checking only a node’s immediate children misses values that violate a higher ancestor’s bound.",
+    "The full inorder sequence must be strictly increasing; one remembered predecessor detects any violation."
+  ],
+  "approaches": [
+    {
+      "name": "Scan descendant bounds repeatedly",
+      "description": "For every node, scan all left descendants for smaller values and all right descendants for larger values.",
+      "time": "O(n²) worst case",
+      "space": "O(h)"
+    },
+    {
+      "name": "Iterative inorder monotonicity",
+      "description": "Visit inorder using a stack and reject a value <= the previous value.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "[5,1,4,null,null,3,6] has immediate root children 1<5 and 4<5.",
+    "Its inorder [1,5,3,4,6] falls from 5 to 3, proving the global BST rule is violated."
+  ],
+  "correctness": "In a strict BST, inorder concatenates a strictly smaller left sequence, root, and strictly larger right sequence, so it increases. Conversely, strict inorder increase forces every left descendant below its ancestor and every right descendant above it.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "Strict ordering rejects duplicates. Python integers need no artificial sentinel bounds, and None marks absence of a previous value."
+  },
+  "pitfalls": [
+    "Equality is invalid under the original strict BST contract.",
+    "Immediate child comparisons alone do not validate all descendants."
+  ],
+  "variations": [
+    {
+      "name": "Allow duplicates only on the right",
+      "description": "Require left values <node and right values >=node throughout the tree. Uses original TreeNode.",
+      "intuition": "A nondecreasing inorder sequence cannot enforce which side duplicates occupy; use inclusive lower and exclusive upper bounds instead.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def valid_duplicates_right(root: TreeNode | None) -> bool:\n    \"\"\"Require left values <node and right values >=node throughout the tree. Uses original TreeNode.\"\"\"\n    pending = [(root, None, None)] if root else []\n    while pending:\n        node, lower, upper = pending.pop()\n        if lower is not None and node.val < lower or (upper is not None and node.val >= upper):\n            return False\n        if node.left:\n            pending.append((node.left, lower, node.val))\n        if node.right:\n            pending.append((node.right, node.val, upper))\n    return True\n",
+      "example": "[2,1,2] is valid; [2,2,3] is invalid.",
+      "codeCpp": "#include <limits>\n#include <tuple>\n#include <vector>\n\nbool valid_duplicates_right(TreeNode* root) {\n    using State = std::tuple<TreeNode*, long long, long long>;\n    std::vector<State> pending;\n    if (root)\n        pending.emplace_back(root, std::numeric_limits<long long>::min(),\n                             std::numeric_limits<long long>::max());\n    while (!pending.empty()) {\n        auto [node, lower, upper] = pending.back();\n        pending.pop_back();\n        if (node->val < lower || node->val >= upper)\n            return false;\n        if (node->left)\n            pending.emplace_back(node->left, lower, node->val);\n        if (node->right)\n            pending.emplace_back(node->right, node->val, upper);\n    }\n    return true;\n}\n",
+      "cppNotes": "n is node count,h height. Inherited long long bounds safely contain all int labels. Lower bounds are inclusive, upper bounds exclusive; stack uses O(h).",
+      "codeExplanation": [
+        "Inorder nondecreasing order alone cannot distinguish a duplicate placed on the left from one placed on the right. pending therefore carries inherited global bounds.",
+        "Each State stores a lower inclusive and upper exclusive limit. A left child inherits the lower bound and gets upper=node->val; a right child gets lower=node->val and inherits the upper bound.",
+        "The long long outer sentinels lie beyond every int value. Reject node->val<lower or >=upper, ensuring right duplicates are allowed while all left descendants remain strictly smaller."
+      ],
+      "trace": {
+        "input": "tree=[2,1,2]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "root2 bounds[-infinity,+infinity)",
+            "Valid; push left1[-infinity,2), right2[2,+infinity)"
+          ],
+          [
+            "pop right2",
+            "Equality with inclusive lower2 is allowed; no children"
+          ],
+          [
+            "pop left1",
+            "1<exclusive upper2; valid; worklist empties"
+          ]
+        ],
+        "output": "Return true; tree [2,2,3] would fail its left upper bound."
+      },
+      "walkthrough": [
+        "root2 bounds[-infinity,+infinity): Valid; push left1[-infinity,2), right2[2,+infinity)",
+        "pop right2: Equality with inclusive lower2 is allowed; no children",
+        "pop left1: 1<exclusive upper2; valid; worklist empties",
+        "Return true; tree [2,2,3] would fail its left upper bound."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count,h height. Inherited long long bounds safely contain all int labels. Lower bounds are inclusive, upper bounds exclusive; stack uses O(h)."
+      }
+    },
+    {
+      "name": "Return the first inorder violation",
+      "description": "Return the adjacent offending value pair or None if valid. Uses original TreeNode.",
+      "intuition": "Keep the predecessor as in validation, but return its values as a concrete diagnostic witness.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def first_bst_violation(root: TreeNode | None) -> tuple[int, int] | None:\n    \"\"\"Return the adjacent offending value pair or None if valid. Uses original TreeNode.\"\"\"\n    stack = []\n    previous = None\n    current = root\n    while current or stack:\n        while current:\n            stack.append(current)\n            current = current.left\n        current = stack.pop()\n        if previous is not None and current.val <= previous:\n            return (previous, current.val)\n        previous = current.val\n        current = current.right\n    return None\n",
+      "example": "[5,1,4,null,null,3,6] gives (5,3).",
+      "codeCpp": "#include <optional>\n#include <utility>\n#include <vector>\n\nstd::optional<std::pair<int, int>> first_bst_violation(TreeNode* root) {\n    std::vector<TreeNode*> ancestors;\n    std::optional<int> previous;\n    while (root || !ancestors.empty()) {\n        while (root) {\n            ancestors.push_back(root);\n            root = root->left;\n        }\n        root = ancestors.back();\n        ancestors.pop_back();\n        if (previous && root->val <= *previous)\n            return std::make_pair(*previous, root->val);\n        previous = root->val;\n        root = root->right;\n    }\n    return std::nullopt;\n}\n",
+      "cppNotes": "n is node count,h height. Stream inorder until the first <= comparison fails; return one optional value pair with O(h) ancestor storage.",
+      "codeExplanation": [
+        "Iterative inorder maintains optional previous just as the original validation does. This extension returns evidence instead of a boolean.",
+        "On root->val<=*previous, return the pair (previous,current value) immediately; it is the first offending adjacent pair in actual inorder order.",
+        "If traversal completes, return nullopt. The output explains the ordering failure but does not claim those two nodes form a direct parent-child edge."
+      ],
+      "trace": {
+        "input": "tree=[5,1,4,null,null,3,6]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "inorder1",
+            "previous=1"
+          ],
+          [
+            "inorder5",
+            "Increasing; previous=5"
+          ],
+          [
+            "next inorder3",
+            "3<=5; return pair(5,3)"
+          ]
+        ],
+        "output": "Return (5,3), the first adjacent inorder violation."
+      },
+      "walkthrough": [
+        "inorder1: previous=1",
+        "inorder5: Increasing; previous=5",
+        "next inorder3: 3<=5; return pair(5,3)",
+        "Return (5,3), the first adjacent inorder violation."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count,h height. Stream inorder until the first <= comparison fails; return one optional value pair with O(h) ancestor storage."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "An entire tree is a strict BST exactly when its inorder value sequence is strictly increasing. ancestors and root stream that order without constructing the sequence.",
+    "previous holds the last visited value; test root->val<=*previous to reject both decreases and duplicate labels.",
+    "Advance previous only after the comparison succeeds, then visit the right subtree. An empty tree returns true because there is no ordering violation."
+  ],
+  "trace": {
+    "input": "tree=[5,1,4,null,null,3,6]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop1",
+        "previous absent; set previous=1"
+      ],
+      [
+        "pop5",
+        "5>1; set previous=5"
+      ],
+      [
+        "pop3 inside right subtree4",
+        "3<=5; reject immediately"
+      ]
+    ],
+    "output": "Return false; value3 lies in root5’s right subtree but is smaller than5."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h height. Optional previous avoids fake int sentinels and strict <= rejection excludes duplicates. Explicit inorder stores O(h) ancestor pointers."
+  },
+  "cppNotes": "n is node count and h height. Optional previous avoids fake int sentinels and strict <= rejection excludes duplicates. Explicit inorder stores O(h) ancestor pointers."
+}

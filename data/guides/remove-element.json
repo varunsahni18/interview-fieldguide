@@ -1,0 +1,181 @@
+{
+  "slug": "remove-element",
+  "pattern": "Stable write pointer",
+  "summary": "Separate reading from writing to compact retained values in place.",
+  "intuition": [
+    "Removing an element by shifting its suffix repeats work when many unwanted elements occur. Only the first k retained entries matter after the operation.",
+    "A write pointer counts accepted values. It never overtakes the read position, so each accepted value can safely be copied once into the compact prefix."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated deletion",
+      "description": "Scan for val, delete it, and shift the rest of the array left. A run of unwanted values near the front can force a quadratic number of element moves.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Stable compaction",
+      "description": "Read every value once and write only values different from val. Return the count of writes. Stability is stronger than the original contract requires.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,2,2,3] with val=3, skip the first 3; the first 2 is written at index 0.",
+    "Write the second 2 at index 1 and skip the last 3. Return 2; the suffix is unspecified."
+  ],
+  "correctness": "After processing r values, nums[:write_index] contains exactly the retained values from that prefix in original order. A rejected value leaves this invariant unchanged; an accepted value is appended to the prefix. Because write_index≤r, copying cannot corrupt future unread values. At termination the returned length identifies all and only non-val elements.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is input length. The list length is unchanged and its suffix need not be cleared."
+  },
+  "pitfalls": [
+    "The judge compares only the returned prefix; do not promise anything about the remaining entries.",
+    "Do not iterate with deletion while also advancing the index; shifted values can be skipped."
+  ],
+  "variations": [
+    {
+      "name": "Unordered removal with fewer writes",
+      "description": "Order may change; remove val while minimizing writes when removals are sparse. Return retained length.",
+      "intuition": "Replace a rejected value with the last active element, shorten the active region, and recheck the replacement.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def remove_unordered(nums: list[int], target: int) -> int:\n    \"\"\"Remove a target using at most one assignment per rejection.\"\"\"\n    index, active_length = (0, len(nums))\n    while index < active_length:\n        if nums[index] == target:\n            active_length -= 1\n            nums[index] = nums[active_length]\n        else:\n            index += 1\n    return active_length\n",
+      "example": "[3,2,2,3], target 3 returns 2 with prefix [2,2].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t remove_unordered(std::vector<int>& nums, int target) {\n    std::size_t index = 0, active_length = nums.size();\n    while (index < active_length) {\n        if (nums[index] == target)\n            nums[index] = nums[--active_length];\n        else\n            ++index;\n    }\n    return active_length;\n}\n",
+      "codeExplanation": [
+        "active_length marks an unsettled prefix; index points at its next unchecked slot. Values after active_length are discarded.",
+        "When nums[index] equals target, shrink active_length and copy its last value into this hole. Keep index unchanged because the replacement still needs checking.",
+        "A non-target advances index with no write. At termination every active slot is valid; order may differ, trading stability for fewer writes on sparse removals."
+      ],
+      "trace": {
+        "input": "nums=[3,2,2,3], target=3",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=0,active_length=4",
+            "Copy last 3 into slot 0; shrink",
+            "active_length=3; index still 0"
+          ],
+          [
+            "index=0 still contains 3",
+            "Copy slot 2 value 2 into slot 0",
+            "active_length=2; prefix=[2,2]"
+          ],
+          [
+            "index=0,then 1",
+            "Both values survive; increment twice",
+            "index=active_length=2; stop"
+          ]
+        ],
+        "output": "2; prefix [2,2]"
+      },
+      "walkthrough": [
+        "index=0,active_length=4. Copy last 3 into slot 0; shrink active_length=3; index still 0",
+        "index=0 still contains 3. Copy slot 2 value 2 into slot 0 active_length=2; prefix=[2,2]",
+        "index=0,then 1. Both values survive; increment twice index=active_length=2; stop"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is vector length. Each step advances index or decreases active_length; tail replacement writes once per removed occurrence."
+      },
+      "cppNotes": "n is vector length. Each step advances index or decreases active_length; tail replacement writes once per removed occurrence."
+    },
+    {
+      "name": "Compact by predicate",
+      "description": "Keep values satisfying a caller-provided predicate, preserving order; return the logical length.",
+      "intuition": "The equality check is the only problem-specific part. Replacing it with a predicate generalizes the same prefix invariant.",
+      "time": "O(n) predicate calls",
+      "space": "O(1)",
+      "code": "from collections.abc import Callable\n\ndef retain_if(nums: list[int], predicate: Callable[[int], bool]) -> int:\n    \"\"\"Stably retain values whose predicate is true.\"\"\"\n    write_index = 0\n    for value in nums:\n        if predicate(value):\n            nums[write_index] = value\n            write_index += 1\n    return write_index\n",
+      "example": "Keeping positive values from [-1,2,0,3] yields length 2 and [2,3].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\ntemplate <class Predicate> std::size_t retain_if(std::vector<int>& nums, Predicate predicate) {\n    std::size_t destination = 0;\n    for (int value : nums)\n        if (predicate(value))\n            nums[destination++] = value;\n    return destination;\n}\n",
+      "codeExplanation": [
+        "Predicate is a caller-supplied callable; retain_if uses its Boolean answer in place of equality with one target.",
+        "destination counts accepted entries. Each passing value is copied to the next prefix position in arrival order.",
+        "The write index cannot exceed the read position, making in-place stable compaction safe. Only the returned prefix is specified."
+      ],
+      "trace": {
+        "input": "nums=[-1,2,0,3], predicate=value>0",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=-1",
+            "Predicate false",
+            "destination=0; prefix=[]"
+          ],
+          [
+            "value=2, then 0",
+            "Keep 2; reject 0",
+            "destination=1; prefix=[2]"
+          ],
+          [
+            "value=3",
+            "Keep at index 1; finish",
+            "destination=2; prefix=[2,3]"
+          ]
+        ],
+        "output": "2; prefix [2,3]"
+      },
+      "walkthrough": [
+        "value=-1. Predicate false destination=0; prefix=[]",
+        "value=2, then 0. Keep 2; reject 0 destination=1; prefix=[2]",
+        "value=3. Keep at index 1; finish destination=2; prefix=[2,3]"
+      ],
+      "complexityCpp": {
+        "time": "O(n) predicate calls",
+        "space": "O(1) other auxiliary",
+        "notes": "n is vector length. Time is O(n) if each predicate call is O(1); callable-owned storage and work are additional."
+      },
+      "cppNotes": "n is vector length. Time is O(n) if each predicate call is O(1); callable-owned storage and work are additional."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "destination is the length of the retained prefix, initially zero. Reading value by copy permits writes into earlier slots without changing the current value.",
+    "Only value != val causes a write. Accepted values are appended in their original order, so nums[0:destination] is exactly the processed survivors.",
+    "destination never overtakes the scan: at most one value is retained per read. Return its integer conversion; the suffix is outside the logical result."
+  ],
+  "trace": {
+    "input": "nums=[3,2,2,3], val=3",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "value=3,destination=0",
+        "Reject target; no write",
+        "prefix=[]"
+      ],
+      [
+        "value=2, then 2",
+        "Write at destination 0, then 1",
+        "prefix=[2,2]; destination=2"
+      ],
+      [
+        "last value=3",
+        "Reject; finish scan",
+        "nums begins [2,2]; return 2"
+      ]
+    ],
+    "output": "2; retained prefix [2,2]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is vector length. The vector is not resized; only the returned prefix is meaningful."
+  },
+  "cppNotes": "n is vector length. The vector is not resized; only the returned prefix is meaningful."
+}

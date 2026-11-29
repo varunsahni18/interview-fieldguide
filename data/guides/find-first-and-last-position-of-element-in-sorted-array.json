@@ -1,0 +1,181 @@
+{
+  "slug": "find-first-and-last-position-of-element-in-sorted-array",
+  "pattern": "Pair of monotone boundaries",
+  "summary": "Two binary searches locate the interval of equal values without scanning a potentially huge duplicate run.",
+  "intuition": [
+    "Equal values are contiguous in sorted order. Their first and one-past-last positions are different boundaries.",
+    "Lower bound finds the first value ≥target; upper bound finds the first >target. Subtract one from the latter only after confirming target exists."
+  ],
+  "approaches": [
+    {
+      "name": "Find then expand",
+      "description": "Find one occurrence, then walk left and right through duplicates. A run spanning the whole array takes linear time.",
+      "time": "O(n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Lower and upper bounds",
+      "description": "Use the same half-open binary-search helper with a strictness flag to compute both boundaries in logarithmic time.",
+      "time": "O(log n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [5,7,7,8,8,10], target 8, lower bound is 3 and upper bound is 5.",
+    "The inclusive answer is [3,4]. If lower bound points to 10 or n instead, return [-1,-1]."
+  ],
+  "correctness": "Sortedness makes the predicates value≥target and value>target monotone. Their first true indices bracket exactly all equal values. If lower bound is absent or unequal there are no occurrences; otherwise the last equal index is upper_bound-1.",
+  "complexity": {
+    "time": "O(log n)",
+    "space": "O(1)",
+    "notes": "n is array length; duplicate-run length does not affect runtime. The empty input has both boundaries zero and correctly yields absence."
+  },
+  "pitfalls": [
+    "Do not linearly expand from a found occurrence if logarithmic time is required.",
+    "An upper bound is exclusive, so returning it directly introduces an off-by-one error."
+  ],
+  "variations": [
+    {
+      "name": "Count occurrences",
+      "description": "Return the number of occurrences rather than their indices. Uses original Solution.",
+      "intuition": "The inclusive interval length is last-first+1; absence has count zero.",
+      "time": "O(log n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef count_occurrences(nums: list[int], target: int) -> int:\n    \"\"\"Convert the binary-searched interval into its size.\"\"\"\n    first, last = Solution().searchRange(nums, target)\n    return 0 if first < 0 else last - first + 1\n",
+      "example": "[1,2,2,2,4], target 2 gives 3.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t count_occurrences(const std::vector<int>& nums, int target) {\n    const auto range = Solution{}.searchRange(nums, target);\n    return range[0] < 0 ? 0 : static_cast<std::size_t>(range[1] - range[0] + 1);\n}\n",
+      "cppNotes": "n is array length. Reuses fixed-size original range output; returns size_t count.",
+      "codeExplanation": [
+        "count_occurrences delegates both boundary searches to the original searchRange, retaining its duplicate handling.",
+        "A negative range[0] represents absence and returns zero without subtracting sentinel endpoints.",
+        "For a present target, inclusive endpoints have length range[1]-range[0]+1, returned as an unsigned size."
+      ],
+      "trace": {
+        "input": "nums=[1,2,2,2,4],target=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Find first",
+            "Lower-bound search converges to index1",
+            "first=1"
+          ],
+          [
+            "Find last",
+            "Upper bound is4, so original returns [1,3]",
+            "range=[1,3]"
+          ],
+          [
+            "Compute count",
+            "range[0]>=0; use 3-1+1",
+            "Return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "Find first; Lower-bound search converges to index1; first=1.",
+        "Find last; Upper bound is4, so original returns [1,3]; range=[1,3].",
+        "Compute count; range[0]>=0; use 3-1+1; Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(log(n+1))",
+        "space": "O(1)",
+        "notes": "n is array length. Reuses fixed-size original range output; returns size_t count."
+      }
+    },
+    {
+      "name": "Descending order",
+      "description": "Return first and last target positions in a nonincreasing array.",
+      "intuition": "Reverse the comparator, not the array; the boundary predicates become value≤target and value<target.",
+      "time": "O(log n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef descending_range(nums: list[int], target: int) -> list[int]:\n    \"\"\"Find an equal run without copying or reversing the input.\"\"\"\n\n    def bound(strict: bool) -> int:\n        left, right = (0, len(nums))\n        while left < right:\n            middle = (left + right) // 2\n            if nums[middle] > target or (strict and nums[middle] == target):\n                left = middle + 1\n            else:\n                right = middle\n        return left\n    first = bound(False)\n    if first == len(nums) or nums[first] != target:\n        return [-1, -1]\n    return [first, bound(True) - 1]\n",
+      "example": "[9,7,7,3], target 7 gives [1,2].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::vector<int> descending_range(const std::vector<int>& nums, int target) {\n    auto bound = [&](bool strict) {\n        std::size_t left = 0, right = nums.size();\n        while (left < right) {\n            const auto middle = left + (right - left) / 2;\n            if (nums[middle] > target || (strict && nums[middle] == target))\n                left = middle + 1;\n            else\n                right = middle;\n        }\n        return left;\n    };\n    const auto first = bound(false);\n    if (first == nums.size() || nums[first] != target)\n        return {-1, -1};\n    return {static_cast<int>(first), static_cast<int>(bound(true) - 1)};\n}\n",
+      "cppNotes": "n is descending array length. Two reversed-comparison boundaries and a fixed-size returned vector.",
+      "codeExplanation": [
+        "bound reverses the value comparison for a nonincreasing array: values greater than target belong before the boundary.",
+        "strict=false finds first value<=target; strict=true passes equal values to find the first value<target.",
+        "The first boundary is checked for presence, then the second is reduced by one to return inclusive matching endpoints."
+      ],
+      "trace": {
+        "input": "nums=[9,7,7,3],target=7",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "bound(false)",
+            "middle=2 value7 -> right=2; middle=1 -> right=1; middle=0 value9 -> left=1",
+            "first=1"
+          ],
+          [
+            "Check first",
+            "nums[1]==7",
+            "Target present"
+          ],
+          [
+            "bound(true)",
+            "middle=2 value7 -> left=3; middle=3 value3 -> right=3",
+            "Upper=3; return [1,2]"
+          ]
+        ],
+        "output": "[1,2]"
+      },
+      "walkthrough": [
+        "bound(false); middle=2 value7 -> right=2; middle=1 -> right=1; middle=0 value9 -> left=1; first=1.",
+        "Check first; nums[1]==7; Target present.",
+        "bound(true); middle=2 value7 -> left=3; middle=3 value3 -> right=3; Upper=3; return [1,2]."
+      ],
+      "complexityCpp": {
+        "time": "O(log(n+1))",
+        "space": "O(1)",
+        "notes": "n is descending array length. Two reversed-comparison boundaries and a fixed-size returned vector."
+      }
+    }
+  ],
+  "testNotes": "Checks duplicate runs, empty input, all-equal values and absence; seeded sorted lists are compared with explicitly collected occurrence indices. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is array length. Two iterative boundaries and a fixed two-int output; independent of duplicate-run length.",
+  "codeExplanation": [
+    "boundary(strict) shares one binary-search routine: false finds first value>=target; true finds first value>target.",
+    "first is checked against nums.size() and equality before computing a last position, avoiding underflow and false presence.",
+    "For a present target, the upper boundary minus one is the final matching index; duplicate-run length never affects the logarithmic searches."
+  ],
+  "trace": {
+    "input": "nums=[5,7,7,8,8,10],target=8",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "boundary(false)",
+        "middle=3 value8 -> right=3; middle=1,2 value7 -> left=3",
+        "first=3"
+      ],
+      [
+        "Presence check",
+        "nums[3]==8",
+        "Continue to boundary(true)"
+      ],
+      [
+        "boundary(true)",
+        "middle=3 value8 -> left=4; middle=5 value10 -> right=5; middle=4 -> left=5",
+        "Upper=5; return [3,4]"
+      ]
+    ],
+    "output": "[3,4]"
+  },
+  "complexityCpp": {
+    "time": "O(log(n+1))",
+    "space": "O(1)",
+    "notes": "n is array length. Two iterative boundaries and a fixed two-int output; independent of duplicate-run length."
+  }
+}

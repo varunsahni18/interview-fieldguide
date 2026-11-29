@@ -1,0 +1,185 @@
+{
+  "slug": "merge-two-sorted-lists",
+  "pattern": "In-place two-way merge",
+  "summary": "The smallest remaining value must be at one of the two current heads.",
+  "intuition": [
+    "Gathering values and sorting discards the order already present in each input.",
+    "Choose the smaller head, append that node, and advance only its list."
+  ],
+  "approaches": [
+    {
+      "name": "Collect and sort",
+      "description": "Collect all node values, sort them, then allocate a new list.",
+      "time": "O((m+n) log(m+n))",
+      "space": "O(m+n)"
+    },
+    {
+      "name": "Relink ordered heads",
+      "description": "Use a sentinel and tail. Relink the lesser head until one list ends, then append the entire remaining suffix.",
+      "time": "O(m+n)",
+      "space": "O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "Merge 1→2→4 with 1→3→4: take the first 1, then the second 1.",
+    "Continue choosing 2,3,4; attach the final 4 suffix without inspecting it again."
+  ],
+  "correctness": "The output prefix is sorted and contains exactly the consumed nodes. Both remaining heads bound their own suffixes, so the smaller head is globally minimal. Appending it preserves the invariant, and the final suffix is already sorted.",
+  "complexity": {
+    "time": "O(m+n)",
+    "space": "O(1) auxiliary",
+    "notes": "Inputs must be disjoint acyclic sorted lists. Nodes are reused and next pointers are mutated. The sentinel is the only allocated node."
+  },
+  "pitfalls": [
+    "Shared input tails require a different contract to avoid cycles.",
+    "Return sentinel.next, not the sentinel itself."
+  ],
+  "variations": [
+    {
+      "name": "Nonmutating merge",
+      "description": "Merge sorted lists into newly allocated nodes, preserving both inputs. Uses original ListNode.",
+      "intuition": "The head-selection rule remains valid; copy values instead of relinking nodes.",
+      "time": "O(m+n)",
+      "space": "O(m+n) output",
+      "code": "def merge_copy(first: ListNode | None, second: ListNode | None) -> ListNode | None:\n    \"\"\"Merge sorted lists into newly allocated nodes, preserving both inputs. Uses original ListNode.\"\"\"\n    sentinel = tail = ListNode()\n    while first or second:\n        if second is None or (first is not None and first.val <= second.val):\n            value, first = (first.val, first.next)\n        else:\n            value, second = (second.val, second.next)\n        tail.next = ListNode(value)\n        tail = tail.next\n    return sentinel.next\n",
+      "example": "1→3 and 2→4 produce a fresh 1→2→3→4.",
+      "codeCpp": "\nListNode* merge_copy(ListNode* first, ListNode* second) {\n    ListNode sentinel;\n    auto tail = &sentinel;\n    while (first || second) {\n        int value;\n        if (!second || (first && first->val <= second->val)) {\n            value = first->val;\n            first = first->next;\n        } else {\n            value = second->val;\n            second = second->next;\n        }\n        tail->next = new ListNode(value);\n        tail = tail->next;\n    }\n    return sentinel.next;\n}\n",
+      "cppNotes": "m,n are input lengths. Allocate one new node per emitted value; sources stay untouched. Output ownership belongs to the caller.",
+      "codeExplanation": [
+        "The same two sorted-head comparison chooses the next value, but tail->next receives a newly allocated ListNode instead of an input node.",
+        "The !second guard permits draining first after second ends, while first && comparison prevents reading a missing first node. One input pointer advances per emitted value.",
+        "Return sentinel.next as a caller-owned independent chain. Neither source next pointer changes, so both inputs remain usable and can be destroyed independently of the result."
+      ],
+      "trace": {
+        "input": "first=[1,3], second=[2,4]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "heads 1,2",
+            "Allocate 1; advance first to 3"
+          ],
+          [
+            "heads 3,2",
+            "Allocate 2; advance second to 4"
+          ],
+          [
+            "heads 3,4",
+            "Allocate 3; first becomes null"
+          ],
+          [
+            "only second=4 remains",
+            "Allocate 4; finish"
+          ]
+        ],
+        "output": "Return new [1,2,3,4]; inputs remain [1,3] and [2,4]."
+      },
+      "walkthrough": [
+        "heads 1,2: Allocate 1; advance first to 3",
+        "heads 3,2: Allocate 2; advance second to 4",
+        "heads 3,4: Allocate 3; first becomes null",
+        "only second=4 remains: Allocate 4; finish",
+        "Return new [1,2,3,4]; inputs remain [1,3] and [2,4]."
+      ],
+      "complexityCpp": {
+        "time": "O(m+n)",
+        "space": "O(m+n) output",
+        "notes": "m,n are input lengths. Allocate one new node per emitted value; sources stay untouched. Output ownership belongs to the caller."
+      }
+    },
+    {
+      "name": "Sorted-list intersection",
+      "description": "Return distinct values present in both sorted lists. Uses original ListNode.",
+      "intuition": "If heads differ, only the smaller head can be safely discarded; equality advances both.",
+      "time": "O(m+n)",
+      "space": "O(k) output",
+      "code": "def sorted_intersection(first: ListNode | None, second: ListNode | None) -> list[int]:\n    \"\"\"Return distinct values present in both sorted lists. Uses original ListNode.\"\"\"\n    result = []\n    while first and second:\n        if first.val < second.val:\n            first = first.next\n        elif first.val > second.val:\n            second = second.next\n        else:\n            if not result or result[-1] != first.val:\n                result.append(first.val)\n            first, second = (first.next, second.next)\n    return result\n",
+      "example": "[1,2,2,4] and [2,2,3] give [2].",
+      "codeCpp": "#include <vector>\n\nstd::vector<int> sorted_intersection(ListNode* first, ListNode* second) {\n    std::vector<int> result;\n    while (first && second) {\n        if (first->val < second->val)\n            first = first->next;\n        else if (first->val > second->val)\n            second = second->next;\n        else {\n            if (result.empty() || result.back() != first->val)\n                result.push_back(first->val);\n            first = first->next;\n            second = second->next;\n        }\n    }\n    return result;\n}\n",
+      "cppNotes": "m,n are source lengths and k distinct shared values. The result uses O(k), with constant scan state and no input mutation.",
+      "codeExplanation": [
+        "Advance the pointer with the smaller value: that value cannot match anything earlier in the other sorted suffix.",
+        "When values match, append only if result is empty or its last value differs. Matching duplicates therefore produce one distinct intersection value.",
+        "Advance both pointers on equality and stop when either input ends. The output is a vector of shared distinct values, while all list links remain untouched."
+      ],
+      "trace": {
+        "input": "first=[1,2,2,4], second=[2,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "heads 1,2",
+            "Advance first to 2; result=[]"
+          ],
+          [
+            "heads 2,2",
+            "Append 2; advance both"
+          ],
+          [
+            "heads 2,2 again",
+            "Last result already 2; skip duplicate and advance both"
+          ],
+          [
+            "heads 4,3",
+            "Advance second to null; stop"
+          ]
+        ],
+        "output": "Return [2]."
+      },
+      "walkthrough": [
+        "heads 1,2: Advance first to 2; result=[]",
+        "heads 2,2: Append 2; advance both",
+        "heads 2,2 again: Last result already 2; skip duplicate and advance both",
+        "heads 4,3: Advance second to null; stop",
+        "Return [2]."
+      ],
+      "complexityCpp": {
+        "time": "O(m+n)",
+        "space": "O(k) output",
+        "notes": "m,n are source lengths and k distinct shared values. The result uses O(k), with constant scan state and no input mutation."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "sentinel removes the need to special-case the output head; tail always points to the last node already attached to the merged prefix.",
+    "Compare only current heads because each source is sorted. The <= tie rule chooses first, preserving relative order within each source while moving the smaller remaining node into the prefix.",
+    "After one source ends, attach the entire other suffix in one assignment. Nodes are reused, so the lists must be disjoint and the caller must treat the result as their combined mutated chain."
+  ],
+  "trace": {
+    "input": "first=[1,2,4], second=[1,3,4]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "heads 1 and 1",
+        "Choose first 1; merged prefix=[1]"
+      ],
+      [
+        "heads 2 and 1",
+        "Choose second 1; prefix=[1,1]"
+      ],
+      [
+        "heads 2 and 3, then 4 and 3",
+        "Choose 2 then 3; prefix=[1,1,2,3]"
+      ],
+      [
+        "heads 4 and 4",
+        "Choose first 4, then attach second suffix [4]"
+      ]
+    ],
+    "output": "Return [1,1,2,3,4,4] using the original nodes."
+  },
+  "complexityCpp": {
+    "time": "O(m+n)",
+    "space": "O(1) auxiliary",
+    "notes": "m,n are lengths of disjoint, acyclic, sorted input lists. Original nodes are relinked into one result; the sentinel is on the stack. No list node is allocated or freed."
+  },
+  "cppNotes": "m,n are lengths of disjoint, acyclic, sorted input lists. Original nodes are relinked into one result; the sentinel is on the stack. No list node is allocated or freed."
+}

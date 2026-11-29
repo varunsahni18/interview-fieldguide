@@ -1,0 +1,181 @@
+{
+  "slug": "factorial-trailing-zeroes",
+  "pattern": "Prime-factor valuation",
+  "summary": "A trailing decimal zero needs a pair of factors 2 and 5; factorials contain more twos, so count the fives.",
+  "intuition": [
+    "Multiples of 5 supply at least one five, multiples of 25 supply an additional five, and so on.",
+    "Summing floor(n/5)+floor(n/25)+… counts each factor exactly once without constructing n!."
+  ],
+  "approaches": [
+    {
+      "name": "Construct the factorial",
+      "description": "Multiply all integers through n and repeatedly divide the resulting enormous integer by ten while divisible. The numeric object has Θ(n log n) bits.",
+      "time": "At least Ω(n) arithmetic operations; large-integer multiplication costs grow",
+      "space": "Θ(n log n) bits"
+    },
+    {
+      "name": "Repeated division by five",
+      "description": "Divide n by five repeatedly and add each quotient. Reusing the quotient avoids explicitly building powers that could overflow fixed-width languages.",
+      "time": "O(log₅ n) arithmetic operations",
+      "space": "O(1) integer slots"
+    }
+  ],
+  "walkthrough": [
+    "For n=25, floor(25/5)=5 counts the five multiples of five.",
+    "A second division contributes floor(25/25)=1 for the extra five in 25, so 25! ends in six zeros."
+  ],
+  "correctness": "Every integer factor divisible by 5^j contributes at least its jth five. There are floor(n/5^j) such factors. Summing those counts counts every occurrence of prime five in n!; there are enough twos to pair with all of them, giving precisely the decimal trailing-zero count.",
+  "complexity": {
+    "time": "O(log₅ n) arithmetic operations",
+    "space": "O(1) integer slots",
+    "notes": "Original integer bounds justify constant-time division. For generalized enormous Python integers, bit-operation cost depends on their length. n=0 correctly gives zero because 0!=1."
+  },
+  "pitfalls": [
+    "Counting only n//5 misses repeated fives in 25,125,… .",
+    "Do not compute the factorial merely to count its suffix zeros."
+  ],
+  "variations": [
+    {
+      "name": "Trailing zeros in any base",
+      "description": "Return the trailing-zero count of n! written in integer base b≥2.",
+      "intuition": "Factor b into prime powers p^e; compute each valuation v_p(n!), then take min floor(v_p/e), since one base factor needs all prime powers.",
+      "time": "O(√b + ω(b) log n) arithmetic operations",
+      "space": "O(ω(b)) factors",
+      "code": "from __future__ import annotations\n\ndef factorial_zeroes_base(n: int, base: int) -> int:\n    \"\"\"Count complete factors of the output base inside n!.\"\"\"\n    if base < 2:\n        raise ValueError('Base must be at least two')\n    factors: list[tuple[int, int]] = []\n    divisor = 2\n    remaining = base\n    while divisor * divisor <= remaining:\n        exponent = 0\n        while remaining % divisor == 0:\n            remaining //= divisor\n            exponent += 1\n        if exponent:\n            factors.append((divisor, exponent))\n        divisor += 1\n    if remaining > 1:\n        factors.append((remaining, 1))\n    answer = n\n    for prime, exponent in factors:\n        quotient, valuation = (n, 0)\n        while quotient:\n            quotient //= prime\n            valuation += quotient\n        answer = min(answer, valuation // exponent)\n    return answer\n",
+      "example": "5!=120 has one trailing zero in base 12 because it contains one complete factor of 12.",
+      "codeCpp": "#include <algorithm>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nlong long factorial_zeroes_base(long long n, long long base) {\n    if (n < 0 || base < 2) {\n        throw std::invalid_argument(\"Expected nonnegative n and base >= 2\");\n    }\n    std::vector<std::pair<long long, int>> factors;\n    long long remaining = base;\n    for (long long divisor = 2; divisor <= remaining / divisor; ++divisor) {\n        int exponent = 0;\n        while (remaining % divisor == 0) {\n            remaining /= divisor;\n            ++exponent;\n        }\n        if (exponent != 0) {\n            factors.emplace_back(divisor, exponent);\n        }\n    }\n    if (remaining > 1) {\n        factors.emplace_back(remaining, 1);\n    }\n    long long answer = n;\n    for (const auto& [prime, exponent] : factors) {\n        long long quotient = n;\n        long long valuation = 0;\n        while (quotient != 0) {\n            quotient /= prime;\n            valuation += quotient;\n        }\n        answer = std::min(answer, valuation / exponent);\n    }\n    return answer;\n}\n",
+      "codeExplanation": [
+        "Trial division factors base into prime/exponent pairs; divisor<=remaining/divisor avoids squaring overflow.",
+        "For each prime, repeated quotient/=prime computes its valuation in n!, including repeated prime factors.",
+        "A complete base factor needs exponent copies of that prime, so answer is the minimum valuation/exponent across factors. Fixed signed-64-bit nonnegative n bounds the totals."
+      ],
+      "trace": {
+        "input": "n=10,base=12",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Factor base",
+            "12=2^2*3",
+            "factors=[(2,2),(3,1)]"
+          ],
+          [
+            "Prime2",
+            "floor(10/2)+floor(10/4)+floor(10/8)=5+2+1",
+            "valuation8; available base factors8/2=4"
+          ],
+          [
+            "Prime3",
+            "floor(10/3)+floor(10/9)=3+1",
+            "available4/1=4; return minimum4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "Factor base; 12=2^2*3; factors=[(2,2),(3,1)].",
+        "Prime2; floor(10/2)+floor(10/4)+floor(10/8)=5+2+1; valuation8; available base factors8/2=4.",
+        "Prime3; floor(10/3)+floor(10/9)=3+1; available4/1=4; return minimum4."
+      ],
+      "complexityCpp": {
+        "time": "O(sqrt(b) + omega(b) log(n+1))",
+        "space": "O(omega(b))",
+        "notes": "b is base>=2, n>=0 and omega(b) number of distinct prime factors. Both are signed-64-bit; trial division uses division-safe bounds."
+      },
+      "cppNotes": "b is base>=2, n>=0 and omega(b) number of distinct prime factors. Both are signed-64-bit; trial division uses division-safe bounds."
+    },
+    {
+      "name": "Smallest factorial with at least z zeros",
+      "description": "Return the smallest n≥0 such that n! has at least z decimal trailing zeros. Uses original Solution.",
+      "intuition": "The count is monotone, so binary-search n in [0,5z], which always contains a sufficient endpoint.",
+      "time": "O(log(z+1)²) arithmetic operations",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef first_factorial_with_zeroes(zeroes: int) -> int:\n    \"\"\"Invert the monotone trailing-zero function by lower bound.\"\"\"\n    left, right = (0, 5 * zeroes)\n    counter = Solution()\n    while left < right:\n        middle = (left + right) // 2\n        if counter.trailingZeroes(middle) < zeroes:\n            left = middle + 1\n        else:\n            right = middle\n    return left\n",
+      "example": "At least six zeros first occurs at n=25.",
+      "codeCpp": "#include <stdexcept>\n\nlong long first_factorial_with_zeroes(int zeroes) {\n    if (zeroes < 0) {\n        throw std::invalid_argument(\"Zero count must be nonnegative\");\n    }\n    long long left = 0;\n    long long right = 5LL * zeroes;\n    auto count = [](long long value) {\n        long long total = 0;\n        while (value != 0) {\n            value /= 5;\n            total += value;\n        }\n        return total;\n    };\n    while (left < right) {\n        const long long middle = left + (right - left) / 2;\n        if (count(middle) < zeroes) {\n            left = middle + 1;\n        } else {\n            right = middle;\n        }\n    }\n    return left;\n}\n",
+      "codeExplanation": [
+        "count computes trailing zeros for a long long candidate, while [left,right]=[0,5*zeroes] brackets the first sufficient factorial.",
+        "The monotone predicate count(middle)<zeroes discards candidates with too few zeros; otherwise right retains middle as a possible first answer.",
+        "Using 5LL*zeroes widens before multiplication. Convergence returns the first n with at least the target, even when no factorial has exactly that many zeros."
+      ],
+      "trace": {
+        "input": "zeroes=6",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=30",
+            "middle15 has3 zeroes; then middle23 has4",
+            "left=24,right=30"
+          ],
+          [
+            "middle=27",
+            "count27=6; retain left side; middle25 also has6",
+            "left=24,right=25"
+          ],
+          [
+            "middle=24",
+            "count24=4<6",
+            "left=25; return25"
+          ]
+        ],
+        "output": "25"
+      },
+      "walkthrough": [
+        "left=0,right=30; middle15 has3 zeroes; then middle23 has4; left=24,right=30.",
+        "middle=27; count27=6; retain left side; middle25 also has6; left=24,right=25.",
+        "middle=24; count24=4<6; left=25; return25."
+      ],
+      "complexityCpp": {
+        "time": "O(log(z+1)²)",
+        "space": "O(1)",
+        "notes": "z is nonnegative int target zero count. Each binary-search predicate uses O(log(z+1)) divisions; 5LL*z gives a safe signed-64-bit bracket."
+      },
+      "cppNotes": "z is nonnegative int target zero count. Each binary-search predicate uses O(log(z+1)) divisions; 5LL*z gives a safe signed-64-bit bracket."
+    }
+  ],
+  "testNotes": "Checks values before five, at repeated-five factors, zero and 125; n<100 is compared with actual factorial decimal suffixes. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "Each decimal trailing zero consumes one factor two and one factor five; factorials contain enough twos, so only fives constrain the answer.",
+    "Repeated n/=5 counts multiples of5, then the extra factors contributed by multiples of25,125 and so on.",
+    "zeroes sums these quotients without constructing n!, and the loop terminates at zero; n=0 therefore returns zero naturally."
+  ],
+  "trace": {
+    "input": "n=25",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "n=25",
+        "Divide by5 and add quotient5",
+        "n=5,zeroes=5"
+      ],
+      [
+        "n=5",
+        "Divide by5 and add quotient1",
+        "n=1,zeroes=6"
+      ],
+      [
+        "n=1",
+        "Divide to0, add0 and stop",
+        "Return 6"
+      ]
+    ],
+    "output": "6"
+  },
+  "complexityCpp": {
+    "time": "O(log(n+1))",
+    "space": "O(1)",
+    "notes": "n is nonnegative int input. Repeated division by five counts prime factors without factorial construction."
+  },
+  "cppNotes": "n is nonnegative int input. Repeated division by five counts prime factors without factorial construction."
+}

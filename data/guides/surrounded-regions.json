@@ -1,0 +1,171 @@
+{
+  "slug": "surrounded-regions",
+  "pattern": "Boundary-connected complement",
+  "summary": "It is easier to preserve cells that can escape than to prove each interior region is trapped.",
+  "intuition": [
+    "Flooding from every O independently repeats searches for regions that share cells.",
+    "Any uncapturable O is connected to a boundary O. Mark that entire set once, then flip its complement."
+  ],
+  "approaches": [
+    {
+      "name": "Search escape from every cell",
+      "description": "For every O, independently traverse its component to check whether a boundary is reachable.",
+      "time": "O((rc)²)",
+      "space": "O(rc)"
+    },
+    {
+      "name": "Boundary multi-source flood",
+      "description": "Mark every boundary O as safe, flood inward through O neighbors, flip remaining O to X, and restore safe markers.",
+      "time": "O(rc)",
+      "space": "O(rc) worst-case worklist"
+    }
+  ],
+  "walkthrough": [
+    "In XXXX / XOOX / XXOX / XOXX, only the O at the left of the bottom boundary can escape.",
+    "The interior group of three O cells is unmarked and becomes X; restore the boundary O."
+  ],
+  "correctness": "A cell survives exactly when an O-only path reaches a boundary. Flooding from all boundary O cells discovers exactly that reachable set. Every unmarked O therefore belongs to a surrounded component and must be captured.",
+  "complexity": {
+    "time": "O(rc)",
+    "space": "O(rc) worst-case worklist",
+    "notes": "The board is modified in place. A temporary marker distinct from X/O encodes safety; no recursive flood can overflow the Python stack."
+  },
+  "pitfalls": [
+    "Boundary O cells must never be captured.",
+    "Use four-neighbor connectivity, not diagonals."
+  ],
+  "variations": [
+    {
+      "name": "Count captured cells without mutation",
+      "description": "Return the number of O cells that would be captured; preserve the original board. Uses original Solution.",
+      "intuition": "Apply the trusted in-place algorithm to a copy and count O-to-X changes.",
+      "time": "O(rc)",
+      "space": "O(rc)",
+      "code": "def captured_cell_count(board: list[list[str]]) -> int:\n    \"\"\"Return the number of O cells that would be captured; preserve the original board. Uses original Solution.\"\"\"\n    copied = [row.copy() for row in board]\n    Solution().solve(copied)\n    return sum((before == 'O' and after == 'X' for source, target in zip(board, copied) for before, after in zip(source, target)))\n",
+      "example": "A single interior O in a 3×3 X border gives 1.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nint captured_cell_count(const std::vector<std::vector<char>>& board) {\n    auto copied = board;\n    Solution().solve(copied);\n    int count = 0;\n    for (std::size_t row = 0; row < board.size(); ++row) {\n        for (std::size_t column = 0; column < board[row].size(); ++column)\n            count += board[row][column] == 'O' && copied[row][column] == 'X';\n    }\n    return count;\n}\n",
+      "cppNotes": "r,c are board dimensions. Copying the board and original solver worklist both use O(rc); comparing before/after costs O(rc) without mutating the source.",
+      "codeExplanation": [
+        "copied is an independent board so the original solve can mutate freely while the caller’s board remains intact.",
+        "Run solve on copied to apply the exact boundary-escape criterion, avoiding a second flood-fill implementation.",
+        "Count only source O positions that became X. Preexisting X positions never count, and escaped O positions remain O in both versions."
+      ],
+      "trace": {
+        "input": "board=[\"XXX\",\"XOX\",\"XXX\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "copy board",
+            "copied center isO; source remains unchanged"
+          ],
+          [
+            "solve(copied)",
+            "No boundary O; center becomesX"
+          ],
+          [
+            "compare source/copy centers",
+            "O->X contributes1; every other cell contributes0"
+          ]
+        ],
+        "output": "Return 1; source center remains O."
+      },
+      "walkthrough": [
+        "copy board: copied center isO; source remains unchanged",
+        "solve(copied): No boundary O; center becomesX",
+        "compare source/copy centers: O->X contributes1; every other cell contributes0",
+        "Return 1; source center remains O."
+      ],
+      "complexityCpp": {
+        "time": "O(rc)",
+        "space": "O(rc)",
+        "notes": "r,c are board dimensions. Copying the board and original solver worklist both use O(rc); comparing before/after costs O(rc) without mutating the source."
+      }
+    },
+    {
+      "name": "Number of enclave land cells",
+      "description": "For integer 0/1 land, return the count unable to reach a boundary; source grid is preserved. Uses original Solution.",
+      "intuition": "Translate land to O and reuse boundary-reachability capture, then count land positions changed to X.",
+      "time": "O(rc)",
+      "space": "O(rc)",
+      "code": "def enclave_land_count(grid: list[list[int]]) -> int:\n    \"\"\"For integer 0/1 land, return the count unable to reach a boundary; source grid is preserved. Uses original Solution.\"\"\"\n    board = [['O' if value else 'X' for value in row] for row in grid]\n    Solution().solve(board)\n    return sum((value == 1 and board[r][c] == 'X' for r, row in enumerate(grid) for c, value in enumerate(row)))\n",
+      "example": "[[0,0,0],[0,1,0],[0,0,0]] gives 1.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nint enclave_land_count(const std::vector<std::vector<int>>& grid) {\n    std::vector<std::vector<char>> board;\n    for (const auto& row : grid) {\n        board.emplace_back();\n        for (int value : row)\n            board.back().push_back(value ? 'O' : 'X');\n    }\n    Solution().solve(board);\n    int count = 0;\n    for (std::size_t row = 0; row < grid.size(); ++row) {\n        for (std::size_t column = 0; column < grid[row].size(); ++column)\n            count += grid[row][column] == 1 && board[row][column] == 'X';\n    }\n    return count;\n}\n",
+      "cppNotes": "r,c are grid dimensions. A separate char board and capture worklist use O(rc); original integer land is preserved and only captured source land is counted.",
+      "codeExplanation": [
+        "Build a separate char board where land1 becomes O and water0 becomes X. This translates enclave reachability directly into the original capture problem.",
+        "Run solve on that board. Interior land without a boundary path is converted to X; boundary-connected land is restored as O.",
+        "Count original1 positions whose translated output is X. Checking original land excludes all original water, even though those cells also appear as X."
+      ],
+      "trace": {
+        "input": "grid=[[0,0,0],[0,1,0],[0,0,0]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "translate input",
+            "board=[\"XXX\",\"XOX\",\"XXX\"]"
+          ],
+          [
+            "solve translated board",
+            "Isolated center O becomesX"
+          ],
+          [
+            "count original land positions",
+            "Center was1 and is nowX, adding1"
+          ]
+        ],
+        "output": "Return 1; the integer input grid is preserved."
+      },
+      "walkthrough": [
+        "translate input: board=[\"XXX\",\"XOX\",\"XXX\"]",
+        "solve translated board: Isolated center O becomesX",
+        "count original land positions: Center was1 and is nowX, adding1",
+        "Return 1; the integer input grid is preserved."
+      ],
+      "complexityCpp": {
+        "time": "O(rc)",
+        "space": "O(rc)",
+        "notes": "r,c are grid dimensions. A separate char board and capture worklist use O(rc); original integer land is preserved and only captured source land is counted."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "mark changes a boundary-connected O to # before adding it to pending. Seed every boundary position; repeat corners are harmless because marked cells are no longer O.",
+    "Flood only through four-neighbor O cells, proving every # has a path to the boundary. An interior O not reached by this flood has no such escape.",
+    "The final pass converts unreached O to X and restores # to O. The temporary marker encodes safety in place, while the explicit worklist handles long components without recursion."
+  ],
+  "trace": {
+    "input": "board=[\"XXXX\",\"XOOX\",\"XXOX\",\"XOXX\"]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "seed boundaries",
+        "Only O at(3,1) becomes#; pending=[(3,1)]"
+      ],
+      [
+        "flood(3,1)",
+        "Its neighbors are X or outside; no interior O reached"
+      ],
+      [
+        "final conversion",
+        "Interior(1,1),(1,2),(2,2) becomeX; # at(3,1) returnsO"
+      ]
+    ],
+    "output": "Final board=[\"XXXX\",\"XXXX\",\"XXXX\",\"XOXX\"]."
+  },
+  "complexityCpp": {
+    "time": "O(rc)",
+    "space": "O(rc) worst-case worklist",
+    "notes": "r,c are board dimensions. Boundary seeding, flood expansion, and final restoration each cost O(rc); pending can contain O(rc) coordinates. No extra visited board is required and no recursive flood can overflow."
+  },
+  "cppNotes": "r,c are board dimensions. Boundary seeding, flood expansion, and final restoration each cost O(rc); pending can contain O(rc) coordinates. No extra visited board is required and no recursive flood can overflow."
+}

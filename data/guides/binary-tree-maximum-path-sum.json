@@ -1,0 +1,180 @@
+{
+  "slug": "binary-tree-maximum-path-sum",
+  "pattern": "Postorder gain dynamic programming",
+  "summary": "A path can bend at one node, but only one branch can continue upward to its parent.",
+  "intuition": [
+    "For every potential endpoint pair, finding and summing its path repeats subtree work.",
+    "At a node, combine both positive child gains for a complete candidate; return only the larger one-sided gain to the parent."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate endpoints",
+      "description": "Build parent links; for every start node traverse the whole tree while summing each possible endpoint path.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Iterative postorder gains",
+      "description": "Process children before parents. Store each node’s best downward gain, clamp negative child gains to zero, and maximize node.val+left_gain+right_gain.",
+      "time": "O(n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For [-10,9,20,null,null,15,7], leaves 15 and 7 return gains 15 and 7.",
+    "At 20 the complete candidate is 42, but only gain 35 can pass upward; root cannot improve 42."
+  ],
+  "correctness": "Any simple path has a unique highest node. At that node its two arms are downward paths into distinct child subtrees, and negative arms can be omitted. The candidate therefore covers the best path with that highest node; maximizing all candidates covers every path.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is node count. The gain dictionary deliberately trades linear storage for iterative traversal safe on deep trees. Nonempty trees are required by the judge; this implementation rejects None."
+  },
+  "pitfalls": [
+    "Initialize the best value below all node values, not at zero.",
+    "Passing both child branches upward would create a three-way path."
+  ],
+  "variations": [
+    {
+      "name": "Maximum root-to-leaf sum",
+      "description": "Return the largest sum among paths that must start at root and end at a leaf; nonempty tree required. Uses original TreeNode.",
+      "intuition": "The root constraint removes the bend decision; carry sums and compare only leaves.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def maximum_root_leaf(root: TreeNode) -> int:\n    \"\"\"Return the largest sum among paths that must start at root and end at a leaf; nonempty tree required. Uses original TreeNode.\"\"\"\n    best = float('-inf')\n    pending = [(root, root.val)]\n    while pending:\n        node, total = pending.pop()\n        if node.left is None and node.right is None:\n            best = max(best, total)\n        for child in (node.left, node.right):\n            if child:\n                pending.append((child, total + child.val))\n    return int(best)\n",
+      "example": "[-1,-2,-3] gives -3 through the left leaf.",
+      "codeCpp": "#include <algorithm>\n#include <limits>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nlong long maximum_root_leaf(TreeNode* root) {\n    if (!root)\n        throw std::invalid_argument(\"nonempty tree required\");\n    long long best = std::numeric_limits<long long>::lowest();\n    std::vector<std::pair<TreeNode*, long long>> pending{{root, root->val}};\n    while (!pending.empty()) {\n        auto [node, total] = pending.back();\n        pending.pop_back();\n        if (!node->left && !node->right)\n            best = std::max(best, total);\n        if (node->left)\n            pending.emplace_back(node->left, total + node->left->val);\n        if (node->right)\n            pending.emplace_back(node->right, total + node->right->val);\n    }\n    return best;\n}\n",
+      "cppNotes": "n is node count and h height. Root-to-node sums use long long, assumed large enough for all valid input sums; nonempty input is required. Only leaf totals are eligible.",
+      "codeExplanation": [
+        "maximum_root_leaf requires a nonempty tree and initializes best below every possible valid total so negative paths remain eligible.",
+        "pending stores the full root-to-node sum. Unlike the original any-node path problem, this contract cannot discard a negative root prefix or restart at a descendant.",
+        "Only leaves update best; internal prefixes are not legal answers. Push children with total+child->val and take the greatest completed root-to-leaf total."
+      ],
+      "trace": {
+        "input": "tree=[-1,-2,-3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop root-1,total-1",
+            "Not a leaf; schedule left total-3 and right total-4"
+          ],
+          [
+            "pop leaf-3,total-4",
+            "best=-4"
+          ],
+          [
+            "pop leaf-2,total-3",
+            "best=-3; finish"
+          ]
+        ],
+        "output": "Return -3 from path -1->-2."
+      },
+      "walkthrough": [
+        "pop root-1,total-1: Not a leaf; schedule left total-3 and right total-4",
+        "pop leaf-3,total-4: best=-4",
+        "pop leaf-2,total-3: best=-3; finish",
+        "Return -3 from path -1->-2."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count and h height. Root-to-node sums use long long, assumed large enough for all valid input sums; nonempty input is required. Only leaf totals are eligible."
+      }
+    },
+    {
+      "name": "Maximum downward path sum",
+      "description": "Allow any starting node but require the path to move only toward descendants. Uses original TreeNode; nonempty required.",
+      "intuition": "At each node either extend the parent’s best ending path or start anew at this node.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def maximum_downward(root: TreeNode) -> int:\n    \"\"\"Allow any starting node but require the path to move only toward descendants. Uses original TreeNode; nonempty required.\"\"\"\n    best = float('-inf')\n    pending = [(root, 0)]\n    while pending:\n        node, parent_gain = pending.pop()\n        gain = node.val + max(0, parent_gain)\n        best = max(best, gain)\n        for child in (node.left, node.right):\n            if child:\n                pending.append((child, gain))\n    return int(best)\n",
+      "example": "[-10,9,20,null,null,15,7] gives 35 via 20→15.",
+      "codeCpp": "#include <algorithm>\n#include <limits>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nlong long maximum_downward(TreeNode* root) {\n    if (!root)\n        throw std::invalid_argument(\"nonempty tree required\");\n    long long best = std::numeric_limits<long long>::lowest();\n    std::vector<std::pair<TreeNode*, long long>> pending{{root, 0}};\n    while (!pending.empty()) {\n        auto [node, parent_gain] = pending.back();\n        pending.pop_back();\n        long long gain = node->val + std::max(0LL, parent_gain);\n        best = std::max(best, gain);\n        if (node->left)\n            pending.emplace_back(node->left, gain);\n        if (node->right)\n            pending.emplace_back(node->right, gain);\n    }\n    return best;\n}\n",
+      "cppNotes": "n is node count and h height. One long long best-ending-here value travels with each pending node. All sums must fit long long; no gain map or recursive postorder is used.",
+      "codeExplanation": [
+        "pending carries parent_gain, the best downward path sum ending at the parent. A downward path can start anywhere but must remain on one ancestor-to-descendant chain.",
+        "gain=node->val+max(0,parent_gain) either extends a useful prefix or starts fresh at this node. best considers the resulting path at every node rather than only leaves.",
+        "Send gain separately to both children; no update ever adds the two child branches together. This enforces the downward-only contract while supporting all-negative trees."
+      ],
+      "trace": {
+        "input": "tree=[-10,9,20,null,null,15,7]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "root-10",
+            "gain=-10; best=-10"
+          ],
+          [
+            "right20",
+            "Discard negative parent_gain; gain=20; best=20"
+          ],
+          [
+            "right7 then left15 below20",
+            "Gains27 then35; best=35"
+          ],
+          [
+            "left9 below-10",
+            "Start fresh at9; best stays35; finish"
+          ]
+        ],
+        "output": "Return 35 from downward path 20->15."
+      },
+      "walkthrough": [
+        "root-10: gain=-10; best=-10",
+        "right20: Discard negative parent_gain; gain=20; best=20",
+        "right7 then left15 below20: Gains27 then35; best=35",
+        "left9 below-10: Start fresh at9; best stays35; finish",
+        "Return 35 from downward path 20->15."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count and h height. One long long best-ending-here value travels with each pending node. All sums must fit long long; no gain map or recursive postorder is used."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random small trees are checked against exhaustive paths from every start; a 4,000-node chain checks depth safety. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "pending uses ready flags for iterative postorder so child gains exist before evaluating a parent. gains[nullptr]=0 represents an absent branch.",
+    "At a ready node, clamp each child gain to at least zero. best considers node->val+left+right, a finished path that can join both children through this highest node.",
+    "Store gains[node]=node->val+max(left,right) because a path extended by a parent cannot branch in both directions. best starts at the lowest long long value so an all-negative tree still returns its largest single node."
+  ],
+  "trace": {
+    "input": "tree=[-10,9,20,null,null,15,7]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "finish right-subtree leaves7,15",
+        "gains[7]=7, gains[15]=15; best=15"
+      ],
+      [
+        "finish node20",
+        "left=15,right=7; best=42; gains[20]=35"
+      ],
+      [
+        "finish leaf9",
+        "gains[9]=9; best remains42"
+      ],
+      [
+        "finish root-10",
+        "Candidate=-10+9+35=34; best stays42; gains[root]=25"
+      ]
+    ],
+    "output": "Return 42 from path 15->20->7."
+  },
+  "complexityCpp": {
+    "time": "O(n) expected",
+    "space": "O(n)",
+    "notes": "n is node count. gains stores one long long value per node in an unordered_map, so postorder evaluation is expected O(n) time and O(n) space; worst-case hashing can be worse. Official sums fit int, with wider intermediate arithmetic."
+  },
+  "cppNotes": "n is node count. gains stores one long long value per node in an unordered_map, so postorder evaluation is expected O(n) time and O(n) space; worst-case hashing can be worse. Official sums fit int, with wider intermediate arithmetic."
+}

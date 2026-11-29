@@ -1,0 +1,181 @@
+{
+  "slug": "search-a-2d-matrix",
+  "pattern": "Virtual flattened binary search",
+  "summary": "The row-separation guarantee makes a rectangular matrix one sorted array without physically flattening it.",
+  "intuition": [
+    "Each row is ascending and its first value exceeds the previous row’s last. Therefore row-major order is globally sorted.",
+    "A flattened index p corresponds to row p//C and column p%C; binary search can read that value directly."
+  ],
+  "approaches": [
+    {
+      "name": "Scan all cells",
+      "description": "Inspect each cell until target appears. This uses neither the within-row order nor the separation between rows.",
+      "time": "O(RC)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Binary search virtual indices",
+      "description": "Run lower-bound search on [0,R·C), translating each middle index to row and column. Check equality at the final boundary.",
+      "time": "O(log(RC))",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "In [[1,3,5],[7,9,11]], flattened index 3 is matrix[1][0]=7.",
+    "Searching for 9 narrows among six virtual positions and finishes at index 4, which maps to (1,1)."
+  ],
+  "correctness": "The virtual row-major sequence is sorted by the two ordering guarantees. Ordinary lower-bound binary search therefore returns the first virtual position at least target, and the coordinate conversion reads exactly that position without changing its order.",
+  "complexity": {
+    "time": "O(log(RC))",
+    "space": "O(1)",
+    "notes": "R,C are matrix dimensions. The implementation handles an empty matrix defensively and performs no flattening or slicing."
+  },
+  "pitfalls": [
+    "This algorithm is invalid if rows and columns are sorted but adjacent rows overlap in value.",
+    "Use the column count for divmod, not the row count."
+  ],
+  "variations": [
+    {
+      "name": "Rows and columns sorted only",
+      "description": "Search a rectangular matrix with ascending rows and columns, without the row-separation guarantee.",
+      "intuition": "At the top-right corner, discard a column if too large or a row if too small; each move removes impossible cells.",
+      "time": "O(R+C)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef search_row_column_sorted(matrix: list[list[int]], target: int) -> bool:\n    \"\"\"Walk the monotone boundary from the top-right corner.\"\"\"\n    if not matrix or not matrix[0]:\n        return False\n    row, col = (0, len(matrix[0]) - 1)\n    while row < len(matrix) and col >= 0:\n        value = matrix[row][col]\n        if value == target:\n            return True\n        if value > target:\n            col -= 1\n        else:\n            row += 1\n    return False\n",
+      "example": "[[1,4],[2,5]], target 2 is found despite overlapping row ranges.",
+      "codeCpp": "#include <vector>\n\nbool search_row_column_sorted(const std::vector<std::vector<int>>& matrix, int target) {\n    if (matrix.empty() || matrix[0].empty())\n        return false;\n    int row = 0, col = static_cast<int>(matrix[0].size()) - 1;\n    while (row < static_cast<int>(matrix.size()) && col >= 0) {\n        const int value = matrix[row][col];\n        if (value == target)\n            return true;\n        if (value > target)\n            --col;\n        else\n            ++row;\n    }\n    return false;\n}\n",
+      "cppNotes": "R,C are matrix dimensions. Each staircase step removes one row or column.",
+      "codeExplanation": [
+        "Without row separation, flattening is invalid. Starting at the top-right corner retains a sorted candidate rectangle.",
+        "If value>target, every lower entry in that column is also too large, so --col removes the column.",
+        "If value<target, every entry to its left in that row is too small, so ++row removes the row. Equality returns true and crossing a boundary proves absence."
+      ],
+      "trace": {
+        "input": "matrix=[[1,4],[2,5]],target=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "row=0,col=1,value=4",
+            "4>2, discard rightmost column",
+            "col=0"
+          ],
+          [
+            "row=0,col=0,value=1",
+            "1<2, discard top row",
+            "row=1"
+          ],
+          [
+            "row=1,col=0,value=2",
+            "Equal to target",
+            "Return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "row=0,col=1,value=4; 4>2, discard rightmost column; col=0.",
+        "row=0,col=0,value=1; 1<2, discard top row; row=1.",
+        "row=1,col=0,value=2; Equal to target; Return true."
+      ],
+      "complexityCpp": {
+        "time": "O(R+C)",
+        "space": "O(1)",
+        "notes": "R,C are matrix dimensions. Each staircase step removes one row or column."
+      }
+    },
+    {
+      "name": "Count values below a threshold",
+      "description": "Count cells strictly smaller than target in a globally row-major sorted matrix, allowing duplicates.",
+      "intuition": "The virtual lower bound is also the number of earlier cells.",
+      "time": "O(log(RC))",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef count_matrix_less(matrix: list[list[int]], target: int) -> int:\n    \"\"\"Return the lower-bound index as a count.\"\"\"\n    if not matrix or not matrix[0]:\n        return 0\n    cols = len(matrix[0])\n    left, right = (0, len(matrix) * cols)\n    while left < right:\n        middle = (left + right) // 2\n        if matrix[middle // cols][middle % cols] < target:\n            left = middle + 1\n        else:\n            right = middle\n    return left\n",
+      "example": "[[1,2],[2,5]], threshold 3 gives 3.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t count_matrix_less(const std::vector<std::vector<int>>& matrix, int target) {\n    if (matrix.empty() || matrix[0].empty())\n        return 0;\n    const auto cols = matrix[0].size();\n    std::size_t left = 0, right = matrix.size() * cols;\n    while (left < right) {\n        const auto middle = left + (right - left) / 2;\n        if (matrix[middle / cols][middle % cols] < target)\n            left = middle + 1;\n        else\n            right = middle;\n    }\n    return left;\n}\n",
+      "cppNotes": "R,C are globally row-major sorted matrix dimensions. Lower-bound index equals the count; size_t stores index counts.",
+      "codeExplanation": [
+        "count_matrix_less performs lower-bound search over virtual row-major indices; no matrix entries are copied.",
+        "Values smaller than target move left beyond middle; equal or larger values move right to middle.",
+        "At convergence left is the number of positions preceding the first qualifying value, exactly the count of strictly smaller cells, including duplicates individually."
+      ],
+      "trace": {
+        "input": "matrix=[[1,2],[2,5]],target=3",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=4",
+            "middle=2 maps to value2<3",
+            "left=3"
+          ],
+          [
+            "left=3,right=4",
+            "middle=3 maps to value5>=3",
+            "right=3"
+          ],
+          [
+            "left=right=3",
+            "Exactly indices 0,1,2 are smaller",
+            "Return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "left=0,right=4; middle=2 maps to value2<3; left=3.",
+        "left=3,right=4; middle=3 maps to value5>=3; right=3.",
+        "left=right=3; Exactly indices 0,1,2 are smaller; Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(log(RC+1))",
+        "space": "O(1)",
+        "notes": "R,C are globally row-major sorted matrix dimensions. Lower-bound index equals the count; size_t stores index counts."
+      }
+    }
+  ],
+  "testNotes": "Checks present, absent, singleton and empty matrices; variants cover overlapping row ranges and threshold counts. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "R,C are matrix dimensions. Virtual index arithmetic avoids flattening; empty inputs return false.",
+  "codeExplanation": [
+    "The row-separation guarantee makes the matrix globally sorted in row-major order; cols maps virtual index middle to middle/cols and middle%cols.",
+    "The lower-bound loop halves [left,right) without allocating a flattened matrix.",
+    "After convergence, left<total guards the mapped lookup, and equality distinguishes a present target from a mere insertion position."
+  ],
+  "trace": {
+    "input": "matrix=[[1,3,5],[7,9,11]],target=9",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=6",
+        "middle=3 maps to (1,0), value7<9",
+        "left=4"
+      ],
+      [
+        "left=4,right=6",
+        "middle=5 maps to value11>=9",
+        "right=5"
+      ],
+      [
+        "left=4,right=5",
+        "middle=4 maps to value9; right=4",
+        "left=4<6 and matrix[1][1]==9; true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(log(RC+1))",
+    "space": "O(1)",
+    "notes": "R,C are matrix dimensions. Virtual index arithmetic avoids flattening; empty inputs return false."
+  }
+}

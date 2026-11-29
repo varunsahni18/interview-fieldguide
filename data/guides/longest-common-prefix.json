@@ -1,0 +1,181 @@
+{
+  "slug": "longest-common-prefix",
+  "pattern": "Vertical character comparison",
+  "summary": "A common prefix ends at the first missing or mismatched column.",
+  "intuition": [
+    "The answer cannot be longer than the shortest string. A character position belongs to the prefix only if every string contains the same character there.",
+    "Scan columns left to right. The first mismatch proves no longer prefix is possible, allowing immediate return without repeatedly constructing shrinking prefix strings."
+  ],
+  "approaches": [
+    {
+      "name": "Try decreasing prefixes",
+      "description": "Take the first string as a candidate, repeatedly shorten it, and test startswith on every string until all match. Repeated tests may compare long prefixes again.",
+      "time": "O(k·L²) worst-case bound",
+      "space": "O(L) temporary strings"
+    },
+    {
+      "name": "Vertical scan",
+      "description": "At each character position of the first string, check that all other strings contain the same character. Return the prefix slice only once.",
+      "time": "O(k·L)",
+      "space": "O(p) returned prefix; O(1) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For [\"flower\",\"flow\",\"flight\"], columns 0 and 1 agree on f,l.",
+    "At column 2, flower has o while flight has i, so return \"fl\"."
+  ],
+  "correctness": "All columns before the current index have been checked in every string and agree, so they form a common prefix. If a string ends or differs at the current column, no common prefix can include that position. Returning the verified earlier columns is therefore both valid and maximal.",
+  "complexity": {
+    "time": "O(k·L)",
+    "space": "O(p) output; O(1) auxiliary",
+    "notes": "k is string count, L is the shortest string length (plus one boundary column), and p is returned prefix length. Reading the first string is safe after the explicit empty-list guard."
+  },
+  "pitfalls": [
+    "A single empty string forces an empty prefix.",
+    "Repeated slicing while shortening can turn a simple scan into quadratic string copying."
+  ],
+  "variations": [
+    {
+      "name": "Longest common suffix",
+      "description": "Given strings, return their longest shared suffix. Empty input returns an empty string.",
+      "intuition": "Compare characters from the ends instead of the starts. The same first-mismatch argument proves maximality.",
+      "time": "O(k·L)",
+      "space": "O(p) output",
+      "code": "def longest_common_suffix(strings: list[str]) -> str:\n    \"\"\"Return the shared suffix without reversing the input strings.\"\"\"\n    if not strings:\n        return ''\n    limit = min(map(len, strings))\n    length = 0\n    while length < limit:\n        character = strings[0][-length - 1]\n        if any((text[-length - 1] != character for text in strings)):\n            break\n        length += 1\n    return strings[0][-length:] if length else ''\n",
+      "example": "[\"walking\",\"talking\",\"king\"] gives \"king\".",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <string>\n#include <vector>\n\nstd::string longest_common_suffix(const std::vector<std::string>& strings) {\n    if (strings.empty())\n        return {};\n    std::size_t limit = strings[0].size();\n    for (const auto& text : strings)\n        limit = std::min(limit, text.size());\n    std::size_t length = 0;\n    while (length < limit) {\n        char character = strings[0][strings[0].size() - 1 - length];\n        bool matches = true;\n        for (const auto& text : strings)\n            if (text[text.size() - 1 - length] != character) {\n                matches = false;\n                break;\n            }\n        if (!matches)\n            break;\n        ++length;\n    }\n    return strings[0].substr(strings[0].size() - length);\n}\n",
+      "codeExplanation": [
+        "limit is the shortest input length, which bounds every safe backward access. Empty input returns immediately.",
+        "length counts confirmed suffix characters. Compare each next character at text.size()-1-length against the first string’s corresponding character.",
+        "Stop at a mismatch or limit and take one suffix substring. Matching backward makes differing word lengths irrelevant without reversing copies."
+      ],
+      "trace": {
+        "input": "strings=[\"walking\",\"talking\",\"king\"]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "length=0,then 1",
+            "All end in g, then n",
+            "length=2; suffix=\"ng\""
+          ],
+          [
+            "length=2,then 3",
+            "All share i, then k",
+            "length=4; suffix=\"king\""
+          ],
+          [
+            "length==limit=4",
+            "Shortest string exhausted",
+            "return \"king\""
+          ]
+        ],
+        "output": "king"
+      },
+      "walkthrough": [
+        "length=0,then 1. All end in g, then n length=2; suffix=\"ng\"",
+        "length=2,then 3. All share i, then k length=4; suffix=\"king\"",
+        "length==limit=4. Shortest string exhausted return \"king\""
+      ],
+      "complexityCpp": {
+        "time": "O(k(L+1))",
+        "space": "O(p) output; O(1) other auxiliary",
+        "notes": "k is string count, L shortest length and p returned suffix length. No reversed input copies are made."
+      },
+      "cppNotes": "k is string count, L shortest length and p returned suffix length. No reversed input copies are made."
+    },
+    {
+      "name": "Incrementally add strings",
+      "description": "Maintain the common prefix as strings arrive. get_prefix returns None before any input, otherwise the current prefix.",
+      "intuition": "Adding a string can only shrink the answer. Compare it with the retained prefix and discard everything after their first mismatch.",
+      "time": "O(sum of compared lengths) over additions",
+      "space": "O(p) retained prefix; transient O(p) slice",
+      "code": "class PrefixAccumulator:\n    \"\"\"Maintain a common prefix of an append-only stream of strings.\"\"\"\n\n    def __init__(self) -> None:\n        self._prefix: str | None = None\n\n    def add(self, text: str) -> None:\n        if self._prefix is None:\n            self._prefix = text\n            return\n        index = 0\n        while index < min(len(self._prefix), len(text)) and self._prefix[index] == text[index]:\n            index += 1\n        self._prefix = self._prefix[:index]\n\n    def get_prefix(self) -> str | None:\n        return self._prefix\n",
+      "example": "Adding flower, flow, flight yields prefixes flower, flow, fl.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <optional>\n#include <string>\n\nclass PrefixAccumulator {\n    std::optional<std::string> prefix_;\n\n  public:\n    void add(const std::string& text) {\n        if (!prefix_) {\n            prefix_ = text;\n            return;\n        }\n        std::size_t index = 0;\n        while (index < std::min(prefix_->size(), text.size()) && (*prefix_)[index] == text[index])\n            ++index;\n        prefix_->resize(index);\n    }\n    const std::optional<std::string>& get_prefix() const {\n        return prefix_;\n    }\n};\n",
+      "codeExplanation": [
+        "prefix_ is optional: nullopt distinguishes no inputs from a known empty common prefix.",
+        "The first add copies text into prefix_. Each later add compares only up to min(prefix_.size(),text.size()), then resize removes the mismatching suffix.",
+        "Adding a string can only shorten the common prefix, so discarded characters never need reconsideration. get_prefix returns a const reference to the stored optional."
+      ],
+      "trace": {
+        "input": "add(\"flower\"), add(\"flow\"), add(\"flight\")",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "prefix_ absent",
+            "First add initializes it",
+            "prefix_=\"flower\""
+          ],
+          [
+            "add flow",
+            "Four characters match; new text ends",
+            "prefix_=\"flow\""
+          ],
+          [
+            "add flight",
+            "f,l match; o differs from i",
+            "prefix_=\"fl\"; get_prefix returns it"
+          ]
+        ],
+        "output": "fl"
+      },
+      "walkthrough": [
+        "prefix_ absent. First add initializes it prefix_=\"flower\"",
+        "add flow. Four characters match; new text ends prefix_=\"flow\"",
+        "add flight. f,l match; o differs from i prefix_=\"fl\"; get_prefix returns it"
+      ],
+      "complexityCpp": {
+        "time": "O(sum of compared lengths plus initial copy)",
+        "space": "O(M) retained capacity",
+        "notes": "M is length of the first string. std::string::resize shrinking need not release capacity, so retained allocation can exceed current prefix length. get_prefix returns a const reference in O(1)."
+      },
+      "cppNotes": "M is length of the first string. std::string::resize shrinking need not release capacity, so retained allocation can exceed current prefix length. get_prefix returns a const reference in O(1)."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "An empty strs returns an empty prefix. Otherwise strs[0] is the reference, bounding how far any common prefix can extend.",
+    "For each index, compare that character across all other words. The length guard precedes indexing a shorter word.",
+    "The first mismatch proves no longer common prefix is possible, so return substr(0,index). If no mismatch occurs, the entire first string is shared."
+  ],
+  "trace": {
+    "input": "strs=[\"flower\",\"flow\",\"flight\"]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0",
+        "All words contain f",
+        "shared prefix=\"f\""
+      ],
+      [
+        "index=1",
+        "All words contain l",
+        "shared prefix=\"fl\""
+      ],
+      [
+        "index=2",
+        "flight has i while first has o",
+        "return \"fl\""
+      ]
+    ],
+    "output": "fl"
+  },
+  "complexityCpp": {
+    "time": "O(k(L+1))",
+    "space": "O(p) output; O(1) other auxiliary",
+    "notes": "k is number of strings, L their shortest length, p returned prefix length. The extra boundary column accounts for exhaustion; substr copies the final p characters once."
+  },
+  "cppNotes": "k is number of strings, L their shortest length, p returned prefix length. The extra boundary column accounts for exhaustion; substr copies the final p characters once."
+}

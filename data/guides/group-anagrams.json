@@ -1,0 +1,187 @@
+{
+  "slug": "group-anagrams",
+  "pattern": "Canonical multiset keys",
+  "summary": "Use a frequency signature as the dictionary key for an anagram class.",
+  "intuition": [
+    "Pairwise comparison asks the same membership question repeatedly. Every anagram of a word has an identical frequency vector, which can name the entire class.",
+    "Build a 26-count tuple for each lowercase word and append the original word to that key’s group. Keep original strings as values, since the key is only a classification device."
+  ],
+  "approaches": [
+    {
+      "name": "Compare with existing groups",
+      "description": "For each word, compare its character counts with a representative from every existing group. The number of groups can grow to n.",
+      "time": "O(n²·(L+26))",
+      "space": "O(S+n) including groups"
+    },
+    {
+      "name": "Sorted-string keys",
+      "description": "Use the sorted letters of each word as its key. This supports a broad alphabet but sorts each word separately.",
+      "time": "O(sum ℓᵢ log ℓᵢ)",
+      "space": "O(S+n)"
+    },
+    {
+      "name": "Count-tuple keys",
+      "description": "Use the fixed lowercase alphabet to form a 26-integer immutable signature in linear character work.",
+      "time": "O(S+26n) expected",
+      "space": "O(S+26n) including output references and keys"
+    }
+  ],
+  "walkthrough": [
+    "For [eat,tea,tan,ate,nat,bat], eat and tea produce identical a/e/t frequency signatures and join one group.",
+    "ate joins them, tan and nat share another signature, and bat remains separate."
+  ],
+  "correctness": "Two lowercase strings share a 26-count signature exactly when every character multiplicity agrees, which is exactly the anagram relation. Dictionary grouping places all words with one signature together and words with different signatures apart. Each input is appended once, so multiplicity and input order within its group are preserved.",
+  "complexity": {
+    "time": "O(S+26n) expected",
+    "space": "O(S+26n) including keys and output references",
+    "notes": "n is word count, S is total character count, and ℓᵢ is word i’s length. Original strings are referenced rather than copied; the fixed factor 26 is normally written as O(S+n)."
+  },
+  "pitfalls": [
+    "The key must include counts, not just distinct letters.",
+    "Do not discard duplicate input words; each occurrence belongs in the output."
+  ],
+  "variations": [
+    {
+      "name": "Group cyclically shifted strings",
+      "description": "Group lowercase words when one can be obtained from another by shifting every letter by the same amount modulo 26. Empty words group together.",
+      "intuition": "Normalize each character relative to the first character modulo 26. The resulting tuple is invariant under a uniform cyclic shift and retains word length.",
+      "time": "O(S+n) expected",
+      "space": "O(S+n)",
+      "code": "def group_shifted(words: list[str]) -> list[list[str]]:\n    \"\"\"Group words modulo one shared alphabet rotation per word.\"\"\"\n    groups: dict[tuple[int, ...], list[str]] = {}\n    for word in words:\n        key = tuple(((ord(character) - ord(word[0])) % 26 for character in word)) if word else ()\n        groups.setdefault(key, []).append(word)\n    return list(groups.values())\n",
+      "example": "abc,bcd,xyz group together; az and ba form another group.",
+      "codeCpp": "#include <cstddef>\n#include <map>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::vector<std::vector<std::string>> group_shifted(const std::vector<std::string>& words) {\n    std::map<std::vector<int>, std::size_t> group_indices;\n    std::vector<std::vector<std::string>> groups;\n    for (const auto& word : words) {\n        std::vector<int> key;\n        for (char character : word)\n            key.push_back((character - word.front() + 26) % 26);\n        auto [position, inserted] = group_indices.emplace(std::move(key), groups.size());\n        if (inserted)\n            groups.push_back({});\n        groups[position->second].push_back(word);\n    }\n    return groups;\n}\n",
+      "codeExplanation": [
+        "key records each letter’s distance modulo 26 from word.front(). A shared cyclic alphabet shift cancels from all these relative differences.",
+        "Word length is retained by key length, and empty words produce an empty key without accessing front because the character loop never runs.",
+        "group_indices maps equal relative signatures to one output slot. Original spellings and their input order are preserved within each group."
+      ],
+      "trace": {
+        "input": "words=[\"abc\",\"bcd\",\"xyz\",\"az\",\"ba\",\"\"]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "abc,bcd,xyz",
+            "Each has relative key [0,1,2]",
+            "groups=[[\"abc\",\"bcd\",\"xyz\"]]"
+          ],
+          [
+            "az,ba",
+            "Both have key [0,25] after modulo wrap",
+            "Add group [\"az\",\"ba\"]"
+          ],
+          [
+            "empty string",
+            "No characters: empty key forms its own group",
+            "groups=[[\"abc\",\"bcd\",\"xyz\"],[\"az\",\"ba\"],[\"\"]]"
+          ]
+        ],
+        "output": "[[\"abc\",\"bcd\",\"xyz\"],[\"az\",\"ba\"],[\"\"]]"
+      },
+      "walkthrough": [
+        "abc,bcd,xyz. Each has relative key [0,1,2] groups=[[\"abc\",\"bcd\",\"xyz\"]]",
+        "az,ba. Both have key [0,25] after modulo wrap Add group [\"az\",\"ba\"]",
+        "empty string. No characters: empty key forms its own group groups=[[\"abc\",\"bcd\",\"xyz\"],[\"az\",\"ba\"],[\"\"]]"
+      ],
+      "complexityCpp": {
+        "time": "O(S log(k+1)+k)",
+        "space": "O(S+k)",
+        "notes": "k is word count and S total characters. Ordered vector signatures can cost a full word per comparison; results own copied original strings."
+      },
+      "cppNotes": "k is word count and S total characters. Ordered vector signatures can cost a full word per comparison; results own copied original strings."
+    },
+    {
+      "name": "Group ASCII phrase anagrams",
+      "description": "Group ASCII phrases after folding A..Z to a..z and removing ASCII whitespace (space, tab, newline, carriage return, vertical tab and form feed). Punctuation remains significant. Preserve original spellings and input order within each group; reject non-ASCII input.",
+      "intuition": "Build a fixed-alphabet count signature after discarding exactly the allowed separators and folding uppercase letters. Equal signatures capture the same phrase multiset while retaining original phrase spellings in the output.",
+      "time": "O(S+n) expected",
+      "space": "O(S+n)",
+      "code": "from collections import Counter\n\ndef group_phrase_anagrams(phrases: list[str]) -> list[list[str]]:\n    \"\"\"Group ASCII phrases, ignoring letter case and ASCII whitespace.\"\"\"\n    groups = {}\n    for phrase in phrases:\n        if not phrase.isascii():\n            raise ValueError('ASCII input required')\n        counts = Counter(character for character in phrase.lower()\n                         if character not in ' \\t\\n\\r\\v\\f')\n        key = tuple(sorted(counts.items()))\n        groups.setdefault(key, []).append(phrase)\n    return list(groups.values())\n",
+      "example": "Dormitory and Dirty room group together. Tea! and !eat form another group, while tea is separate because punctuation remains significant.",
+      "codeCpp": "#include <array>\n#include <cstddef>\n#include <map>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nstd::vector<std::vector<std::string>>\ngroup_phrase_anagrams(const std::vector<std::string>& phrases) {\n    std::map<std::array<std::size_t, 128>, std::size_t> group_indices;\n    std::vector<std::vector<std::string>> groups;\n    for (const auto& phrase : phrases) {\n        std::array<std::size_t, 128> counts{};\n        for (unsigned char character : phrase) {\n            if (character >= 128)\n                throw std::invalid_argument(\"ASCII input required\");\n            if (character == ' ' || (character >= '\\t' && character <= '\\r'))\n                continue;\n            if (character >= 'A' && character <= 'Z')\n                character = static_cast<unsigned char>(character - 'A' + 'a');\n            ++counts[character];\n        }\n        auto [position, inserted] = group_indices.emplace(counts, groups.size());\n        if (inserted)\n            groups.push_back({});\n        groups[position->second].push_back(phrase);\n    }\n    return groups;\n}\n",
+      "codeExplanation": [
+        "For each ASCII phrase, counts ignores space and the five control whitespace bytes tab through carriage return, and folds A..Z to lowercase.",
+        "Punctuation remains in the 128-entry frequency signature. Any non-ASCII byte raises invalid_argument so the simplified contract is explicit.",
+        "group_indices associates equal signatures with one groups slot. Append the original phrase, preserving its case, spacing and input order in the result."
+      ],
+      "trace": {
+        "input": "phrases=[\"Dormitory\",\"Dirty room\",\"Tea!\",\"!eat\",\"tea\"]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Dormitory,Dirty room",
+            "Fold case and discard space; both count d,i,m,o,o,r,r,t,y",
+            "groups=[[\"Dormitory\",\"Dirty room\"]]"
+          ],
+          [
+            "Tea!,!eat",
+            "Both signatures include ! and letters a,e,t",
+            "Add group [\"Tea!\",\"!eat\"]"
+          ],
+          [
+            "tea",
+            "No punctuation, so differs from prior ! signature",
+            "Add group [\"tea\"]; finish"
+          ]
+        ],
+        "output": "[[\"Dormitory\",\"Dirty room\"],[\"Tea!\",\"!eat\"],[\"tea\"]]"
+      },
+      "walkthrough": [
+        "Dormitory,Dirty room. Fold case and discard space; both count d,i,m,o,o,r,r,t,y groups=[[\"Dormitory\",\"Dirty room\"]]",
+        "Tea!,!eat. Both signatures include ! and letters a,e,t Add group [\"Tea!\",\"!eat\"]",
+        "tea. No punctuation, so differs from prior ! signature Add group [\"tea\"]; finish"
+      ],
+      "complexityCpp": {
+        "time": "O(S+k log(k+1))",
+        "space": "O(S+128k)",
+        "notes": "k is phrase count and S total ASCII characters. Ordered keys contain 128 counters; output copies original phrases and keeps whitespace/punctuation spelling."
+      },
+      "cppNotes": "k is phrase count and S total ASCII characters. Ordered keys contain 128 counters; output copies original phrases and keeps whitespace/punctuation spelling."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "Each lowercase word becomes a 26-count array, a complete anagram signature. Equal signatures mean equal multiplicities.",
+    "group_indices maps each signature to an index in groups. emplace reports whether a new output group must be created.",
+    "Append the original word at that group index. Processing the input once preserves within-group order and creates groups in first-seen order; ordered map lookup adds a logarithmic group factor."
+  ],
+  "trace": {
+    "input": "strs=[\"eat\",\"tea\",\"tan\",\"ate\",\"nat\",\"bat\"]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "eat, then tea",
+        "Both counts have one a,e,t",
+        "groups=[[\"eat\",\"tea\"]]"
+      ],
+      [
+        "tan, then ate",
+        "tan starts a group; ate joins the first",
+        "groups=[[\"eat\",\"tea\",\"ate\"],[\"tan\"]]"
+      ],
+      [
+        "nat, then bat",
+        "nat joins tan; bat starts its own group",
+        "groups=[[\"eat\",\"tea\",\"ate\"],[\"tan\",\"nat\"],[\"bat\"]]"
+      ]
+    ],
+    "output": "[[\"eat\",\"tea\",\"ate\"],[\"tan\",\"nat\"],[\"bat\"]]"
+  },
+  "complexityCpp": {
+    "time": "O(S+k log(k+1))",
+    "space": "O(S+26k)",
+    "notes": "k is word count and S total characters. Ordered map keys compare 26 counters per lookup; result copies strings. This differs from Python’s expected hashing and reference-only output."
+  },
+  "cppNotes": "k is word count and S total characters. Ordered map keys compare 26 counters per lookup; result copies strings. This differs from Python’s expected hashing and reference-only output."
+}

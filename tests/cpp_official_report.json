@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "problemCount": 107,
+  "exampleCount": 270,
+  "sourceDigest": "09211e3dd4c67eba4896acb38812ac61cf82e8d17a0241f0d6dfd869eaee8f0f",
+  "compiler": "/usr/bin/clang++",
+  "warnings": [],
+  "scope": "Public value-based API examples. Node/design APIs are checked by the dedicated batch harnesses."
+}

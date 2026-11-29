@@ -1,0 +1,181 @@
+{
+  "slug": "game-of-life",
+  "pattern": "Two-bit synchronous updates",
+  "summary": "Store old and next states in different bits until every cell has been evaluated.",
+  "intuition": [
+    "All cells must update simultaneously. If a cell is overwritten with only its new state, later neighbors may read the wrong generation.",
+    "Keep the old state in bit 0 and encode the next state in bit 1. Neighbor counts use only bit 0; after the full pass, shift every cell right to commit the next generation."
+  ],
+  "approaches": [
+    {
+      "name": "Copy the board",
+      "description": "Read neighbors from a copied old generation and write new states into the original.",
+      "time": "O(RC)",
+      "space": "O(RC)"
+    },
+    {
+      "name": "Two-bit encoding",
+      "description": "Preserve the old low bit while storing the next high bit in the same integer. A second pass discards old bits.",
+      "time": "O(RC)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "A vertical blinker [[0,1,0],[0,1,0],[0,1,0]] has a center live cell with two live neighbors, so its next bit is 1.",
+    "The side cells of the middle row each have three neighbors and become live. Commit all bits together to obtain a horizontal blinker."
+  ],
+  "correctness": "Before and throughout the first pass, every low bit remains the original generation, so every neighbor count is computed from the same snapshot. The high bit is set exactly when the Life survival/birth rule requires it. The final right shift exposes only those independently computed next bits; thus the result equals a synchronous update.",
+  "complexity": {
+    "time": "O(RC)",
+    "space": "O(1)",
+    "notes": "R and C are board dimensions. Each cell reads at most eight neighbors in the finite rectangle; cells outside it are dead."
+  },
+  "pitfalls": [
+    "Mask neighbor values with &1 after some cells have received high bits.",
+    "Three neighbors causes birth or survival; two neighbors preserves only an already-live cell."
+  ],
+  "variations": [
+    {
+      "name": "Infinite sparse Life board",
+      "description": "Represent live cells as a finite set of integer coordinate pairs on an infinite plane; return the live set after one generation.",
+      "intuition": "Only neighbors of live cells can become live. Count contributions from the eight neighbors of each live cell, then apply survival/birth rules to those candidates.",
+      "time": "O(L) expected",
+      "space": "O(L)",
+      "code": "from collections import Counter\n\ndef sparse_life(live: set[tuple[int, int]]) -> set[tuple[int, int]]:\n    \"\"\"Advance an infinite plane with finitely many live cells.\"\"\"\n    counts: Counter[tuple[int, int]] = Counter()\n    for row, column in live:\n        for dr in (-1, 0, 1):\n            for dc in (-1, 0, 1):\n                if dr != 0 or dc != 0:\n                    counts[row + dr, column + dc] += 1\n    return {cell for cell, count in counts.items() if count == 3 or (count == 2 and cell in live)}\n",
+      "example": "{(-1,0),(0,0),(1,0)} becomes {(0,-1),(0,0),(0,1)}; L is live-cell count.",
+      "codeCpp": "#include <limits>\n#include <map>\n#include <set>\n#include <stdexcept>\n#include <utility>\n\nstd::set<std::pair<long long, long long>>\nsparse_life(const std::set<std::pair<long long, long long>>& live) {\n    std::map<std::pair<long long, long long>, int> counts;\n    for (auto [row, column] : live) {\n        if (row == std::numeric_limits<long long>::min() ||\n            row == std::numeric_limits<long long>::max() ||\n            column == std::numeric_limits<long long>::min() ||\n            column == std::numeric_limits<long long>::max())\n            throw std::overflow_error(\"neighbor coordinate exceeds long long\");\n        for (int dr = -1; dr <= 1; ++dr)\n            for (int dc = -1; dc <= 1; ++dc)\n                if (dr != 0 || dc != 0)\n                    ++counts[{row + dr, column + dc}];\n    }\n    std::set<std::pair<long long, long long>> following;\n    for (const auto& [cell, count] : counts)\n        if (count == 3 || (count == 2 && live.count(cell)))\n            following.insert(cell);\n    return following;\n}\n",
+      "codeExplanation": [
+        "live stores only occupied coordinates on an infinite board. Each live cell contributes one neighbor count to its eight surrounding coordinates in counts.",
+        "Any next live cell must be adjacent to a current live cell. Keep a counted cell for count==3, or count==2 when it was already in live.",
+        "An isolated current cell is absent from counts and correctly disappears. Ordered map/set containers give deterministic keys with logarithmic operations; checked coordinate edges prevent signed overflow."
+      ],
+      "trace": {
+        "input": "live={(-1,0),(0,0),(1,0)}",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "accumulate neighbor counts",
+            "Each live cell contributes to eight coordinates",
+            "counts[(0,-1)]=3,counts[(0,0)]=2,counts[(0,1)]=3"
+          ],
+          [
+            "evaluate these three cells",
+            "Outer two are born; center survives",
+            "following={(0,-1),(0,0),(0,1)}"
+          ],
+          [
+            "evaluate remaining candidates",
+            "All have too few neighbors to be born or survive",
+            "return following"
+          ]
+        ],
+        "output": "{(0,-1),(0,0),(0,1)}"
+      },
+      "walkthrough": [
+        "accumulate neighbor counts. Each live cell contributes to eight coordinates counts[(0,-1)]=3,counts[(0,0)]=2,counts[(0,1)]=3",
+        "evaluate these three cells. Outer two are born; center survives following={(0,-1),(0,0),(0,1)}",
+        "evaluate remaining candidates. All have too few neighbors to be born or survive return following"
+      ],
+      "complexityCpp": {
+        "time": "O(L log(L+1))",
+        "space": "O(L)",
+        "notes": "L is current live-cell count. Ordered map/set operations cost O(log L), with at most 8L candidates. Coordinates use long long and reject extreme values whose neighbors would overflow."
+      },
+      "cppNotes": "L is current live-cell count. Ordered map/set operations cost O(log L), with at most 8L candidates. Coordinates use long long and reject extreme values whose neighbors would overflow."
+    },
+    {
+      "name": "Toroidal wraparound board",
+      "description": "Return one Life generation on a rectangular torus with at least three rows and columns, so the eight neighbor positions are distinct. Preserve input.",
+      "intuition": "Replace out-of-bounds rejection with modular row and column coordinates. A separate result makes simultaneous semantics explicit.",
+      "time": "O(RC)",
+      "space": "O(RC) output",
+      "code": "def toroidal_life(board: list[list[int]]) -> list[list[int]]:\n    \"\"\"Advance Life with both axes wrapping and dimensions at least three.\"\"\"\n    if len(board) < 3 or any((len(row) != len(board[0]) for row in board)) or len(board[0]) < 3:\n        raise ValueError('a rectangle of at least three rows and columns is required')\n    rows, columns = (len(board), len(board[0]))\n    result = [[0] * columns for _ in range(rows)]\n    for row in range(rows):\n        for column in range(columns):\n            count = sum((board[(row + dr) % rows][(column + dc) % columns] for dr in (-1, 0, 1) for dc in (-1, 0, 1) if dr != 0 or dc != 0))\n            result[row][column] = int(count == 3 or (count == 2 and board[row][column] == 1))\n    return result\n",
+      "example": "Three corner live cells in a 3×3 torus cause every cell to have two or three live neighbors, producing an all-live board.",
+      "codeCpp": "#include <stdexcept>\n#include <vector>\n\nstd::vector<std::vector<int>> toroidal_life(const std::vector<std::vector<int>>& board) {\n    if (board.size() < 3 || board.front().size() < 3)\n        throw std::invalid_argument(\"torus dimensions must be at least three\");\n    const int rows = static_cast<int>(board.size()),\n              columns = static_cast<int>(board.front().size());\n    std::vector<std::vector<int>> following(rows, std::vector<int>(columns));\n    for (int row = 0; row < rows; ++row)\n        for (int column = 0; column < columns; ++column) {\n            int neighbors = 0;\n            for (int dr = -1; dr <= 1; ++dr)\n                for (int dc = -1; dc <= 1; ++dc)\n                    if (dr != 0 || dc != 0)\n                        neighbors +=\n                            board[(row + dr + rows) % rows][(column + dc + columns) % columns];\n            following[row][column] = neighbors == 3 || (board[row][column] == 1 && neighbors == 2);\n        }\n    return following;\n}\n",
+      "codeExplanation": [
+        "Require at least three rows and columns, ensuring eight distinct wrapped neighbors. following is separate storage, preserving the old board throughout.",
+        "For every neighbor displacement, modulo-wrap row+dr and column+dc using a positive offset before %.",
+        "Apply ordinary Life birth/survival rules to those wrapped counts. Unlike the finite-board original, edge cells see neighbors across the opposite boundary."
+      ],
+      "trace": {
+        "input": "board=[[1,0,1],[0,0,0],[1,0,0]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "cell (0,0), originally live",
+            "On a 3×3 torus its eight neighbors are every other cell; two are live",
+            "following[0][0]=1"
+          ],
+          [
+            "cell (0,1), originally dead",
+            "It sees all three live cells",
+            "following[0][1]=1"
+          ],
+          [
+            "remaining seven cells",
+            "Each live cell sees two; each dead cell sees three",
+            "following is all ones; input unchanged"
+          ]
+        ],
+        "output": "[[1,1,1],[1,1,1],[1,1,1]]"
+      },
+      "walkthrough": [
+        "cell (0,0), originally live. On a 3×3 torus its eight neighbors are every other cell; two are live following[0][0]=1",
+        "cell (0,1), originally dead. It sees all three live cells following[0][1]=1",
+        "remaining seven cells. Each live cell sees two; each dead cell sees three following is all ones; input unchanged"
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(RC) output; O(1) other auxiliary",
+        "notes": "R,C>=3 are torus dimensions. Each cell reads eight wrapped neighbors from the preserved input."
+      },
+      "cppNotes": "R,C>=3 are torus dimensions. Each cell reads eight wrapped neighbors from the preserved input."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "Each board entry keeps its original state in bit 0 and stores next state in bit 1. All neighbor reads mask with &1, even after earlier cells have been updated.",
+    "Count in-bounds neighbors excluding dr==0&&dc==0. Set bit 1 for exactly three neighbors, or for an originally live cell with exactly two.",
+    "After every next state is encoded, shift all entries right once. This commits one simultaneous generation using constant extra space."
+  ],
+  "trace": {
+    "input": "board=[[0,1,0],[0,1,0],[0,1,0]]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "process row 0",
+        "Top live cell has one neighbor and dies; adjacent dead cells have two",
+        "encoded row 0=[0,1,0]"
+      ],
+      [
+        "process row 1",
+        "Left/right dead cells have three neighbors; middle live cell has two",
+        "encoded row 1=[2,3,2]"
+      ],
+      [
+        "process row 2, then shift",
+        "Bottom live cell dies; shift strips all old bits",
+        "board=[[0,0,0],[1,1,1],[0,0,0]]"
+      ]
+    ],
+    "output": "[[0,0,0],[1,1,1],[0,0,0]]"
+  },
+  "complexityCpp": {
+    "time": "O(RC)",
+    "space": "O(1)",
+    "notes": "R,C are dimensions. Old/new generations occupy two bits of each original int cell, then one commit pass shifts them."
+  },
+  "cppNotes": "R,C are dimensions. Old/new generations occupy two bits of each original int cell, then one commit pass shifts them."
+}

@@ -1,0 +1,176 @@
+{
+  "slug": "path-sum",
+  "pattern": "Root-to-leaf accumulated state",
+  "summary": "A matching subtotal only counts when its node is a leaf.",
+  "intuition": [
+    "Enumerating and copying all root-to-leaf paths stores much more than a sum query needs.",
+    "Carry the running sum or remaining target alongside each pending node."
+  ],
+  "approaches": [
+    {
+      "name": "Materialize paths",
+      "description": "Generate each root-to-leaf value list and sum it, repeatedly copying shared prefixes.",
+      "time": "O(n²) worst case",
+      "space": "O(n²) stored path values"
+    },
+    {
+      "name": "Iterative sum DFS",
+      "description": "Carry the subtotal to each node and return true only for a leaf whose subtotal equals the target.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "For [5,4,8,11,null,13,4,7,2,null,null,null,1] and 22, the prefix 5+4+11 is 20.",
+    "Its leaf child 2 yields 22, so return true; the internal prefix alone would not suffice."
+  ],
+  "correctness": "Each stack entry holds the exact root-to-that-node sum by construction. Every root-to-leaf path is represented by its leaf, so checking equality exactly at leaves accepts exactly the requested paths.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count, h tree height. Negative values prevent pruning solely because a subtotal exceeds the target."
+  },
+  "pitfalls": [
+    "The empty tree has no root-to-leaf path, even for target zero.",
+    "An internal node whose sum matches is not a valid endpoint."
+  ],
+  "variations": [
+    {
+      "name": "Return all matching root-to-leaf paths",
+      "description": "Return value lists for all matching paths. Uses original TreeNode.",
+      "intuition": "Path copying is now output-related; retain it deliberately while accumulating sums.",
+      "time": "O(nh) worst case",
+      "space": "O(nh) worst-case paths and output",
+      "code": "def matching_paths(root: TreeNode | None, target: int) -> list[list[int]]:\n    \"\"\"Return value lists for all matching paths. Uses original TreeNode.\"\"\"\n    result = []\n    pending = [(root, root.val, [root.val])] if root else []\n    while pending:\n        node, total, path = pending.pop()\n        if node.left is None and node.right is None and (total == target):\n            result.append(path)\n        for child in (node.right, node.left):\n            if child:\n                pending.append((child, total + child.val, path + [child.val]))\n    return result\n",
+      "example": "[1,2,3], target=3 gives [[1,2]].",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nstd::vector<std::vector<int>> matching_paths(TreeNode* root, long long target) {\n    struct State {\n        TreeNode* node;\n        long long total;\n        std::vector<int> path;\n    };\n    std::vector<State> pending;\n    if (root)\n        pending.push_back({root, root->val, {root->val}});\n    std::vector<std::vector<int>> result;\n    while (!pending.empty()) {\n        auto state = std::move(pending.back());\n        pending.pop_back();\n        auto node = state.node;\n        if (!node->left && !node->right && state.total == target)\n            result.push_back(state.path);\n        for (auto child : {node->right, node->left}) {\n            if (child) {\n                auto path = state.path;\n                path.push_back(child->val);\n                pending.push_back({child, state.total + child->val, std::move(path)});\n            }\n        }\n    }\n    return result;\n}\n",
+      "cppNotes": "n is node count, h height. Each child copies its root-path vector, costing O(h) per edge. At most O(h) pending sibling paths each of length O(h) coexist. Matching output vectors have their actual total path length.",
+      "codeExplanation": [
+        "State stores node, total, and the exact root-to-node path vector. Copying a parent path for each child keeps pending sibling states independent.",
+        "Only a leaf with state.total==target appends its path to result. Internal matching prefixes are not complete answers.",
+        "Children are considered right then left so LIFO processing yields left-first output. The explicit path copies make the worst-case time and storage larger than the existence-only original; result retains all matching paths."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3], target=3",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initial State(root1,total1,path[1])",
+            "Pop it; schedule right[1,3] then left[1,2]"
+          ],
+          [
+            "pop leaf2,total3",
+            "Append [1,2] to result"
+          ],
+          [
+            "pop leaf3,total4",
+            "Do not append; worklist empties"
+          ]
+        ],
+        "output": "Return [[1,2]]."
+      },
+      "walkthrough": [
+        "initial State(root1,total1,path[1]): Pop it; schedule right[1,3] then left[1,2]",
+        "pop leaf2,total3: Append [1,2] to result",
+        "pop leaf3,total4: Do not append; worklist empties",
+        "Return [[1,2]]."
+      ],
+      "complexityCpp": {
+        "time": "O(nh + output length)",
+        "space": "O(h^2 + output length)",
+        "notes": "n is node count, h height. Each child copies its root-path vector, costing O(h) per edge. At most O(h) pending sibling paths each of length O(h) coexist. Matching output vectors have their actual total path length."
+      }
+    },
+    {
+      "name": "Count downward paths from any start",
+      "description": "Count ancestor-to-descendant paths summing to target, allowing any start and end. Uses original TreeNode.",
+      "intuition": "A prefix sum ending here needs an ancestor prefix equal to current-target; enter/exit events maintain only the current ancestor chain.",
+      "time": "O(n) expected",
+      "space": "O(h)",
+      "code": "def count_downward_paths(root: TreeNode | None, target: int) -> int:\n    \"\"\"Count ancestor-to-descendant paths summing to target, allowing any start and end. Uses original TreeNode.\"\"\"\n    counts = {0: 1}\n    answer = 0\n    pending = [(root, 0, False)] if root else []\n    while pending:\n        node, total, exiting = pending.pop()\n        if exiting:\n            counts[total] -= 1\n            if counts[total] == 0:\n                del counts[total]\n            continue\n        total += node.val\n        answer += counts.get(total - target, 0)\n        counts[total] = counts.get(total, 0) + 1\n        pending.append((node, total, True))\n        for child in (node.right, node.left):\n            if child:\n                pending.append((child, total, False))\n    return answer\n",
+      "example": "[1,1,1], target=1 has three single-node paths.",
+      "codeCpp": "#include <unordered_map>\n#include <vector>\n\nlong long count_downward_paths(TreeNode* root, long long target) {\n    struct State {\n        TreeNode* node;\n        long long total;\n        bool exiting;\n    };\n    std::unordered_map<long long, long long> counts{{0, 1}};\n    std::vector<State> pending;\n    if (root)\n        pending.push_back({root, 0, false});\n    long long answer = 0;\n    while (!pending.empty()) {\n        auto state = pending.back();\n        pending.pop_back();\n        if (state.exiting) {\n            auto found = counts.find(state.total);\n            if (--found->second == 0)\n                counts.erase(found);\n            continue;\n        }\n        long long total = state.total + state.node->val;\n        auto found = counts.find(total - target);\n        if (found != counts.end())\n            answer += found->second;\n        ++counts[total];\n        pending.push_back({state.node, total, true});\n        for (auto child : {state.node->right, state.node->left})\n            if (child)\n                pending.push_back({child, total, false});\n    }\n    return answer;\n}\n",
+      "cppNotes": "n is node count,h height. Active prefix multiplicities and enter/exit stack use O(h), with expected O(1) unordered_map operations. Path sums and result counts must fit long long.",
+      "codeExplanation": [
+        "counts maps active ancestor-prefix sums to their multiplicities, seeded with zero once for paths beginning at root. For entering node, total-target identifies every prefix that would leave a target-sum downward suffix.",
+        "Query counts before adding the current total so zero-length paths are never counted. Then increment counts[total] and schedule an exiting event plus the children.",
+        "The exiting event decrements or erases that prefix after the whole subtree is processed. This prevents paths from combining nodes in different sibling branches, while allowing repeated equal prefix sums on one ancestor chain."
+      ],
+      "trace": {
+        "input": "tree=[1,1,1], target=1",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "enter root1",
+            "total=1; counts[0]=1 adds1; counts becomes{0:1,1:1}"
+          ],
+          [
+            "enter left child1",
+            "total=2; counts[1]=1 adds1; answer=2; child exit removes prefix2"
+          ],
+          [
+            "enter right child1",
+            "total=2; active counts[1]=1 adds1; answer=3; exit removes2"
+          ],
+          [
+            "exit root",
+            "Remove prefix1; counts returns to{0:1}"
+          ]
+        ],
+        "output": "Return 3, one one-node path at each node."
+      },
+      "walkthrough": [
+        "enter root1: total=1; counts[0]=1 adds1; counts becomes{0:1,1:1}",
+        "enter left child1: total=2; counts[1]=1 adds1; answer=2; child exit removes prefix2",
+        "enter right child1: total=2; active counts[1]=1 adds1; answer=3; exit removes2",
+        "exit root: Remove prefix1; counts returns to{0:1}",
+        "Return 3, one one-node path at each node."
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(h)",
+        "notes": "n is node count,h height. Active prefix multiplicities and enter/exit stack use O(h), with expected O(1) unordered_map operations. Path sums and result counts must fit long long."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "pending pairs each node with the sum along its unique root-to-node path. Root is enqueued only when present; the empty tree cannot supply a root-to-leaf path.",
+    "A match requires both no children and total==target. Checking an internal prefix alone would accept paths that do not reach a leaf.",
+    "Propagate total+child->val for existing children. Never prune just because a subtotal exceeds target, since later negative values may lower it."
+  ],
+  "trace": {
+    "input": "tree=[1,2,3], target=3",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop root1,total1",
+        "Not a leaf; push(2,3) then(3,4)"
+      ],
+      [
+        "pop leaf3,total4",
+        "Leaf sum differs from3; continue"
+      ],
+      [
+        "pop leaf2,total3",
+        "Both leaf and sum checks pass; return"
+      ]
+    ],
+    "output": "Return true via path [1,2]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h tree height. Each pending pair carries one long long path sum; no path vector is copied. Negative values are allowed, so subtotal-based pruning is unsafe."
+  },
+  "cppNotes": "n is node count and h tree height. Each pending pair carries one long long path sum; no path vector is copied. Negative values are allowed, so subtotal-based pruning is unsafe."
+}

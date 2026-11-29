@@ -1,0 +1,181 @@
+{
+  "slug": "construct-binary-tree-from-preorder-and-inorder-traversal",
+  "pattern": "Traversal-boundary stack",
+  "summary": "Preorder discovers roots; inorder tells when their left subtrees have finished.",
+  "intuition": [
+    "Finding each root with list.index and slicing subarrays repeats scans and copies on skewed trees.",
+    "A stack retains unfinished ancestors; matching its top to the next inorder value closes that ancestor’s left side."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive slicing",
+      "description": "Take preorder’s first value as root, find it in inorder, slice both traversals into left/right pieces, and recurse.",
+      "time": "O(n²)",
+      "space": "O(n²) copied slices worst case"
+    },
+    {
+      "name": "Indexed traversal ranges",
+      "description": "Map each value to its inorder index, then recursively reconstruct using traversal index ranges instead of repeated searches and slices. Each node is handled once, removing quadratic rescanning/copying; the index map still uses O(n), and a skewed tree can exhaust the call stack. The final stack method removes that map and recursion.",
+      "time": "O(n) expected",
+      "space": "O(n) index map plus O(h) recursion and O(n) output"
+    },
+    {
+      "name": "Iterative ancestor stack",
+      "description": "Create nodes in preorder. Attach as left child until stack top matches inorder; pop all completed ancestors, then attach the new node as the last popped ancestor’s right child.",
+      "time": "O(n)",
+      "space": "O(h) auxiliary plus O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "pre=[3,9,20,15,7], in=[9,3,15,20,7]: attach 9 as 3.left.",
+    "The inorder cursor closes 9 then 3, so 20 is 3.right; similarly attach 15 left and 7 right of 20."
+  ],
+  "correctness": "The stack is the chain of discovered ancestors whose inorder visit is unfinished. A nonmatching top still awaits a left descendant; matching tops can be closed in inorder order, after which the next preorder node begins the right subtree of the last closed ancestor.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h) auxiliary plus O(n) output",
+    "notes": "Traversals contain the same n distinct values and describe a valid tree. Each node is pushed and popped once; no recursion or slicing is used."
+  },
+  "pitfalls": [
+    "Distinct values are necessary for unique reconstruction.",
+    "After multiple pops, attach the right child to the last popped node."
+  ],
+  "variations": [
+    {
+      "name": "Recover postorder without recursion",
+      "description": "Return postorder from valid distinct preorder/inorder traversals. Uses original Solution and TreeNode.",
+      "intuition": "Build once, then use a visited flag to emit children before parents.",
+      "time": "O(n)",
+      "space": "O(n) including output",
+      "code": "def recovered_postorder(preorder: list[int], inorder: list[int]) -> list[int]:\n    \"\"\"Return postorder from valid distinct preorder/inorder traversals. Uses original Solution and TreeNode.\"\"\"\n    root = Solution().buildTree(preorder, inorder)\n    result = []\n    pending = [(root, False)] if root else []\n    while pending:\n        node, ready = pending.pop()\n        if ready:\n            result.append(node.val)\n        else:\n            pending.append((node, True))\n            if node.right:\n                pending.append((node.right, False))\n            if node.left:\n                pending.append((node.left, False))\n    return result\n",
+      "example": "pre=[1,2,3], in=[2,1,3] gives post=[2,3,1].",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nstd::vector<int> recovered_postorder(std::vector<int> preorder, std::vector<int> inorder) {\n    auto root = Solution().buildTree(preorder, inorder);\n    std::vector<int> result;\n    std::vector<std::pair<TreeNode*, bool>> pending;\n    if (root)\n        pending.emplace_back(root, false);\n    while (!pending.empty()) {\n        auto [node, ready] = pending.back();\n        pending.pop_back();\n        if (ready) {\n            result.push_back(node->val);\n            delete node;\n        } else {\n            pending.emplace_back(node, true);\n            if (node->right)\n                pending.emplace_back(node->right, false);\n            if (node->left)\n                pending.emplace_back(node->left, false);\n        }\n    }\n    return result;\n}\n",
+      "cppNotes": "n is traversal length. By-value input vectors, reconstructed tree, postorder worklist and result are all at most linear. Temporary tree nodes are deleted after their children are processed.",
+      "codeExplanation": [
+        "First call the original buildTree on the local traversal vectors; this creates a temporary tree that this helper owns.",
+        "The explicit (node,ready) worklist schedules a ready visit only after both children. A ready node appends val, producing left-right-root order instead of preorder.",
+        "After reading a ready node, delete it: its children have already been processed. Thus the helper returns only a value vector and does not leak the temporary reconstruction."
+      ],
+      "trace": {
+        "input": "preorder=[1,2,3], inorder=[2,1,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "buildTree",
+            "root1 with children2,3"
+          ],
+          [
+            "postorder left leaf2 then right leaf3",
+            "result=[2,3]; both temporary leaves deleted"
+          ],
+          [
+            "ready root1",
+            "Append1, delete root; no pending work"
+          ]
+        ],
+        "output": "Return [2,3,1]."
+      },
+      "walkthrough": [
+        "buildTree: root1 with children2,3",
+        "postorder left leaf2 then right leaf3: result=[2,3]; both temporary leaves deleted",
+        "ready root1: Append1, delete root; no pending work",
+        "Return [2,3,1]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is traversal length. By-value input vectors, reconstructed tree, postorder worklist and result are all at most linear. Temporary tree nodes are deleted after their children are processed."
+      }
+    },
+    {
+      "name": "Serialize shape with null markers",
+      "description": "Return a preorder sequence including None child markers for the reconstructed tree. Uses original Solution.",
+      "intuition": "Explicit missing children preserve shape even when values alone cannot.",
+      "time": "O(n)",
+      "space": "O(n) output",
+      "code": "def reconstruction_signature(preorder: list[int], inorder: list[int]) -> list[int | None]:\n    \"\"\"Return a preorder sequence including None child markers for the reconstructed tree. Uses original Solution.\"\"\"\n    result = []\n    pending = [Solution().buildTree(preorder, inorder)]\n    while pending:\n        node = pending.pop()\n        if node is None:\n            result.append(None)\n        else:\n            result.append(node.val)\n            pending.extend([node.right, node.left])\n    return result\n",
+      "example": "pre=[1,2], in=[2,1] gives [1,2,None,None,None].",
+      "codeCpp": "#include <optional>\n#include <vector>\n\nstd::vector<std::optional<int>> reconstruction_signature(std::vector<int> preorder,\n                                                         std::vector<int> inorder) {\n    auto root = Solution().buildTree(preorder, inorder);\n    std::vector<std::optional<int>> result;\n    std::vector<TreeNode*> pending{root};\n    while (!pending.empty()) {\n        auto node = pending.back();\n        pending.pop_back();\n        if (!node)\n            result.push_back(std::nullopt);\n        else {\n            result.push_back(node->val);\n            pending.push_back(node->right);\n            pending.push_back(node->left);\n            delete node;\n        }\n    }\n    return result;\n}\n",
+      "cppNotes": "n nodes produce 2n+1 preorder value/null entries. Local traversal vectors and the reconstructed tree are O(n); temporary nodes are deleted after saving child pointers.",
+      "codeExplanation": [
+        "reconstruction_signature builds the original tree, then uses a node stack that includes null pointers rather than filtering them out.",
+        "A real node appends its value and pushes right before left, giving preorder. A null pointer appends nullopt, preserving where a child is missing.",
+        "Delete each real temporary node after saving its child pointers in pending. Explicit null markers make different tree shapes distinguishable even when their preorder values agree."
+      ],
+      "trace": {
+        "input": "preorder=[1,2], inorder=[2,1]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop root1",
+            "result=[1]; push right=null then left2; delete root1"
+          ],
+          [
+            "pop2 then its null children",
+            "result=[1,2,null,null]; delete2"
+          ],
+          [
+            "pop saved root-right null",
+            "result=[1,2,null,null,null]; finish"
+          ]
+        ],
+        "output": "Return [1,2,null,null,null]."
+      },
+      "walkthrough": [
+        "pop root1: result=[1]; push right=null then left2; delete root1",
+        "pop2 then its null children: result=[1,2,null,null]; delete2",
+        "pop saved root-right null: result=[1,2,null,null,null]; finish",
+        "Return [1,2,null,null,null]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n nodes produce 2n+1 preorder value/null entries. Local traversal vectors and the reconstructed tree are O(n); temporary nodes are deleted after saving child pointers."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random distinct-value tree shapes round-trip through both reconstruction algorithms, plus a 4,000-node chain. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer. C++ boundary checks additionally include a 10,000-node/cell/course chain to exercise iterative depth safety.",
+  "codeExplanation": [
+    "Create root from preorder.front(). ancestors holds the path of nodes whose inorder visit has not yet been consumed, and inorder_index points at the next inorder value.",
+    "If ancestors.back()->val differs from inorder[inorder_index], the new preorder node belongs as that parent’s left child. Otherwise pop matching ancestors and consume their inorder positions until the nearest unfinished ancestor is found.",
+    "Attach the new node as the last popped parent’s right child and push it. Each node is created, pushed and popped at most once, giving iterative linear construction without a value-position hash table."
+  ],
+  "trace": {
+    "input": "preorder=[3,9,20,15,7], inorder=[9,3,15,20,7]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "root=3; next preorder9",
+        "3!=inorder[0]=9; attach3.left=9; ancestors=[3,9]"
+      ],
+      [
+        "next preorder20",
+        "Pop9 then3 while matching inorder; inorder_index=2; attach3.right=20"
+      ],
+      [
+        "next preorder15",
+        "20!=inorder[2]=15; attach20.left=15"
+      ],
+      [
+        "next preorder7",
+        "Pop15 then20; attach20.right=7; finish"
+      ]
+    ],
+    "output": "Return tree [3,9,20,null,null,15,7], with caller-owned allocated nodes."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h) auxiliary plus O(n) output",
+    "notes": "n distinct traversal values describe one valid tree; h is its height. ancestors is O(h), while n newly allocated output nodes belong to the caller. Inputs are read without slicing or hash indexing."
+  },
+  "cppNotes": "n distinct traversal values describe one valid tree; h is its height. ancestors is O(h), while n newly allocated output nodes belong to the caller. Inputs are read without slicing or hash indexing."
+}

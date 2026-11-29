@@ -1,0 +1,181 @@
+{
+  "slug": "maximum-sum-circular-subarray",
+  "pattern": "Complementary Kadane scans",
+  "summary": "A wrapping maximum is the total sum minus a non-wrapping minimum, except when that would select the empty array.",
+  "intuition": [
+    "A circular subarray either does not cross the boundary or is the complement of one middle interval.",
+    "Compute maximum and minimum nonempty subarray sums together; reject the empty complement when every element is negative."
+  ],
+  "approaches": [
+    {
+      "name": "Try every circular interval",
+      "description": "Choose each start and extend for lengths 1..n, reading indices modulo n and keeping a running sum.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Maximum versus complement of minimum",
+      "description": "In one pass track total, maximum-ending, minimum-ending and their global extrema. Compare maximum with total-minimum unless maximum is negative.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [5,-3,5], ordinary Kadane gives 7 and the minimum interval is [-3].",
+    "Total is 7, so its complement has sum 10, representing the suffix 5 followed by prefix 5."
+  ],
+  "correctness": "Every legal interval is either ordinary or wrapping. Ordinary Kadane finds the best first kind. Removing the minimum ordinary middle interval maximizes the wrapping complement. If all values are negative, the minimum can cover the full array and its complement is empty, so the nonempty ordinary maximum must be returned.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is input length. Each value is inspected once and only scalar states are stored. The original bounded integer constraints support the usual unit-cost arithmetic model."
+  },
+  "pitfalls": [
+    "total-minimum equals zero on an all-negative array and must not defeat its largest negative element.",
+    "Circular means at most n elements; duplicating the array without a length restriction can reuse elements."
+  ],
+  "variations": [
+    {
+      "name": "Minimum circular interval",
+      "description": "Return the smallest nonempty circular subarray sum. Uses the original Solution class.",
+      "intuition": "Negate each value, solve the maximum problem, then negate the result; nonempty and length constraints are preserved.",
+      "time": "O(n)",
+      "space": "O(n) negated copy",
+      "code": "from __future__ import annotations\n\ndef minimum_circular(nums: list[int]) -> int:\n    \"\"\"Use sign duality to find the minimum interval.\"\"\"\n    return -Solution().maxSubarraySumCircular([-value for value in nums])\n",
+      "example": "[-5,3,-5] gives -10 across the boundary.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nlong long minimum_circular(const std::vector<int>& nums) {\n    long long max_ending = nums.front(), min_ending = nums.front(), maximum = nums.front(),\n              minimum = nums.front(), total = nums.front();\n    for (std::size_t index = 1; index < nums.size(); ++index) {\n        const long long value = nums[index];\n        max_ending = std::max(value, max_ending + value);\n        min_ending = std::min(value, min_ending + value);\n        maximum = std::max(maximum, max_ending);\n        minimum = std::min(minimum, min_ending);\n        total += value;\n    }\n    return minimum > 0 ? minimum : std::min(minimum, total - maximum);\n}\n",
+      "cppNotes": "n is nonempty array length. C++ directly computes maximum and minimum sums, avoiding the Python negated-vector copy; signed-64-bit sum contract.",
+      "codeExplanation": [
+        "minimum_circular directly tracks both minimum and maximum ending sums, avoiding the Python variant’s negated array.",
+        "The best wrapping minimum is total-maximum, complementing the largest ordinary segment.",
+        "If minimum>0, all values are positive and removing the whole array would falsely give zero; return the ordinary minimum instead."
+      ],
+      "trace": {
+        "input": "nums=[-5,3,-5]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize -5",
+            "maximum=minimum=total=-5",
+            "max_ending=min_ending=-5"
+          ],
+          [
+            "value=3",
+            "max_ending=3,min_ending=-2,total=-2",
+            "maximum=3,minimum=-5"
+          ],
+          [
+            "value=-5",
+            "min_ending=-7,total=-7; total-maximum=-10",
+            "Return min(-7,-10)=-10"
+          ]
+        ],
+        "output": "-10"
+      },
+      "walkthrough": [
+        "Initialize -5; maximum=minimum=total=-5; max_ending=min_ending=-5.",
+        "value=3; max_ending=3,min_ending=-2,total=-2; maximum=3,minimum=-5.",
+        "value=-5; min_ending=-7,total=-7; total-maximum=-10; Return min(-7,-10)=-10."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is nonempty array length. C++ directly computes maximum and minimum sums, avoiding the Python negated-vector copy; signed-64-bit sum contract."
+      }
+    },
+    {
+      "name": "Exactly k circular elements",
+      "description": "Return the maximum circular sum among intervals of exactly k elements, 1≤k≤n.",
+      "intuition": "The length is fixed, so use a rolling sum over n possible starts rather than Kadane’s variable-length recurrence.",
+      "time": "O(n+k), hence O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef fixed_circular_sum(nums: list[int], k: int) -> int:\n    \"\"\"Slide a fixed-length window across all circular starts.\"\"\"\n    size = len(nums)\n    running = sum((nums[index] for index in range(k)))\n    best = running\n    for start in range(1, size):\n        running += nums[(start + k - 1) % size] - nums[start - 1]\n        best = max(best, running)\n    return best\n",
+      "example": "[5,-3,5], k=2 gives 10.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <numeric>\n#include <stdexcept>\n#include <vector>\n\nlong long fixed_circular_sum(const std::vector<int>& nums, std::size_t k) {\n    if (k == 0 || k > nums.size())\n        throw std::invalid_argument(\"Expected 1 <= k <= n\");\n    long long running =\n                  std::accumulate(nums.begin(), nums.begin() + static_cast<std::ptrdiff_t>(k), 0LL),\n              best = running;\n    for (std::size_t start = 1; start < nums.size(); ++start) {\n        running += static_cast<long long>(nums[(start + k - 1) % nums.size()]) - nums[start - 1];\n        best = std::max(best, running);\n    }\n    return best;\n}\n",
+      "cppNotes": "n is array length and 1<=k<=n window length; initial sum and n-1 sliding updates. Sums fit signed 64 bits.",
+      "codeExplanation": [
+        "The first k values initialize running and best. The k-range guard ensures every window is nonempty and uses at most one circuit.",
+        "For each later start, subtract nums[start-1] and add nums[(start+k-1)%n], retaining exactly k cyclic entries.",
+        "All n start positions are visited once, and best records their largest running sum without copying a doubled array."
+      ],
+      "trace": {
+        "input": "nums=[5,-3,5],k=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "start=0",
+            "Initialize 5+(-3)",
+            "running=2,best=2"
+          ],
+          [
+            "start=1",
+            "Remove 5; add nums[2]=5",
+            "running=2,best=2"
+          ],
+          [
+            "start=2",
+            "Remove -3; add nums[0]=5",
+            "running=10,best=10; return"
+          ]
+        ],
+        "output": "10"
+      },
+      "walkthrough": [
+        "start=0; Initialize 5+(-3); running=2,best=2.",
+        "start=1; Remove 5; add nums[2]=5; running=2,best=2.",
+        "start=2; Remove -3; add nums[0]=5; running=10,best=10; return."
+      ],
+      "complexityCpp": {
+        "time": "O(n+k), hence O(n)",
+        "space": "O(1)",
+        "notes": "n is array length and 1<=k<=n window length; initial sum and n-1 sliding updates. Sums fit signed 64 bits."
+      }
+    }
+  ],
+  "testNotes": "Checks wrapping, all-negative and singleton optima; seeded exhaustive circular intervals validate the complement formula and nonempty constraint. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is nonempty array length. Simultaneous max/min Kadane scans use long long sums before returning the bounded official int answer.",
+  "codeExplanation": [
+    "max_ending and min_ending run maximum and minimum Kadane recurrences together, while total sums the complete array.",
+    "A wrapping segment is the complement of a nonwrapping removed segment, so its best candidate is total-minimum.",
+    "If maximum<0, removing the entire array would create an invalid empty segment; the guard returns the best single nonempty result instead."
+  ],
+  "trace": {
+    "input": "nums=[5,-3,5]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Initialize value 5",
+        "max_ending=min_ending=maximum=minimum=total=5",
+        "All states represent the first element"
+      ],
+      [
+        "value=-3",
+        "max_ending=2; min_ending=-3; total=2",
+        "maximum=5,minimum=-3"
+      ],
+      [
+        "value=5",
+        "max_ending=7; min_ending=2; total=7",
+        "maximum=7; total-minimum=10; return 10"
+      ]
+    ],
+    "output": "10"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is nonempty array length. Simultaneous max/min Kadane scans use long long sums before returning the bounded official int answer."
+  }
+}

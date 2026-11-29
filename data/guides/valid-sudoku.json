@@ -1,0 +1,181 @@
+{
+  "slug": "valid-sudoku",
+  "pattern": "Constraint bit masks",
+  "summary": "Rows, columns and boxes each maintain their own set of seen digits.",
+  "intuition": [
+    "A partially filled Sudoku board is valid if no filled digit repeats within its row, column, or 3×3 box. Validity does not require proving the board has a completion.",
+    "Encode each digit as one bit. For a filled cell, a bit already present in any of its three constraint masks signals a duplicate; otherwise set that bit in all three."
+  ],
+  "approaches": [
+    {
+      "name": "Search peers per cell",
+      "description": "For each filled cell, scan its row, column and box for another equal digit. The fixed 9×9 domain hides the constant cost; in a generalized side-length N board this is O(N³).",
+      "time": "O(1) for 9×9; O(N³) generalized",
+      "space": "O(1)"
+    },
+    {
+      "name": "Seen masks",
+      "description": "Inspect each cell once and check three fixed-size bit masks. In generalized boards this reduces the number of constraint checks to O(N²).",
+      "time": "O(1) for 9×9; O(N²) checks generalized",
+      "space": "O(1) for 9×9"
+    }
+  ],
+  "walkthrough": [
+    "Place a 5 at row 0, column 0: bit 4 is added to row 0, column 0 and box 0.",
+    "A second 5 at row 1, column 1 repeats box 0’s bit even though its row and column are different, so the board is invalid."
+  ],
+  "correctness": "After processing any prefix of cells, each mask contains exactly the digits already encountered in that constraint group. A present bit therefore identifies a genuine repeated digit, while an absent bit is safe to add. Every filled cell belongs to exactly one row, column and box, so checking these masks enforces every rule and rejects no valid partial board.",
+  "complexity": {
+    "time": "O(1) for fixed 9×9",
+    "space": "O(1) for fixed 9×9",
+    "notes": "The implementation scans 81 cells and stores 27 nine-bit masks. For N×N generalization the analogous count is O(N²) mask operations and O(N) masks; arbitrary-width bit operations cost more than O(1)."
+  },
+  "pitfalls": [
+    "Dots denote empty cells and must not be counted as repeated symbols.",
+    "A valid partial board may still be unsolvable; that is a separate question."
+  ],
+  "variations": [
+    {
+      "name": "Generalized square-box Sudoku",
+      "description": "Validate an N×N grid where N=b², entries are integers 0..N, zero denotes empty, and boxes are b×b.",
+      "intuition": "The box index generalizes to (row//b)*b+column//b. Sets keep the logic independent of machine bit width and symbol spelling.",
+      "time": "O(N²) expected",
+      "space": "O(N²) stored symbols",
+      "code": "from math import isqrt\n\ndef valid_general_sudoku(board: list[list[int]]) -> bool:\n    \"\"\"Validate a square-box integer Sudoku grid of arbitrary square side.\"\"\"\n    size = len(board)\n    box_side = isqrt(size)\n    if size == 0 or box_side * box_side != size or any((len(row) != size for row in board)):\n        return False\n    rows = [set() for _ in range(size)]\n    columns = [set() for _ in range(size)]\n    boxes = [set() for _ in range(size)]\n    for row in range(size):\n        for column in range(size):\n            value = board[row][column]\n            if value == 0:\n                continue\n            if not 1 <= value <= size:\n                return False\n            box = row // box_side * box_side + column // box_side\n            if value in rows[row] or value in columns[column] or value in boxes[box]:\n                return False\n            rows[row].add(value)\n            columns[column].add(value)\n            boxes[box].add(value)\n    return True\n",
+      "example": "A valid 4×4 grid uses 2×2 boxes; a repeated 1 in one box is rejected.",
+      "codeCpp": "#include <cmath>\n#include <unordered_set>\n#include <vector>\n\nbool valid_general_sudoku(const std::vector<std::vector<int>>& board) {\n    int size = static_cast<int>(board.size());\n    int box_side = static_cast<int>(std::sqrt(size));\n    if (size == 0 || box_side * box_side != size)\n        return false;\n    std::vector<std::unordered_set<int>> rows(size), columns(size), boxes(size);\n    for (int row = 0; row < size; ++row) {\n        if (static_cast<int>(board[row].size()) != size)\n            return false;\n        for (int column = 0; column < size; ++column) {\n            int value = board[row][column];\n            if (value == 0)\n                continue;\n            if (value < 1 || value > size)\n                return false;\n            int box = row / box_side * box_side + column / box_side;\n            if (!rows[row].insert(value).second || !columns[column].insert(value).second ||\n                !boxes[box].insert(value).second)\n                return false;\n        }\n    }\n    return true;\n}\n",
+      "codeExplanation": [
+        "Compute box_side from size and reject empty, nonsquare-box or nonrectangular grids. Values outside 0..size are invalid; zero is empty.",
+        "Unlike a fixed 9-digit mask, rows/columns/boxes use sets so any supported integer symbol in 1..N can be recorded.",
+        "Insert each nonzero value into all three sets; a failed insertion proves a duplicate. box=row/box_side*box_side+column/box_side generalizes the box index."
+      ],
+      "trace": {
+        "input": "board=[[1,0,0,0],[0,1,0,0],[0,0,0,0],[0,0,0,0]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "size=4,box_side=2",
+            "Dimensions and zero/one values are valid",
+            "Create four row,column,box sets"
+          ],
+          [
+            "cell (0,0)=1",
+            "Insert into row 0,column 0,box 0",
+            "boxes[0]={1}"
+          ],
+          [
+            "cell (1,1)=1",
+            "Row/column insertions succeed, box 0 insertion fails",
+            "return false"
+          ]
+        ],
+        "output": "false"
+      },
+      "walkthrough": [
+        "size=4,box_side=2. Dimensions and zero/one values are valid Create four row,column,box sets",
+        "cell (0,0)=1. Insert into row 0,column 0,box 0 boxes[0]={1}",
+        "cell (1,1)=1. Row/column insertions succeed, box 0 insertion fails return false"
+      ],
+      "complexityCpp": {
+        "time": "O(N²) expected",
+        "space": "O(N²)",
+        "notes": "N=b² is board side length. Each nonzero entry appears in three hash sets; duplicate detection is expected constant time per set insertion."
+      },
+      "cppNotes": "N=b² is board side length. Each nonzero entry appears in three hash sets; duplicate detection is expected constant time per set insertion."
+    },
+    {
+      "name": "Solve a standard Sudoku",
+      "description": "Fill a 9×9 partial board in place and return True if solvable; return False for conflicting clues or no solution. Uses the original Solution validator.",
+      "intuition": "Validation becomes search over available bits. Select the unfilled cell with the fewest candidates to reduce branching, place one candidate, and undo it on failure. Recursion depth is bounded by 81.",
+      "time": "O(9^E) conservative worst-case bound",
+      "space": "O(E+81) search and constraint storage",
+      "code": "def solve_sudoku(board: list[list[str]]) -> bool:\n    \"\"\"Solve by minimum-remaining-values backtracking; E is empty count.\"\"\"\n    if not Solution().isValidSudoku(board):\n        return False\n    rows, columns, boxes = ([0] * 9, [0] * 9, [0] * 9)\n    empty = []\n    for row in range(9):\n        for column in range(9):\n            if board[row][column] == '.':\n                empty.append((row, column))\n            else:\n                bit = 1 << int(board[row][column]) - 1\n                rows[row] |= bit\n                columns[column] |= bit\n                boxes[row // 3 * 3 + column // 3] |= bit\n\n    def search(offset: int) -> bool:\n        if offset == len(empty):\n            return True\n        chosen, fewest = (offset, 10)\n        for index in range(offset, len(empty)):\n            row, column = empty[index]\n            box = row // 3 * 3 + column // 3\n            options = ~(rows[row] | columns[column] | boxes[box]) & 511\n            if options.bit_count() < fewest:\n                chosen, fewest = (index, options.bit_count())\n        empty[offset], empty[chosen] = (empty[chosen], empty[offset])\n        row, column = empty[offset]\n        box = row // 3 * 3 + column // 3\n        options = ~(rows[row] | columns[column] | boxes[box]) & 511\n        while options:\n            bit = options & -options\n            options -= bit\n            rows[row] |= bit\n            columns[column] |= bit\n            boxes[box] |= bit\n            board[row][column] = str(bit.bit_length())\n            if search(offset + 1):\n                return True\n            rows[row] ^= bit\n            columns[column] ^= bit\n            boxes[box] ^= bit\n        board[row][column] = '.'\n        empty[offset], empty[chosen] = (empty[chosen], empty[offset])\n        return False\n    return search(0)\n",
+      "example": "The usual 53..7.... puzzle is completed with every row/column/box containing 1..9.",
+      "codeCpp": "#include <array>\n#include <cstddef>\n#include <functional>\n#include <utility>\n#include <vector>\n\nbool solve_sudoku(std::vector<std::vector<char>>& board) {\n    if (!Solution().isValidSudoku(board))\n        return false;\n    std::array<int, 9> rows{}, columns{}, boxes{};\n    std::vector<std::pair<int, int>> empty;\n    for (int row = 0; row < 9; ++row)\n        for (int column = 0; column < 9; ++column) {\n            if (board[row][column] == '.')\n                empty.emplace_back(row, column);\n            else {\n                int bit = 1 << (board[row][column] - '1');\n                rows[row] |= bit;\n                columns[column] |= bit;\n                boxes[row / 3 * 3 + column / 3] |= bit;\n            }\n        }\n    auto bit_count = [](int bits) {\n        int count = 0;\n        while (bits) {\n            bits &= bits - 1;\n            ++count;\n        }\n        return count;\n    };\n    std::function<bool(std::size_t)> search = [&](std::size_t offset) {\n        if (offset == empty.size())\n            return true;\n        std::size_t chosen = offset;\n        int fewest = 10;\n        for (std::size_t index = offset; index < empty.size(); ++index) {\n            auto [row, column] = empty[index];\n            int options = ~(rows[row] | columns[column] | boxes[row / 3 * 3 + column / 3]) & 511;\n            if (bit_count(options) < fewest) {\n                chosen = index;\n                fewest = bit_count(options);\n            }\n        }\n        std::swap(empty[offset], empty[chosen]);\n        auto [row, column] = empty[offset];\n        int box = row / 3 * 3 + column / 3;\n        int options = ~(rows[row] | columns[column] | boxes[box]) & 511;\n        while (options) {\n            int bit = options & -options;\n            options -= bit;\n            rows[row] |= bit;\n            columns[column] |= bit;\n            boxes[box] |= bit;\n            int digit = 1;\n            for (int value = bit; value > 1; value >>= 1)\n                ++digit;\n            board[row][column] = static_cast<char>('0' + digit);\n            if (search(offset + 1))\n                return true;\n            rows[row] ^= bit;\n            columns[column] ^= bit;\n            boxes[box] ^= bit;\n        }\n        board[row][column] = '.';\n        std::swap(empty[offset], empty[chosen]);\n        return false;\n    };\n    return search(0);\n}\n",
+      "codeExplanation": [
+        "First reject conflicting clues with the displayed Solution validator. Build digit masks and empty coordinates for the remaining search.",
+        "At each offset, choose the empty cell with fewest available bits and swap it into this position. options complements the union of its row/column/box masks within nine bits.",
+        "Try one available bit, set masks and board digit, and recurse. A failed branch undoes all three masks; exhausting choices restores the dot and coordinate order. A completed empty list returns true."
+      ],
+      "trace": {
+        "input": "Complete solved grid except (0,0)=., (1,1)=., (2,2)=.; missing digits are 5,7,8",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "offset=0",
+            "All three holes are forced; first chosen (0,0) has only bit 16",
+            "Place 5; update row/column/box masks"
+          ],
+          [
+            "offset=1",
+            "Cell (1,1) has only bit 64",
+            "Place 7; proceed"
+          ],
+          [
+            "offset=2, then 3",
+            "Place 8 at (2,2); no empty cells remain",
+            "search returns true; solved grid retained"
+          ]
+        ],
+        "output": "true; missing cells become 5,7,8"
+      },
+      "walkthrough": [
+        "offset=0. All three holes are forced; first chosen (0,0) has only bit 16 Place 5; update row/column/box masks",
+        "offset=1. Cell (1,1) has only bit 64 Place 7; proceed",
+        "offset=2, then 3. Place 8 at (2,2); no empty cells remain search returns true; solved grid retained"
+      ],
+      "complexityCpp": {
+        "time": "O((E+1)·9^E) conservative bound",
+        "space": "O(E+81)",
+        "notes": "E is initial empty-cell count. The implementation scans remaining empty cells to select MRV at each search node, adding an O(E) factor to a simple node-count bound. Recursion depth is at most 81; original 9×9 shape is required."
+      },
+      "cppNotes": "E is initial empty-cell count. The implementation scans remaining empty cells to select MRV at each search node, adding an O(E) factor to a simple node-count bound. Recursion depth is at most 81; original 9×9 shape is required."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "rows, columns and boxes are nine integer bitmasks each. bit=1<<(digit-1) represents a seen digit; dots are skipped.",
+    "box=row/3*3+column/3 maps each cell to its 3×3 box. A bit already set in any of its three masks is a duplicate and rejects immediately.",
+    "Otherwise OR the bit into all three masks. A completed scan proves only clue consistency, not whether the board has a completion."
+  ],
+  "trace": {
+    "input": "9×9 board initially dots; board[0][0]=5, board[1][1]=5",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "row=0,column=0",
+        "digit 5 gives bit=16,box=0",
+        "rows[0]=16,columns[0]=16,boxes[0]=16"
+      ],
+      [
+        "remaining cells before (1,1)",
+        "All are dots; leave masks unchanged",
+        "rows[1]=0,columns[1]=0"
+      ],
+      [
+        "row=1,column=1",
+        "bit 16 absent in row/column but present in box 0",
+        "return false"
+      ]
+    ],
+    "output": "false"
+  },
+  "complexityCpp": {
+    "time": "O(1) for fixed 9×9",
+    "space": "O(1)",
+    "notes": "Scan 81 cells and use 27 nine-bit integer masks. Original board shape and symbols are guaranteed valid."
+  },
+  "cppNotes": "Scan 81 cells and use 27 nine-bit integer masks. Original board shape and symbols are guaranteed valid."
+}

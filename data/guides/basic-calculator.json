@@ -1,0 +1,175 @@
+{
+  "slug": "basic-calculator",
+  "pattern": "Sign contexts",
+  "summary": "Parentheses change the sign context; numbers still contribute to a running total.",
+  "intuition": [
+    "There is no multiplication or division, so every number contributes with an effective plus or minus sign.",
+    "On opening a parenthesis save the outer subtotal and sign; on closing, combine the finished inner subtotal exactly once."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive substring evaluation",
+      "description": "Locate matching parentheses, recursively evaluate slices, and replace them with their results. Nested slices repeatedly copy the same characters.",
+      "time": "O(n²)",
+      "space": "O(n²) worst-case copied substrings and recursion"
+    },
+    {
+      "name": "Iterative subtotal contexts",
+      "description": "Scan digits into a number. A stack saves (subtotal, sign) at each opening parenthesis, and closing parentheses restore that context.",
+      "time": "O(n)",
+      "space": "O(d)"
+    }
+  ],
+  "walkthrough": [
+    "For 1-(2-3), save subtotal 1 and outer sign -1 at (.",
+    "The inner subtotal is -1; restoring gives 1 + (-1)×(-1) = 2."
+  ],
+  "correctness": "Within the current parentheses, result equals the signed sum of all completed number terms; sign applies to the next term. The stack stores exactly the suspended outer expressions, so closing a group substitutes its value under the saved sign.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(d)",
+    "notes": "n is expression length and d is parenthesis depth. Digits are parsed without eval and contexts are iterative. Arithmetic assumes bounded result magnitude as in the problem."
+  },
+  "pitfalls": [
+    "Flush the last parsed number at a closing parenthesis and at the end.",
+    "Unary minus at the beginning of a group must set the next-term sign."
+  ],
+  "variations": [
+    {
+      "name": "Named integer variables",
+      "description": "Allow identifier tokens mapped to integer values, alongside +, -, parentheses and spaces. Uses the original Solution class; identifiers start with a letter or underscore.",
+      "intuition": "Tokenize identifier boundaries and substitute each value as a parenthesized signed integer, preserving subtraction and unary-sign semantics before ordinary evaluation.",
+      "time": "O(n + expanded digit count)",
+      "space": "O(n + expanded digit count)",
+      "code": "def calculate_with_variables(expression: str, values: dict[str, int]) -> int:\n    \"\"\"Resolve whole identifier tokens while preserving signed arithmetic.\"\"\"\n    pieces = []\n    index = 0\n    while index < len(expression):\n        character = expression[index]\n        if character.isalpha() or character == '_':\n            end = index + 1\n            while end < len(expression) and (expression[end].isalnum() or expression[end] == '_'):\n                end += 1\n            identifier = expression[index:end]\n            pieces.append('(' + str(values[identifier]) + ')')\n            index = end\n        else:\n            pieces.append(character)\n            index += 1\n    return Solution().calculate(''.join(pieces))\n",
+      "example": "1-(x+y), with x=-3 and y=5, gives -1; parentheses keep the negative substitution valid.",
+      "codeCpp": "#include <cctype>\n#include <cstddef>\n#include <string>\n#include <unordered_map>\n\nint calculate_with_variables(const std::string& expression,\n                             const std::unordered_map<std::string, int>& values) {\n    std::string resolved;\n    std::size_t index = 0;\n    while (index < expression.size()) {\n        unsigned char character = static_cast<unsigned char>(expression[index]);\n        if (std::isalpha(character) || character == '_') {\n            auto end = index + 1;\n            while (end < expression.size()) {\n                auto next = static_cast<unsigned char>(expression[end]);\n                if (!std::isalnum(next) && next != '_')\n                    break;\n                ++end;\n            }\n            resolved +=\n                '(' + std::to_string(values.at(expression.substr(index, end - index))) + ')';\n            index = end;\n        } else\n            resolved += expression[index++];\n    }\n    return Solution().calculate(resolved);\n}\n",
+      "cppNotes": "n is expression length and D total substituted decimal characters. Hash lookup/copy cost is included across identifier characters; a resolved string plus the evaluator context stack uses linear expanded storage. Values are int and combined arithmetic obeys original bounded-result constraints.",
+      "codeExplanation": [
+        "Scan identifier boundaries using unsigned-char character classification; letters or underscore begin names, and letters/digits/underscore continue them.",
+        "resolved wraps each substituted integer in parentheses. A negative variable therefore remains a signed expression with clear grouping, even after an outer subtraction.",
+        "Use Solution().calculate on resolved so the original context stack handles all grouping. values.at rejects unknown names rather than silently inventing a numeric value."
+      ],
+      "trace": {
+        "input": "expression=\"1-(x+y)\", values={x:-3,y:5}",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "scan 1-( then identifier x",
+            "resolved=\"1-((-3)\""
+          ],
+          [
+            "scan +, identifier y, then )",
+            "resolved=\"1-((-3)+(5))\""
+          ],
+          [
+            "calculate resolved",
+            "Inner sum=-3+5=2; outer result=1-2=-1"
+          ]
+        ],
+        "output": "Return -1."
+      },
+      "walkthrough": [
+        "scan 1-( then identifier x: resolved=\"1-((-3)\"",
+        "scan +, identifier y, then ): resolved=\"1-((-3)+(5))\"",
+        "calculate resolved: Inner sum=-3+5=2; outer result=1-2=-1",
+        "Return -1."
+      ],
+      "complexityCpp": {
+        "time": "O(n + D) expected",
+        "space": "O(n + D)",
+        "notes": "n is expression length and D total substituted decimal characters. Hash lookup/copy cost is included across identifier characters; a resolved string plus the evaluator context stack uses linear expanded storage. Values are int and combined arithmetic obeys original bounded-result constraints."
+      }
+    },
+    {
+      "name": "Calculator II precedence",
+      "description": "Evaluate nonnegative integer literals with +, -, *, / and spaces, no parentheses; division truncates toward zero.",
+      "intuition": "Keep the last additive term separate. Multiplication/division modify that term before it joins the completed sum.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def calculate_precedence(expression: str) -> int:\n    \"\"\"Evaluate nonnegative integer literals with +, -, *, / and spaces, no parentheses; division truncates toward zero.\"\"\"\n    total = term = number = 0\n    previous = '+'\n    for character in expression + '+':\n        if character.isdigit():\n            number = 10 * number + int(character)\n        elif character in '+-*/':\n            if previous == '+':\n                total += term\n                term = number\n            elif previous == '-':\n                total += term\n                term = -number\n            elif previous == '*':\n                term *= number\n            else:\n                quotient = abs(term) // number\n                term = -quotient if term < 0 else quotient\n            previous = character\n            number = 0\n    return total + term\n",
+      "example": "3+5 / 2 gives 5.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n\nlong long calculate_precedence(const std::string& expression) {\n    long long total = 0, term = 0, number = 0;\n    char previous = '+';\n    for (std::size_t index = 0; index <= expression.size(); ++index) {\n        char character = index == expression.size() ? '+' : expression[index];\n        if (character >= '0' && character <= '9')\n            number = number * 10 + character - '0';\n        else if (character == '+' || character == '-' || character == '*' || character == '/') {\n            if (previous == '+') {\n                total += term;\n                term = number;\n            } else if (previous == '-') {\n                total += term;\n                term = -number;\n            } else if (previous == '*')\n                term *= number;\n            else\n                term /= number;\n            previous = character;\n            number = 0;\n        }\n    }\n    return total + term;\n}\n",
+      "cppNotes": "n is expression length. total,term,number and previous use constant space; arithmetic must fit long long and divisors are nonzero. C++ division truncates toward zero.",
+      "codeExplanation": [
+        "number parses digits while spaces are skipped. previous remembers the operator that must be applied when the next operator boundary arrives.",
+        "term keeps the still-open multiplication/division chain; total contains only completed additive terms. Multiplication and division update term without flushing total, preserving precedence.",
+        "On a plus or minus boundary, flush the old term and start the next signed term. A synthetic trailing plus processes the final number; return total+term because the last chain is still held separately."
+      ],
+      "trace": {
+        "input": "expression=\"3+5 / 2\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "boundary + after 3",
+            "previous=+; total=0, term=3"
+          ],
+          [
+            "boundary / after 5",
+            "Apply previous +: total=3, term=5; previous=/"
+          ],
+          [
+            "synthetic final + after 2",
+            "Apply /: term=5/2=2; total=3"
+          ]
+        ],
+        "output": "Return total+term=5, with division truncating toward zero."
+      },
+      "walkthrough": [
+        "boundary + after 3: previous=+; total=0, term=3",
+        "boundary / after 5: Apply previous +: total=3, term=5; previous=/",
+        "synthetic final + after 2: Apply /: term=5/2=2; total=3",
+        "Return total+term=5, with division truncating toward zero."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is expression length. total,term,number and previous use constant space; arithmetic must fit long long and divisors are nonzero. C++ division truncates toward zero."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: 300 deterministic generated valid arithmetic expressions are compared with Python arithmetic as a test-only oracle. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "result accumulates completed terms in the current parenthesis context; number parses the current decimal token and sign belongs to that token. A plus or minus flushes sign*number before changing sign.",
+    "On (, contexts saves both the outer result and the sign applying to the entire inner expression. Reset result, number and sign to evaluate the new context independently.",
+    "On ), finish the inner number and combine outer_result + outer_sign*result. Reset number afterward to avoid counting it twice; the final return flushes a number not followed by an operator."
+  ],
+  "trace": {
+    "input": "text=\"1-(2-3)\"",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "characters 1-",
+        "result=1, number=0, sign=-1"
+      ],
+      [
+        "character (",
+        "contexts=[(1,-1)]; reset result=0, sign=1"
+      ],
+      [
+        "characters 2-3",
+        "result=2, sign=-1, number=3"
+      ],
+      [
+        "character )",
+        "Inner result=-1; combine 1+(-1)*(-1)=2; finish"
+      ]
+    ],
+    "output": "Return 2."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(d)",
+    "notes": "n is expression length and d parenthesis nesting depth. Input is read by const reference; only the contexts vector grows with d. Parsed numbers and intermediate subtotals fit long long under the original bounded-result contract."
+  },
+  "cppNotes": "n is expression length and d parenthesis nesting depth. Input is read by const reference; only the contexts vector grows with d. Parsed numbers and intermediate subtotals fit long long under the original bounded-result contract."
+}

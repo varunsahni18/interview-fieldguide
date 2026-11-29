@@ -1,0 +1,175 @@
+{
+  "slug": "snakes-and-ladders",
+  "pattern": "BFS on board states",
+  "summary": "A dice throw is one graph edge, including at most one compulsory snake or ladder at its landing square.",
+  "intuition": [
+    "DFS may find a long winning sequence before a short one and needs careful cycle handling.",
+    "BFS explores all states reachable in k throws before any requiring k+1, so first reaching the final square is optimal."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate throw sequences",
+      "description": "Try every dice sequence by increasing length, without merging repeated positions. Cycles and unreachable boards make naive unbounded enumeration fail to terminate.",
+      "time": "O(6^d) through depth d; unbounded without a cutoff",
+      "space": "O(d) DFS or exponential frontier"
+    },
+    {
+      "name": "Visited-state BFS",
+      "description": "Map square numbers to boustrophedon coordinates, generate up to six next landings, apply one board jump, and mark final destinations when queued.",
+      "time": "O(n²)",
+      "space": "O(n²)"
+    }
+  ],
+  "walkthrough": [
+    "On a 2×2 empty board, square 1 can roll directly to square 4.",
+    "The first BFS layer therefore reaches the goal in one throw; jumps, if present, would be part of the same throw."
+  ],
+  "correctness": "The queue distance is the number of throws along its path. Every legal throw produces one explored edge, and visited marking retains the first, shortest arrival at each destination. Hence the first goal distance is the minimum possible.",
+  "complexity": {
+    "time": "O(n²)",
+    "space": "O(n²)",
+    "notes": "n is board side length; each of n² squares has at most six outgoing throws. A landing jump is followed once, never chained."
+  },
+  "pitfalls": [
+    "Numbering alternates direction from the bottom row.",
+    "Mark the post-jump destination, not just the dice landing square."
+  ],
+  "variations": [
+    {
+      "name": "Generalized die faces on a numbered track",
+      "description": "A track has squares 1..goal, a jump dictionary and a positive faces count; return minimum throws, following one jump per throw.",
+      "intuition": "The same state graph works with a different maximum outdegree and no coordinate conversion.",
+      "time": "O(goal·faces)",
+      "space": "O(goal)",
+      "code": "from collections import deque\n\ndef track_throws(goal: int, jumps: dict[int, int], faces: int) -> int:\n    \"\"\"A track has squares 1..goal, a jump dictionary and a positive faces count; return minimum throws, following one jump per throw.\"\"\"\n    if goal < 1 or faces < 1:\n        raise ValueError('goal and faces must be positive')\n    queue = deque([(1, 0)])\n    seen = {1}\n    while queue:\n        square, distance = queue.popleft()\n        if square == goal:\n            return distance\n        for landing in range(square + 1, min(goal, square + faces) + 1):\n            following = jumps.get(landing, landing)\n            if following not in seen:\n                seen.add(following)\n                queue.append((following, distance + 1))\n    return -1\n",
+      "example": "goal=10, jump 2→9, faces=2 needs two throws.",
+      "codeCpp": "#include <algorithm>\n#include <queue>\n#include <stdexcept>\n#include <unordered_map>\n#include <vector>\n\nint track_throws(int goal, const std::unordered_map<int, int>& jumps, int faces) {\n    if (goal < 1 || faces < 1)\n        throw std::invalid_argument(\"positive goal and faces required\");\n    std::queue<int> pending;\n    pending.push(1);\n    std::vector<int> distance(goal + 1, -1);\n    distance[1] = 0;\n    while (!pending.empty()) {\n        int square = pending.front();\n        pending.pop();\n        if (square == goal)\n            return distance[square];\n        int limit = static_cast<int>(\n            std::min(static_cast<long long>(goal), static_cast<long long>(square) + faces));\n        for (int landing = square + 1; landing <= limit; ++landing) {\n            auto jump = jumps.find(landing);\n            int following = jump == jumps.end() ? landing : jump->second;\n            if (distance[following] == -1) {\n                distance[following] = distance[square] + 1;\n                pending.push(following);\n            }\n        }\n    }\n    return -1;\n}\n",
+      "cppNotes": "g=goal,f=faces. At most g states inspect up to min(f,g) landings using expected O(1) jump hashing. distance and queue use O(g); valid jump endpoints stay in1..g.",
+      "codeExplanation": [
+        "Reject nonpositive goal/faces, then use a distance vector over numbered squares directly rather than board coordinates.",
+        "For each landing at most faces squares ahead, apply jumps.find once. Assign the post-jump destination’s distance only on first discovery so cycles cannot repeat work.",
+        "BFS counts one throw per transition independently of jump distance. The limit calculation widens square+faces before addition to avoid signed int overflow."
+      ],
+      "trace": {
+        "input": "goal=10, jumps={2:8}, faces=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop1,distance0",
+            "Landing2 jumps8; landing3 stays3; enqueue8,3 at distance1"
+          ],
+          [
+            "pop8,distance1",
+            "Landings9 and10 get distance2"
+          ],
+          [
+            "pop10 after earlier queued states",
+            "Goal distance remains2; return"
+          ]
+        ],
+        "output": "Return 2 throws; for example 1->8->10."
+      },
+      "walkthrough": [
+        "pop1,distance0: Landing2 jumps8; landing3 stays3; enqueue8,3 at distance1",
+        "pop8,distance1: Landings9 and10 get distance2",
+        "pop10 after earlier queued states: Goal distance remains2; return",
+        "Return 2 throws; for example 1->8->10."
+      ],
+      "complexityCpp": {
+        "time": "O(goal·faces)",
+        "space": "O(goal)",
+        "notes": "g=goal,f=faces. At most g states inspect up to min(f,g) landings using expected O(1) jump hashing. distance and queue use O(g); valid jump endpoints stay in1..g."
+      }
+    },
+    {
+      "name": "Return a shortest state route",
+      "description": "For a numbered track with six-faced dice and one jump per throw, return visited post-jump squares from 1 to goal, or [].",
+      "intuition": "Record a predecessor only at first discovery, then reconstruct once the goal is found.",
+      "time": "O(goal)",
+      "space": "O(goal)",
+      "code": "from collections import deque\n\ndef shortest_track_route(goal: int, jumps: dict[int, int]) -> list[int]:\n    \"\"\"For a numbered track with six-faced dice and one jump per throw, return visited post-jump squares from 1 to goal, or [].\"\"\"\n    parents = {1: None}\n    queue = deque([1])\n    while queue:\n        square = queue.popleft()\n        if square == goal:\n            route = []\n            while square is not None:\n                route.append(square)\n                square = parents[square]\n            return route[::-1]\n        for landing in range(square + 1, min(square + 6, goal) + 1):\n            following = jumps.get(landing, landing)\n            if following not in parents:\n                parents[following] = square\n                queue.append(following)\n    return []\n",
+      "example": "goal=10 with jump 2→9 gives route [1,9,10].",
+      "codeCpp": "#include <algorithm>\n#include <queue>\n#include <unordered_map>\n#include <vector>\n\nstd::vector<int> shortest_track_route(int goal, const std::unordered_map<int, int>& jumps) {\n    std::vector<int> parents(goal + 1, -1);\n    parents[1] = 0;\n    std::queue<int> pending;\n    pending.push(1);\n    while (!pending.empty()) {\n        int square = pending.front();\n        pending.pop();\n        if (square == goal) {\n            std::vector<int> route;\n            for (; square != 0; square = parents[square])\n                route.push_back(square);\n            std::reverse(route.begin(), route.end());\n            return route;\n        }\n        for (int landing = square + 1; landing <= std::min(goal, square + 6); ++landing) {\n            auto jump = jumps.find(landing);\n            int following = jump == jumps.end() ? landing : jump->second;\n            if (parents[following] == -1) {\n                parents[following] = square;\n                pending.push(following);\n            }\n        }\n    }\n    return {};\n}\n",
+      "cppNotes": "g=goal. At most six landings per state, expected O(1) jump hashing, and O(g) parents/queue/output storage. goal>=1 and jumps stay in1..goal.",
+      "codeExplanation": [
+        "parents records the preceding post-jump square at first discovery, with square1 using sentinel parent0. Its membership also serves as visited state.",
+        "Explore die landings in increasing order and follow one jump. First-discovery parents come from the preceding BFS level, so they form a shortest route.",
+        "When goal is popped, walk parents back to zero and reverse the collected vector. Output contains visited states after jumps rather than raw die landings, and impossible routes return empty."
+      ],
+      "trace": {
+        "input": "goal=10, jumps={2:8}, six-faced die",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop1",
+            "Landing2 jumps8; set parents[8]=1; also discover3..7"
+          ],
+          [
+            "pop8",
+            "Discover9 and10; parents[10]=8"
+          ],
+          [
+            "pop goal10",
+            "Backtrack10->8->1->0; reverse to[1,8,10]"
+          ]
+        ],
+        "output": "Return [1,8,10], one shortest post-jump route."
+      },
+      "walkthrough": [
+        "pop1: Landing2 jumps8; set parents[8]=1; also discover3..7",
+        "pop8: Discover9 and10; parents[10]=8",
+        "pop goal10: Backtrack10->8->1->0; reverse to[1,8,10]",
+        "Return [1,8,10], one shortest post-jump route."
+      ],
+      "complexityCpp": {
+        "time": "O(goal)",
+        "space": "O(goal)",
+        "notes": "g=goal. At most six landings per state, expected O(1) jump hashing, and O(g) parents/queue/output storage. goal>=1 and jumps stay in1..goal."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "destination converts a one-based square to its bottom-up row and alternating horizontal direction. A board jump is followed once at that landing square, never repeatedly chained.",
+    "distance records minimum throws to each post-jump state; initialize square1 at zero. FIFO BFS explores every one-throw transition before any longer route.",
+    "For each legal die landing up to six ahead, map it through destination and enqueue only its first discovery. Return when goal is popped; returning -1 after queue exhaustion handles traps and cycles."
+  ],
+  "trace": {
+    "input": "3x3 board all -1 (no jumps)",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop square1,distance0",
+        "Legal landings2..7 all map to themselves; assign distance1"
+      ],
+      [
+        "pop square2,distance1",
+        "New landing8 gets distance2; others already seen"
+      ],
+      [
+        "pop square3,distance1",
+        "Landing9 gets distance2"
+      ],
+      [
+        "eventually pop square9",
+        "Goal reached; return distance[9]=2"
+      ]
+    ],
+    "output": "Return 2 throws."
+  },
+  "complexityCpp": {
+    "time": "O(n²)",
+    "space": "O(n²)",
+    "notes": "n is board side length, so n^2 numbered states each have at most six throws. distance and the queue are O(n^2). Coordinate mapping and one optional jump are O(1) per transition."
+  },
+  "cppNotes": "n is board side length, so n^2 numbered states each have at most six throws. distance and the queue are O(n^2). Coordinate mapping and one optional jump are O(1) per transition."
+}

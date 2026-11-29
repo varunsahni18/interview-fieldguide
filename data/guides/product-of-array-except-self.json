@@ -1,0 +1,187 @@
+{
+  "slug": "product-of-array-except-self",
+  "pattern": "Prefix and suffix products",
+  "summary": "Separate the excluded position from products on its left and right.",
+  "intuition": [
+    "The answer at index i is the product of all values before i multiplied by the product of all values after i. Division is unnecessary, so zero values need no special cases.",
+    "Write each left-prefix product directly into the output, then walk backward carrying a single right-suffix product. This reuses the required output buffer instead of allocating two helper arrays."
+  ],
+  "approaches": [
+    {
+      "name": "Multiply every other element",
+      "description": "For each output position, scan all other inputs and multiply them, repeating most products.",
+      "time": "O(n²)",
+      "space": "O(1) auxiliary plus O(n) output"
+    },
+    {
+      "name": "Separate prefix and suffix arrays",
+      "description": "Build two arrays containing products to each side and multiply corresponding entries.",
+      "time": "O(n)",
+      "space": "O(n) auxiliary plus O(n) output"
+    },
+    {
+      "name": "Reuse output for prefixes",
+      "description": "Fill output with left products; multiply by a running right product in reverse.",
+      "time": "O(n)",
+      "space": "O(1) auxiliary plus O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,4], the prefix pass writes [1,1,2,6]. The empty product before index 0 is 1.",
+    "The reverse suffix is initially 1, then 4,12,24, producing [24,12,8,6]."
+  ],
+  "correctness": "Before writing index i in the forward pass, prefix_product equals the product of inputs strictly before i, so the stored value excludes i. Before updating index i in the reverse pass, suffix_product equals the product strictly after i. Their product includes every input exactly once except nums[i]. Empty sides correctly contribute the multiplicative identity 1.",
+  "complexity": {
+    "time": "O(n) arithmetic operations",
+    "space": "O(1) auxiliary; O(n) returned output",
+    "notes": "n is number of inputs. Under the judge’s bounded product assumptions multiplication is constant time; for unrestricted Python integers, bit lengths affect multiplication cost."
+  },
+  "pitfalls": [
+    "Update a running product after using it, otherwise nums[i] is accidentally included.",
+    "A total-product division shortcut fails on zeroes and violates the no-division follow-up."
+  ],
+  "variations": [
+    {
+      "name": "Products modulo m",
+      "description": "Return exclusion products modulo a positive integer modulus, which need not be prime.",
+      "intuition": "Use the same prefix/suffix factorization, reducing every multiplication modulo m. Unlike modular division, this works with zero and noninvertible values.",
+      "time": "O(n) modular multiplications",
+      "space": "O(1) auxiliary plus O(n) output",
+      "code": "def exclusion_products_mod(nums: list[int], modulus: int) -> list[int]:\n    \"\"\"Compute products modulo modulus without requiring modular inverses.\"\"\"\n    if modulus <= 0:\n        raise ValueError('modulus must be positive')\n    result = [1 % modulus] * len(nums)\n    prefix = 1 % modulus\n    for index, value in enumerate(nums):\n        result[index] = prefix\n        prefix = prefix * value % modulus\n    suffix = 1 % modulus\n    for index in range(len(nums) - 1, -1, -1):\n        result[index] = result[index] * suffix % modulus\n        suffix = suffix * nums[index] % modulus\n    return result\n",
+      "example": "[2,3,4] modulo 6 yields [0,2,0], despite noninvertible factors.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<std::int64_t> exclusion_products_mod(const std::vector<int>& nums, int modulus) {\n    if (modulus <= 0)\n        throw std::invalid_argument(\"modulus must be a positive 32-bit integer\");\n    auto normalized = [modulus](int value) {\n        auto residue = static_cast<std::int64_t>(value) % modulus;\n        return residue < 0 ? residue + modulus : residue;\n    };\n    std::vector<std::int64_t> result(nums.size(), 1 % modulus);\n    std::int64_t prefix = 1 % modulus, suffix = 1 % modulus;\n    for (std::size_t index = 0; index < nums.size(); ++index) {\n        result[index] = prefix;\n        prefix = prefix * normalized(nums[index]) % modulus;\n    }\n    for (std::size_t end = nums.size(); end > 0; --end) {\n        const auto index = end - 1;\n        result[index] = result[index] * suffix % modulus;\n        suffix = suffix * normalized(nums[index]) % modulus;\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "normalized converts negative int factors to residues in [0,modulus). modulus must be positive; modulus 1 naturally makes every residue zero.",
+        "Store modular prefixes in result, then multiply modular suffixes in reverse. There is no modular division, so composite moduli and zero/noninvertible factors are valid.",
+        "Each multiplication combines two residues below a positive 32-bit modulus using int64_t, then immediately reduces. This keeps intermediate products within signed 64-bit range."
+      ],
+      "trace": {
+        "input": "nums=[2,3,4], modulus=6",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "forward pass",
+            "Prefixes modulo 6",
+            "result=[1,2,0]; prefix=0"
+          ],
+          [
+            "index=2,then 1",
+            "Use suffix 1,then 4",
+            "result=[1,2,0]; suffix=0"
+          ],
+          [
+            "index=0",
+            "Multiply result[0] by suffix 0",
+            "result=[0,2,0]"
+          ]
+        ],
+        "output": "[0,2,0]"
+      },
+      "walkthrough": [
+        "forward pass. Prefixes modulo 6 result=[1,2,0]; prefix=0",
+        "index=2,then 1. Use suffix 1,then 4 result=[1,2,0]; suffix=0",
+        "index=0. Multiply result[0] by suffix 0 result=[0,2,0]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output; O(1) other auxiliary",
+        "notes": "n is input length. Positive int modulus keeps products of normalized residues within int64_t. Composite moduli and zeros require no inverses."
+      },
+      "cppNotes": "n is input length. Positive int modulus keeps products of normalized residues within int64_t. Composite moduli and zeros require no inverses."
+    },
+    {
+      "name": "Exclude an entire neighborhood",
+      "description": "For every index i, return the product outside inclusive [i-radius,i+radius], clipped to the array. radius is nonnegative.",
+      "intuition": "A prefix table and suffix table answer each larger exclusion interval in constant time; the excluded neighborhood never needs to be inspected per position.",
+      "time": "O(n) arithmetic operations",
+      "space": "O(n) auxiliary and output",
+      "code": "def products_outside_radius(nums: list[int], radius: int) -> list[int]:\n    \"\"\"Return the product outside each clipped radius neighborhood.\"\"\"\n    if radius < 0:\n        raise ValueError('radius must be nonnegative')\n    length = len(nums)\n    prefix = [1] * (length + 1)\n    suffix = [1] * (length + 1)\n    for index, value in enumerate(nums):\n        prefix[index + 1] = prefix[index] * value\n    for index in range(length - 1, -1, -1):\n        suffix[index] = suffix[index + 1] * nums[index]\n    return [prefix[max(0, index - radius)] * suffix[min(length, index + radius + 1)] for index in range(length)]\n",
+      "example": "[1,2,3,4] with radius 1 gives [12,4,1,2].",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<std::int64_t> products_outside_radius(const std::vector<int>& nums,\n                                                  std::size_t radius) {\n    auto multiply = [](std::int64_t first, std::int64_t second) {\n        const auto maximum = std::numeric_limits<std::int64_t>::max(),\n                   minimum = std::numeric_limits<std::int64_t>::min();\n        if (first > 0 ? (second > 0 ? first > maximum / second : second < minimum / first)\n                      : (first < 0 && (second > 0 ? first < minimum / second\n                                                  : second < 0 && first < maximum / second))) {\n            throw std::overflow_error(\"product exceeds signed 64-bit range\");\n        }\n        return first * second;\n    };\n    std::vector<std::int64_t> prefix(nums.size() + 1, 1), suffix(nums.size() + 1, 1),\n        result(nums.size());\n    for (std::size_t index = 0; index < nums.size(); ++index)\n        prefix[index + 1] = multiply(prefix[index], nums[index]);\n    for (std::size_t end = nums.size(); end > 0; --end)\n        suffix[end - 1] = multiply(suffix[end], nums[end - 1]);\n    for (std::size_t index = 0; index < nums.size(); ++index) {\n        const auto left = index > radius ? index - radius : 0;\n        const auto right = radius >= nums.size() - 1 - index ? nums.size() : index + radius + 1;\n        result[index] = multiply(prefix[left], suffix[right]);\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "prefix[t] contains factors before t and suffix[t] contains factors from t onward. Both arrays include an empty-product endpoint equal to 1.",
+        "For each index, left clips index-radius to zero and right clips index+radius+1 to n without overflowing a large radius addition.",
+        "Multiply prefix[left] by suffix[right] to omit the full neighborhood. multiply checks signed 64-bit overflow before every product; C++ throws when intermediate exact products cannot fit."
+      ],
+      "trace": {
+        "input": "nums=[1,2,3,4], radius=1",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "build tables",
+            "prefix=[1,1,2,6,24], suffix=[24,24,12,4,1]",
+            "All needed outside products available"
+          ],
+          [
+            "indices 0,1",
+            "Use (left,right)=(0,2),(0,3)",
+            "result starts [12,4]"
+          ],
+          [
+            "indices 2,3",
+            "Use (1,4),(2,4); finish",
+            "result=[12,4,1,2]"
+          ]
+        ],
+        "output": "[12,4,1,2]"
+      },
+      "walkthrough": [
+        "build tables. prefix=[1,1,2,6,24], suffix=[24,24,12,4,1] All needed outside products available",
+        "indices 0,1. Use (left,right)=(0,2),(0,3) result starts [12,4]",
+        "indices 2,3. Use (1,4),(2,4); finish result=[12,4,1,2]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) auxiliary plus O(n) output",
+        "notes": "n is input length. Prefix/suffix arrays hold int64_t products and throw overflow_error when any intermediate product cannot fit; Python computes exact unbounded products."
+      },
+      "cppNotes": "n is input length. Prefix/suffix arrays hold int64_t products and throw overflow_error when any intermediate product cannot fit; Python computes exact unbounded products."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is input length. Official prefix/suffix and output products fit signed 32-bit; int64_t accumulators safely evaluate these products. No division is used.",
+  "codeExplanation": [
+    "products[index] first stores the product strictly before index. prefix starts at the multiplicative identity 1 so the first entry excludes all left factors.",
+    "Scan backward with suffix, the product strictly after index. Multiplying it into products[index] combines the disjoint left and right factors.",
+    "Update suffix only after using it, excluding the current factor. Zeros require no special division case; the official prefix/suffix bounds justify integer arithmetic."
+  ],
+  "trace": {
+    "input": "nums=[1,2,3,4]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "forward pass",
+        "Write prefix before multiplying current value",
+        "products=[1,1,2,6]; prefix=24"
+      ],
+      [
+        "index=3,then 2 backward",
+        "Multiply by suffix 1,then 4",
+        "products=[1,1,8,6]; suffix=12"
+      ],
+      [
+        "index=1,then 0",
+        "Multiply by suffix 12,then 24",
+        "products=[24,12,8,6]; return"
+      ]
+    ],
+    "output": "[24,12,8,6]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n) output; O(1) other auxiliary",
+    "notes": "n is input length. Official prefix/suffix and output products fit signed 32-bit; int64_t accumulators safely evaluate these products. No division is used."
+  }
+}

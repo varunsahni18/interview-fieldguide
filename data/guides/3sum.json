@@ -1,0 +1,181 @@
+{
+  "slug": "3sum",
+  "pattern": "Sorted anchor and two pointers",
+  "summary": "Fix one value, then solve a sorted two-sum problem while skipping duplicate runs.",
+  "intuition": [
+    "Each zero-sum triple can be described by its smallest sorted element and a pair to its right. Sorting turns the pair search into monotone endpoint elimination.",
+    "Skip repeated anchor values and, after finding a pair, skip equal endpoint runs. This removes duplicate triples structurally instead of storing every triple in a set afterward."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate triples",
+      "description": "Try every i<j<k, check the sum, and canonicalize successful triples in a set to remove duplicates.",
+      "time": "O(n³)",
+      "space": "O(k) distinct output/set storage"
+    },
+    {
+      "name": "Sorted anchor scan",
+      "description": "Sort a copy, fix each distinct anchor, then move two pointers toward its negation. Skip repeated endpoint values after an equality.",
+      "time": "O(n²)",
+      "space": "O(n+k) including copied input and output"
+    }
+  ],
+  "walkthrough": [
+    "For [-1,0,1,2,-1,-4], sorting yields [-4,-1,-1,0,1,2]. The -4 anchor finds no pair totaling 4.",
+    "With anchor -1, pairs (-1,2) and (0,1) produce [-1,-1,2] and [-1,0,1]. Skip the duplicate -1 anchor."
+  ],
+  "correctness": "Every sorted triple has a unique first value considered by the anchor loop. For that anchor, two-pointer elimination never removes a possible target pair: a small sum rules out the left endpoint and a large sum rules out the right. Equality emits one valid triple; skipping identical runs removes only repeated value triples, not distinct answers. Hence every distinct zero-sum triple is emitted exactly once.",
+  "complexity": {
+    "time": "O(n²)",
+    "space": "O(n+k)",
+    "notes": "n is input length and k is number of returned triples. sorted(nums) intentionally preserves the caller’s order and allocates O(n); Python sorting may also need linear workspace. Output can be quadratic."
+  },
+  "pitfalls": [
+    "Advance both pair pointers after equality and skip duplicates on both sides.",
+    "Deduplicate by values, not by index triples; repeated values can still be required within a valid answer."
+  ],
+  "variations": [
+    {
+      "name": "Closest triple sum",
+      "description": "For at least three values, return a triple sum minimizing absolute difference from target; any optimum tie is allowed.",
+      "intuition": "Retain the anchor and endpoint search, but record the closest sum before moving. A too-small sum can improve only by increasing the left endpoint; a too-large sum by decreasing the right.",
+      "time": "O(n²)",
+      "space": "O(n)",
+      "code": "def three_sum_closest(nums: list[int], target: int) -> int:\n    \"\"\"Find the closest triple sum in a sorted copy.\"\"\"\n    if len(nums) < 3:\n        raise ValueError('at least three values are required')\n    values = sorted(nums)\n    answer = sum(values[:3])\n    for anchor in range(len(values) - 2):\n        left, right = (anchor + 1, len(values) - 1)\n        while left < right:\n            total = values[anchor] + values[left] + values[right]\n            if abs(total - target) < abs(answer - target):\n                answer = total\n            if total == target:\n                return total\n            if total < target:\n                left += 1\n            else:\n                right -= 1\n    return answer\n",
+      "example": "[-1,2,1,-4], target 1 gives 2.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <stdexcept>\n#include <vector>\n\nstd::int64_t three_sum_closest(std::vector<int> nums, int target) {\n    if (nums.size() < 3)\n        throw std::invalid_argument(\"at least three values required\");\n    std::sort(nums.begin(), nums.end());\n    auto difference = [target](std::int64_t value) {\n        auto delta = value - target;\n        return delta < 0 ? -delta : delta;\n    };\n    std::int64_t answer = static_cast<std::int64_t>(nums[0]) + nums[1] + nums[2];\n    for (std::size_t anchor = 0; anchor + 2 < nums.size(); ++anchor) {\n        std::size_t left = anchor + 1, right = nums.size() - 1;\n        while (left < right) {\n            auto total = static_cast<std::int64_t>(nums[anchor]) + nums[left] + nums[right];\n            if (difference(total) < difference(answer))\n                answer = total;\n            if (total == target)\n                return total;\n            if (total < target)\n                ++left;\n            else\n                --right;\n        }\n    }\n    return answer;\n}\n",
+      "codeExplanation": [
+        "Sort a value-copy nums and initialize answer from a valid triple. difference compares widened sums to target safely for int inputs.",
+        "For each anchor, record any improved endpoint sum and return immediately on an exact match.",
+        "Move left when total is too small and right when too large. For each discarded endpoint, alternative partners in the discarded direction cannot give a closer total than the pair already checked."
+      ],
+      "trace": {
+        "input": "nums=[-1,2,1,-4], target=1",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "sorted nums=[-4,-1,1,2]",
+            "Initial answer=-4; anchor -4 examines totals -3,-1",
+            "answer=-1 after first anchor"
+          ],
+          [
+            "anchor=-1,left=2,right=3",
+            "total=-1+1+2=2; error 1 improves error 2",
+            "answer=2"
+          ],
+          [
+            "left/right meet after decrement",
+            "No other triples remain",
+            "return 2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "sorted nums=[-4,-1,1,2]. Initial answer=-4; anchor -4 examines totals -3,-1 answer=-1 after first anchor",
+        "anchor=-1,left=2,right=3. total=-1+1+2=2; error 1 improves error 2 answer=2",
+        "left/right meet after decrement. No other triples remain return 2"
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n) input copy plus O(log(n+1)) sorting stack",
+        "notes": "n is input length. By-value nums is deliberately sorted privately; widened sums avoid int overflow."
+      },
+      "cppNotes": "n is input length. By-value nums is deliberately sorted privately; widened sums avoid int overflow."
+    },
+    {
+      "name": "Count index triples below a target",
+      "description": "Count all i<j<k whose values sum to less than target. Duplicate values at different indices count separately.",
+      "intuition": "When a sorted triple at (anchor,left,right) is below target, every partner from left+1 through right also works with that anchor and left. Add right-left at once, then advance left.",
+      "time": "O(n²)",
+      "space": "O(n)",
+      "code": "def count_three_sum_smaller(nums: list[int], target: int) -> int:\n    \"\"\"Count index triples, aggregating entire valid endpoint ranges.\"\"\"\n    values = sorted(nums)\n    count = 0\n    for anchor in range(len(values) - 2):\n        left, right = (anchor + 1, len(values) - 1)\n        while left < right:\n            if values[anchor] + values[left] + values[right] < target:\n                count += right - left\n                left += 1\n            else:\n                right -= 1\n    return count\n",
+      "example": "[-2,0,1,3], target 2 has two qualifying index triples.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t count_three_sum_smaller(std::vector<int> nums, int target) {\n    std::sort(nums.begin(), nums.end());\n    std::uint64_t count = 0;\n    for (std::size_t anchor = 0; anchor + 2 < nums.size(); ++anchor) {\n        std::size_t left = anchor + 1, right = nums.size() - 1;\n        while (left < right) {\n            if (static_cast<std::int64_t>(nums[anchor]) + nums[left] + nums[right] < target) {\n                if (count > std::numeric_limits<std::uint64_t>::max() - (right - left))\n                    throw std::overflow_error(\"triple count overflow\");\n                count += right - left;\n                ++left;\n            } else\n                --right;\n        }\n    }\n    return count;\n}\n",
+      "codeExplanation": [
+        "Sorting changes only order, not the number of index combinations; duplicate values remain separate entries.",
+        "If anchor+left+right is below target, then every partner from left+1 through right also works with that anchor/left. Add right-left at once and increment left.",
+        "Otherwise decrement right to lower the sum. Do not skip duplicate values because their index combinations must be counted; uint64_t additions are checked."
+      ],
+      "trace": {
+        "input": "nums=[-2,0,1,3], target=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "anchor=0,left=1,right=3",
+            "-2+0+3=1<2: both partners 1 and 3 qualify",
+            "count=2,left=2"
+          ],
+          [
+            "anchor=0,left=2,right=3",
+            "-2+1+3=2 is not strictly smaller",
+            "right=2; end this anchor"
+          ],
+          [
+            "anchor=1,left=2,right=3",
+            "0+1+3=4 fails; finish",
+            "return count=2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "anchor=0,left=1,right=3. -2+0+3=1<2: both partners 1 and 3 qualify count=2,left=2",
+        "anchor=0,left=2,right=3. -2+1+3=2 is not strictly smaller right=2; end this anchor",
+        "anchor=1,left=2,right=3. 0+1+3=4 fails; finish return count=2"
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n) input copy plus O(log(n+1)) sorting stack",
+        "notes": "n is input length. Duplicate entries remain separate indices. uint64_t count additions are checked for overflow."
+      },
+      "cppNotes": "n is input length. Duplicate entries remain separate indices. uint64_t count additions are checked for overflow."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "ordered is a sorted copy, preserving nums. Fix anchor and solve a two-pointer pair sum among later positions using widened arithmetic.",
+    "Skip repeated anchors and, after a zero sum, skip every copy of the selected low/high endpoints. This prevents duplicate value triples without removing needed repeated occurrences.",
+    "A negative total advances left and a positive total decreases right. If the anchor itself is positive, all later values are positive and no zero-sum triple remains."
+  ],
+  "trace": {
+    "input": "nums=[-1,0,1,2,-1,-4]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "ordered=[-4,-1,-1,0,1,2]",
+        "Anchor -4 finds no pair summing 4",
+        "triples=[]"
+      ],
+      [
+        "anchor=1, value=-1",
+        "Pair -1,2 hits zero; skip duplicate -1",
+        "triples=[[-1,-1,2]]"
+      ],
+      [
+        "same anchor, pair 0,1",
+        "Hit zero; later duplicate anchor skipped",
+        "triples=[[-1,-1,2],[-1,0,1]]; finish"
+      ]
+    ],
+    "output": "[[-1,-1,2],[-1,0,1]]"
+  },
+  "complexityCpp": {
+    "time": "O(n²)",
+    "space": "O(n+k)",
+    "notes": "n is input length, k returned triples. ordered copies nums intentionally; sorting uses O(log n) stack within the O(n) copy cost."
+  },
+  "cppNotes": "n is input length, k returned triples. ordered copies nums intentionally; sorting uses O(log n) stack within the O(n) copy cost."
+}

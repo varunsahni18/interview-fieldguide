@@ -1,0 +1,181 @@
+{
+  "slug": "merge-k-sorted-lists",
+  "pattern": "Heap frontier over sorted streams",
+  "summary": "Keep only the smallest unconsumed node from each sorted list, then advance the stream that produced the global minimum.",
+  "intuition": [
+    "The global next node must be one of the current list heads; nodes behind a head cannot beat it.",
+    "A min-heap selects among k heads in logarithmic time. A unique counter breaks value ties without comparing node objects."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated minimum scan",
+      "description": "At every output step scan all k list heads, detach the smallest, and advance that head.",
+      "time": "O(Nk)",
+      "space": "O(1) auxiliary, reusing nodes"
+    },
+    {
+      "name": "Min-heap stream frontier",
+      "description": "Heapify nonempty heads, repeatedly pop the minimum node, append it, and push its successor. Balanced pairwise merges are another O(N log k) option.",
+      "time": "O(k + N log k)",
+      "space": "O(k) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For 1→4, 1→3 and 2→6, the heap starts with values 1,1,2.",
+    "After removing a 1, its successor enters; repeated removal yields 1,1,2,3,4,6."
+  ],
+  "correctness": "The heap contains the first unconsumed node of every nonempty stream. All other unconsumed nodes are no smaller than their stream head, so the minimum heap head is globally smallest. Advancing only that stream restores the invariant and eventually emits every node once.",
+  "complexity": {
+    "time": "O(k + N log k)",
+    "space": "O(k) auxiliary",
+    "notes": "N is total nodes and k is number of lists (use log(max(2,k)) for k≤1). Input nodes are relinked, not copied. Lists must be acyclic and node-disjoint; shared tails would require identity deduplication."
+  },
+  "pitfalls": [
+    "Heap tuples need a tie breaker because ListNode instances are not orderable.",
+    "Save the successor before relinking; explicitly terminate the final chain."
+  ],
+  "variations": [
+    {
+      "name": "Merge sorted arrays",
+      "description": "Return one sorted array from k ascending arrays, retaining duplicates.",
+      "intuition": "Use the same frontier but store array and element indices; each popped entry exposes its row’s next value.",
+      "time": "O(k + N log k)",
+      "space": "O(k) heap plus O(N) output",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef merge_arrays(arrays: list[list[int]]) -> list[int]:\n    \"\"\"Merge arrays without flatten-and-sort.\"\"\"\n    heap = [(row[0], index, 0) for index, row in enumerate(arrays) if row]\n    heapq.heapify(heap)\n    result: list[int] = []\n    while heap:\n        value, row, col = heapq.heappop(heap)\n        result.append(value)\n        if col + 1 < len(arrays[row]):\n            heapq.heappush(heap, (arrays[row][col + 1], row, col + 1))\n    return result\n",
+      "example": "[[1,3],[],[2,2]] gives [1,2,2,3].",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <queue>\n#include <tuple>\n#include <vector>\n\nstd::vector<int> merge_arrays(const std::vector<std::vector<int>>& arrays) {\n    using Entry = std::tuple<int, std::size_t, std::size_t>;\n    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> heap;\n    for (std::size_t row = 0; row < arrays.size(); ++row)\n        if (!arrays[row].empty())\n            heap.emplace(arrays[row][0], row, 0);\n    std::vector<int> result;\n    while (!heap.empty()) {\n        const auto [value, row, col] = heap.top();\n        heap.pop();\n        result.push_back(value);\n        if (col + 1 < arrays[row].size())\n            heap.emplace(arrays[row][col + 1], row, col + 1);\n    }\n    return result;\n}\n",
+      "cppNotes": "k is array count and N total elements; input arrays are borrowed by const reference and output values are copied.",
+      "codeExplanation": [
+        "heap entries store value,row,col, identifying the unread head of each nonempty array.",
+        "Popping the minimum appends one element to result, then exposes only the next element in that array.",
+        "Because each array is sorted, these heads contain the next global minimum; the heap never needs all N values at once."
+      ],
+      "trace": {
+        "input": "arrays=[[1,3],[],[2,2]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "Push (1,0,0) and (2,2,0)",
+            "result=[]"
+          ],
+          [
+            "Pop 1 then 2",
+            "Push successor 3, then second 2",
+            "result=[1,2]; heap={2,3}"
+          ],
+          [
+            "Pop 2 then 3",
+            "Both rows become exhausted",
+            "result=[1,2,2,3]; return"
+          ]
+        ],
+        "output": "[1,2,2,3]"
+      },
+      "walkthrough": [
+        "Initialize; Push (1,0,0) and (2,2,0); result=[].",
+        "Pop 1 then 2; Push successor 3, then second 2; result=[1,2]; heap={2,3}.",
+        "Pop 2 then 3; Both rows become exhausted; result=[1,2,2,3]; return."
+      ],
+      "complexityCpp": {
+        "time": "O(k + N log(k+1))",
+        "space": "O(k) heap plus O(N) output",
+        "notes": "k is array count and N total elements; input arrays are borrowed by const reference and output values are copied."
+      }
+    },
+    {
+      "name": "Merge distinct values",
+      "description": "Merge node-disjoint sorted chains but keep only one node for each value. Uses original Solution and ListNode; input nodes may be relinked.",
+      "intuition": "Merge normally, then remove adjacent equal-valued nodes because duplicates are contiguous in sorted order.",
+      "time": "O(k + N log k)",
+      "space": "O(k) auxiliary",
+      "code": "from __future__ import annotations\n\ndef merge_unique(lists: list[ListNode | None]) -> ListNode | None:\n    \"\"\"Merge and deduplicate adjacent equal values.\"\"\"\n    head = Solution().mergeKLists(lists)\n    cursor = head\n    while cursor and cursor.next:\n        if cursor.val == cursor.next.val:\n            cursor.next = cursor.next.next\n        else:\n            cursor = cursor.next\n    return head\n",
+      "example": "1→1 and 1→2 become 1→2.",
+      "codeCpp": "#include <vector>\n\nListNode* merge_unique(const std::vector<ListNode*>& lists) {\n    auto* head = Solution{}.mergeKLists(lists);\n    auto* cursor = head;\n    while (cursor && cursor->next) {\n        if (cursor->val == cursor->next->val)\n            cursor->next = cursor->next->next;\n        else\n            cursor = cursor->next;\n    }\n    return head;\n}\n",
+      "cppNotes": "k is list count and N original node count. Merge is followed by a linear duplicate scan. Excluded nodes remain caller-owned, requiring retained allocation ownership for cleanup.",
+      "codeExplanation": [
+        "merge_unique first relinks the node-disjoint inputs using the original mergeKLists routine, putting equal values consecutively.",
+        "cursor keeps one representative; an equal next value is bypassed without advancing cursor, so arbitrarily long duplicate runs are removed.",
+        "The snippet does not delete bypassed nodes because ownership remains with the caller. Callers must retain allocation ownership to reclaim both retained and excluded nodes."
+      ],
+      "trace": {
+        "input": "lists=[1,1->2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Merge all nodes",
+            "Original heap merge yields 1->1->2",
+            "cursor points at first 1"
+          ],
+          [
+            "Compare adjacent ones",
+            "Bypass cursor->next",
+            "Chain becomes 1->2; excluded node still caller-owned"
+          ],
+          [
+            "Compare 1 and 2",
+            "Advance cursor to 2; next is null",
+            "Return 1->2"
+          ]
+        ],
+        "output": "1->2"
+      },
+      "walkthrough": [
+        "Merge all nodes; Original heap merge yields 1->1->2; cursor points at first 1.",
+        "Compare adjacent ones; Bypass cursor->next; Chain becomes 1->2; excluded node still caller-owned.",
+        "Compare 1 and 2; Advance cursor to 2; next is null; Return 1->2."
+      ],
+      "complexityCpp": {
+        "time": "O(k + N log(k+1))",
+        "space": "O(k)",
+        "notes": "k is list count and N original node count. Merge is followed by a linear duplicate scan. Excluded nodes remain caller-owned, requiring retained allocation ownership for cleanup."
+      }
+    }
+  ],
+  "testNotes": "Checks no lists, all-empty lists and duplicate-valued interleaved lists; variations exercise array streams and merged deduplication. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "k is input list count, N total nodes. Each nonempty list contributes one heap head; output relinks node-disjoint caller-owned nodes.",
+  "codeExplanation": [
+    "heap holds one currently smallest unread node from each list, ordered by value and a unique sequence tie-breaker.",
+    "Popping its minimum selects the globally next value. following is saved before tail relinks the chosen node into the output.",
+    "Only following from that same list enters heap. Setting tail->next=nullptr terminates the chain; input lists must be node-disjoint and nodes remain caller-owned."
+  ],
+  "trace": {
+    "input": "lists=[1->4,2]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Initialize",
+        "Push heads 1 and 2",
+        "heap minimum=1; dummy.next=nullptr"
+      ],
+      [
+        "Pop 1",
+        "Append node 1 and push its following node 4",
+        "Output prefix 1; heap={2,4}"
+      ],
+      [
+        "Pop 2 then 4",
+        "Append both; no following nodes",
+        "Return 1->2->4; heap empty"
+      ]
+    ],
+    "output": "1->2->4"
+  },
+  "complexityCpp": {
+    "time": "O(k + N log(k+1))",
+    "space": "O(k)",
+    "notes": "k is input list count, N total nodes. Each nonempty list contributes one heap head; output relinks node-disjoint caller-owned nodes."
+  }
+}

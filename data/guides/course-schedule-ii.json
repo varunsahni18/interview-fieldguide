@@ -1,0 +1,180 @@
+{
+  "slug": "course-schedule-ii",
+  "pattern": "Constructive topological order",
+  "summary": "The removal sequence of zero-indegree courses is itself a valid schedule.",
+  "intuition": [
+    "Validating every possible permutation throws away the local information in prerequisite counts.",
+    "Append each available course as soon as it is removed; an unfinished remainder signals a cycle."
+  ],
+  "approaches": [
+    {
+      "name": "Permutation search",
+      "description": "Generate permutations and return the first that places every prerequisite before its course.",
+      "time": "O(V!·(V+E))",
+      "space": "O(V+E)"
+    },
+    {
+      "name": "Kahn order construction",
+      "description": "Build indegrees and outgoing dependents, remove available courses with a queue, and return the order only if its length is V.",
+      "time": "O(V+E)",
+      "space": "O(V+E)"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,0],[2,0],[3,1],[3,2]], only 0 is initially available.",
+    "Removing 0 exposes 1 and 2; both must finish before 3. One valid order is [0,1,2,3]."
+  ],
+  "correctness": "At the moment a course is appended all its prerequisite edges have been removed, so every prerequisite already appears earlier. If V nodes are appended this is a complete valid order; otherwise a remaining directed cycle makes any complete order impossible.",
+  "complexity": {
+    "time": "O(V+E)",
+    "space": "O(V+E)",
+    "notes": "There may be many valid answers. Queue order provides a deterministic result from course ids and input edge order but does not guarantee lexicographic minimality."
+  },
+  "pitfalls": [
+    "Do not return a partial order on cyclic input.",
+    "Include isolated course ids in the initial zero-indegree set."
+  ],
+  "variations": [
+    {
+      "name": "Lexicographically smallest schedule",
+      "description": "Return the lexicographically smallest legal order, or [] for a cycle.",
+      "intuition": "A min-heap selects the smallest currently legal next id; this greedy prefix choice cannot block a valid continuation in a DAG.",
+      "time": "O(E+V log V)",
+      "space": "O(V+E)",
+      "code": "import heapq\n\ndef smallest_course_order(count: int, prerequisites: list[list[int]]) -> list[int]:\n    \"\"\"Return the lexicographically smallest legal order, or [] for a cycle.\"\"\"\n    edges = [[] for _ in range(count)]\n    indegree = [0] * count\n    for course, prerequisite in prerequisites:\n        edges[prerequisite].append(course)\n        indegree[course] += 1\n    heap = [i for i in range(count) if indegree[i] == 0]\n    heapq.heapify(heap)\n    order = []\n    while heap:\n        node = heapq.heappop(heap)\n        order.append(node)\n        for child in edges[node]:\n            indegree[child] -= 1\n            if indegree[child] == 0:\n                heapq.heappush(heap, child)\n    return order if len(order) == count else []\n",
+      "example": "Three courses with only 0→2 give [0,1,2].",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <queue>\n#include <vector>\n\nstd::vector<int> lexical_course_order(int count,\n                                      const std::vector<std::vector<int>>& prerequisites) {\n    auto [outgoing, indegree] = course_graph(count, prerequisites);\n    std::priority_queue<int, std::vector<int>, std::greater<int>> ready;\n    for (int course = 0; course < count; ++course)\n        if (indegree[course] == 0)\n            ready.push(course);\n    std::vector<int> order;\n    while (!ready.empty()) {\n        int course = ready.top();\n        ready.pop();\n        order.push_back(course);\n        for (int next : outgoing[course])\n            if (--indegree[next] == 0)\n                ready.push(next);\n    }\n    if (order.size() != static_cast<std::size_t>(count))\n        return {};\n    return order;\n}\n",
+      "cppNotes": "V is course count,E prerequisite entries. Every vertex enters/exits a min-heap once, adding O(V log V) to edge processing; graph/output use O(V+E).",
+      "codeExplanation": [
+        "Replace FIFO ready with a min-priority queue, always extracting the smallest currently legal course id.",
+        "Every valid topological order must next select some zero-indegree course. Choosing the smallest such id minimizes the first position where an alternative order could differ.",
+        "Remove outgoing prerequisites as usual and insert newly ready ids into the heap. Return empty if a cycle prevents collecting all count courses; heap operations add a log V factor."
+      ],
+      "trace": {
+        "input": "count=4, prerequisites=[[1,0],[3,1]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initial legal ids0,2",
+            "ready min-heap contains{0,2}"
+          ],
+          [
+            "extract0",
+            "order=[0]; unlock1; heap{1,2}"
+          ],
+          [
+            "extract1",
+            "order=[0,1]; unlock3; heap{2,3}"
+          ],
+          [
+            "extract2 then3",
+            "order=[0,1,2,3]; finish"
+          ]
+        ],
+        "output": "Return lexicographically smallest [0,1,2,3]."
+      },
+      "walkthrough": [
+        "initial legal ids0,2: ready min-heap contains{0,2}",
+        "extract0: order=[0]; unlock1; heap{1,2}",
+        "extract1: order=[0,1]; unlock3; heap{2,3}",
+        "extract2 then3: order=[0,1,2,3]; finish",
+        "Return lexicographically smallest [0,1,2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(E+V log V)",
+        "space": "O(V+E)",
+        "notes": "V is course count,E prerequisite entries. Every vertex enters/exits a min-heap once, adding O(V log V) to edge processing; graph/output use O(V+E)."
+      }
+    },
+    {
+      "name": "Is the legal order unique?",
+      "description": "Return true exactly when there is one topological order; cycles return false.",
+      "intuition": "More than one available course gives interchangeable next choices; exactly one at every step forces the entire order.",
+      "time": "O(V+E)",
+      "space": "O(V+E)",
+      "code": "from collections import deque\n\ndef unique_course_order(count: int, prerequisites: list[list[int]]) -> bool:\n    \"\"\"Return true exactly when there is one topological order; cycles return false.\"\"\"\n    edges = [[] for _ in range(count)]\n    indegree = [0] * count\n    for course, prerequisite in prerequisites:\n        edges[prerequisite].append(course)\n        indegree[course] += 1\n    queue = deque((i for i in range(count) if indegree[i] == 0))\n    completed = 0\n    unique = True\n    while queue:\n        unique = unique and len(queue) == 1\n        node = queue.popleft()\n        completed += 1\n        for child in edges[node]:\n            indegree[child] -= 1\n            if indegree[child] == 0:\n                queue.append(child)\n    return unique and completed == count\n",
+      "example": "0→1→2 is unique; 0→1 and 0→2 is not.",
+      "codeCpp": "#include <queue>\n#include <vector>\n\nbool unique_course_order(int count, const std::vector<std::vector<int>>& prerequisites) {\n    auto [outgoing, indegree] = course_graph(count, prerequisites);\n    std::queue<int> ready;\n    for (int course = 0; course < count; ++course)\n        if (indegree[course] == 0)\n            ready.push(course);\n    int completed = 0;\n    while (!ready.empty()) {\n        if (ready.size() != 1)\n            return false;\n        int course = ready.front();\n        ready.pop();\n        ++completed;\n        for (int next : outgoing[course])\n            if (--indegree[next] == 0)\n                ready.push(next);\n    }\n    return completed == count;\n}\n",
+      "cppNotes": "V is course count,E prerequisite entries. Ready-size checks add constant work per processed vertex and store the original O(V+E) graph/frontier.",
+      "codeExplanation": [
+        "At each topological step, a unique order requires exactly one currently ready course. Two ready courses can be swapped first to create distinct valid orders.",
+        "If ready.size()!=1 while processing, return false immediately. Otherwise remove that forced course and unlock its dependents.",
+        "After the queue empties, completed must equal count; a cycle supplies no complete legal order and therefore cannot be called unique. This checks uniqueness without enumerating schedules."
+      ],
+      "trace": {
+        "input": "count=3, prerequisites=[[1,0],[2,1]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initial ready=[0]",
+            "Exactly one choice; remove0 and unlock1"
+          ],
+          [
+            "ready=[1]",
+            "Exactly one choice; remove1 and unlock2"
+          ],
+          [
+            "ready=[2]",
+            "Exactly one choice; remove2; completed=3"
+          ]
+        ],
+        "output": "Return true; replacing the chain with edges0->1 and0->2 gives two choices after0 and returns false."
+      },
+      "walkthrough": [
+        "initial ready=[0]: Exactly one choice; remove0 and unlock1",
+        "ready=[1]: Exactly one choice; remove1 and unlock2",
+        "ready=[2]: Exactly one choice; remove2; completed=3",
+        "Return true; replacing the chain with edges0->1 and0->2 gives two choices after0 and returns false."
+      ],
+      "complexityCpp": {
+        "time": "O(V+E)",
+        "space": "O(V+E)",
+        "notes": "V is course count,E prerequisite entries. Ready-size checks add constant work per processed vertex and store the original O(V+E) graph/frontier."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Build outgoing lists and indegree, then enqueue zero-indegree ids in increasing id order. Each ready node can legally appear next in a topological ordering.",
+    "Pop ready, append to order, and decrement its dependents. A dependent is appended to the queue only when all its prerequisites have been removed.",
+    "Return order only if its size equals numCourses; otherwise return an empty vector because a cycle prevented a complete legal order. FIFO produces one valid deterministic order, without promising lexicographic minimality."
+  ],
+  "trace": {
+    "input": "numCourses=4, prerequisites=[[1,0],[2,0],[3,1],[3,2]]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "initial indegree=[0,1,1,2]",
+        "ready=[0], order=[]"
+      ],
+      [
+        "pop0",
+        "order=[0]; enqueue1,2"
+      ],
+      [
+        "pop1 then2",
+        "order=[0,1,2]; indegree[3] goes2->1->0; enqueue3"
+      ],
+      [
+        "pop3",
+        "order=[0,1,2,3]; all courses included"
+      ]
+    ],
+    "output": "Return [0,1,2,3]."
+  },
+  "complexityCpp": {
+    "time": "O(V+E)",
+    "space": "O(V+E)",
+    "notes": "V is course count and E prerequisite entries. Kahn traversal reads every adjacency entry once, keeping O(V+E) graph and queue/order storage. Input ordering determines one valid result, not necessarily the lexical minimum."
+  },
+  "cppNotes": "V is course count and E prerequisite entries. Kahn traversal reads every adjacency entry once, keeping O(V+E) graph and queue/order storage. Input ordering determines one valid result, not necessarily the lexical minimum."
+}

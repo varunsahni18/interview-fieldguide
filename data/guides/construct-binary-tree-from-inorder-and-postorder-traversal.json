@@ -1,0 +1,181 @@
+{
+  "slug": "construct-binary-tree-from-inorder-and-postorder-traversal",
+  "pattern": "Reverse traversal-boundary stack",
+  "summary": "Read postorder backwards to discover root, then right subtree, then left subtree.",
+  "intuition": [
+    "Recursive slicing can copy nearly the entire input at each level of a skewed tree.",
+    "Reversing the preorder/inorder stack idea closes right subtrees using a reverse inorder cursor."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive slicing",
+      "description": "Choose postorder’s final value as root, find its inorder position, slice the left and right traversals, and recurse.",
+      "time": "O(n²)",
+      "space": "O(n²) copied slices worst case"
+    },
+    {
+      "name": "Index map with traversal ranges",
+      "description": "Precompute inorder positions, then split index ranges around each root taken from the end of its postorder range. This eliminates repeated index scans and subarray copies. It uses an O(n) map and O(h) recursive calls; the final reverse-ancestor stack avoids both the map and deep call-stack growth.",
+      "time": "O(n) expected",
+      "space": "O(n) map plus O(h) recursion and O(n) output"
+    },
+    {
+      "name": "Reverse ancestor stack",
+      "description": "Create nodes in reverse postorder. Attach right children until ancestors match reverse inorder; pop completed ancestors and attach the next node as a left child.",
+      "time": "O(n)",
+      "space": "O(h) auxiliary plus O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "in=[9,3,15,20,7], post=[9,15,7,20,3]: create root 3, then right child 20 and its right child 7.",
+    "Reverse inorder closes 7 and 20; attach 15 as 20.left, then eventually 9 as 3.left."
+  ],
+  "correctness": "Reverse postorder introduces a parent before its right and left descendants. The stack and reverse inorder cursor mark exactly the ancestors whose right side is unfinished, so a nonmatch extends right and a completed run identifies the correct left-child parent.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h) auxiliary plus O(n) output",
+    "notes": "n distinct valid traversal values are assumed. Index-based reverse access avoids allocating reversed input copies."
+  },
+  "pitfalls": [
+    "Attach right before left when consuming postorder backwards.",
+    "Keep reverse inorder bounds valid by relying on valid traversal input."
+  ],
+  "variations": [
+    {
+      "name": "Recover preorder",
+      "description": "Return preorder from valid inorder/postorder traversals. Uses original Solution.",
+      "intuition": "The reconstructed root-first traversal can be emitted with a right-then-left push order.",
+      "time": "O(n)",
+      "space": "O(n) output and reconstructed tree",
+      "code": "def recovered_preorder(inorder: list[int], postorder: list[int]) -> list[int]:\n    \"\"\"Return preorder from valid inorder/postorder traversals. Uses original Solution.\"\"\"\n    root = Solution().buildTree(inorder, postorder)\n    result = []\n    pending = [root] if root else []\n    while pending:\n        node = pending.pop()\n        result.append(node.val)\n        if node.right:\n            pending.append(node.right)\n        if node.left:\n            pending.append(node.left)\n    return result\n",
+      "example": "in=[2,1,3], post=[2,3,1] gives [1,2,3].",
+      "codeCpp": "#include <vector>\n\nstd::vector<int> recovered_preorder(std::vector<int> inorder, std::vector<int> postorder) {\n    auto root = Solution().buildTree(inorder, postorder);\n    std::vector<int> result;\n    std::vector<TreeNode*> pending;\n    if (root)\n        pending.push_back(root);\n    while (!pending.empty()) {\n        auto node = pending.back();\n        pending.pop_back();\n        result.push_back(node->val);\n        if (node->right)\n            pending.push_back(node->right);\n        if (node->left)\n            pending.push_back(node->left);\n        delete node;\n    }\n    return result;\n}\n",
+      "cppNotes": "n is traversal length. Input vectors and a temporary reconstructed tree use O(n); preorder output is O(n) and the worklist O(h). Each temporary node is deleted after its child pointers are saved.",
+      "codeExplanation": [
+        "Build the temporary caller-independent tree using the original reconstruction method and local traversal copies.",
+        "pending visits root before descendants and pushes right before left. Since the vector is a stack, left is processed next, yielding preorder.",
+        "Save child pointers before deleting each visited temporary node. Returning only result makes ownership clear and avoids retaining the reconstructed tree after traversal."
+      ],
+      "trace": {
+        "input": "inorder=[2,1,3], postorder=[2,3,1]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "buildTree",
+            "root1 with children2,3"
+          ],
+          [
+            "pop1",
+            "result=[1]; push3 then2, delete1"
+          ],
+          [
+            "pop2 then3",
+            "result=[1,2,3]; delete both leaves; finish"
+          ]
+        ],
+        "output": "Return [1,2,3]."
+      },
+      "walkthrough": [
+        "buildTree: root1 with children2,3",
+        "pop1: result=[1]; push3 then2, delete1",
+        "pop2 then3: result=[1,2,3]; delete both leaves; finish",
+        "Return [1,2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is traversal length. Input vectors and a temporary reconstructed tree use O(n); preorder output is O(n) and the worklist O(h). Each temporary node is deleted after its child pointers are saved."
+      }
+    },
+    {
+      "name": "Recover a tree’s height",
+      "description": "Return maximum node-depth directly after reconstruction. Uses original Solution.",
+      "intuition": "Track depth while visiting the recovered nodes; no recursive height calls are needed.",
+      "time": "O(n)",
+      "space": "O(n) reconstructed tree plus O(h) traversal",
+      "code": "def reconstructed_height(inorder: list[int], postorder: list[int]) -> int:\n    \"\"\"Return maximum node-depth directly after reconstruction. Uses original Solution.\"\"\"\n    root = Solution().buildTree(inorder, postorder)\n    pending = [(root, 1)] if root else []\n    height = 0\n    while pending:\n        node, depth = pending.pop()\n        height = max(height, depth)\n        for child in (node.left, node.right):\n            if child:\n                pending.append((child, depth + 1))\n    return height\n",
+      "example": "in=[1,2,3], post=[3,2,1] describes a chain of height 3.",
+      "codeCpp": "#include <algorithm>\n#include <utility>\n#include <vector>\n\nint reconstructed_height(std::vector<int> inorder, std::vector<int> postorder) {\n    auto root = Solution().buildTree(inorder, postorder);\n    std::vector<std::pair<TreeNode*, int>> pending;\n    if (root)\n        pending.emplace_back(root, 1);\n    int height = 0;\n    while (!pending.empty()) {\n        auto [node, depth] = pending.back();\n        pending.pop_back();\n        height = std::max(height, depth);\n        if (node->left)\n            pending.emplace_back(node->left, depth + 1);\n        if (node->right)\n            pending.emplace_back(node->right, depth + 1);\n        delete node;\n    }\n    return height;\n}\n",
+      "cppNotes": "n is traversal length. Local vector copies and temporary reconstructed nodes use O(n), in addition to an O(h) node/depth frontier. Nodes are deleted as visited.",
+      "codeExplanation": [
+        "Reconstruct a temporary tree and initialize pending with root depth one; empty reconstruction leaves height zero.",
+        "Each popped node updates height using its stored depth and schedules children at depth+1. A vector stack replaces recursive depth evaluation.",
+        "Save children before deleting node so the temporary tree is reclaimed during the traversal. Local input vectors, reconstructed nodes, and worklist explain the linear peak storage despite returning one integer."
+      ],
+      "trace": {
+        "input": "inorder=[1,2,3], postorder=[3,2,1]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "buildTree",
+            "root1 with right2 whose right is3"
+          ],
+          [
+            "pop(1,1), then(2,2)",
+            "height moves from1 to2; each processed node deleted"
+          ],
+          [
+            "pop(3,3)",
+            "height=3; delete leaf3; pending empty"
+          ]
+        ],
+        "output": "Return 3."
+      },
+      "walkthrough": [
+        "buildTree: root1 with right2 whose right is3",
+        "pop(1,1), then(2,2): height moves from1 to2; each processed node deleted",
+        "pop(3,3): height=3; delete leaf3; pending empty",
+        "Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is traversal length. Local vector copies and temporary reconstructed nodes use O(n), in addition to an O(h) node/depth frontier. Nodes are deleted as visited."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random distinct-value tree shapes round-trip through both reconstruction algorithms, plus a 4,000-node chain. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Start at postorder.back() and scan postorder backward, which yields root-right-left. ancestors holds the unfinished construction path and inorder_index starts at the end.",
+    "If the top ancestor differs from the current inorder value, the next reverse-postorder node belongs to its right subtree. If it matches, pop all completed ancestors and decrement inorder_index.",
+    "Attach the new node to the last popped parent’s left side and push it. This mirrors preorder reconstruction while avoiding reverse copies and recursive calls."
+  ],
+  "trace": {
+    "input": "inorder=[9,3,15,20,7], postorder=[9,15,7,20,3]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "root3; next20",
+        "3!=last inorder7; attach3.right=20"
+      ],
+      [
+        "next7",
+        "20!=inorder7; attach20.right=7"
+      ],
+      [
+        "next15",
+        "Pop7 and20 while matching inorder; attach20.left=15"
+      ],
+      [
+        "next9",
+        "Pop15 then3; attach3.left=9; finish"
+      ]
+    ],
+    "output": "Return [3,9,20,null,null,15,7]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h) auxiliary plus O(n) output",
+    "notes": "n distinct values describe a valid tree of height h. Reverse indexing creates no reversed copies. The ancestor frontier is O(h) in addition to n caller-owned output nodes."
+  },
+  "cppNotes": "n distinct values describe a valid tree of height h. Reverse indexing creates no reversed copies. The ancestor frontier is O(h) in addition to n caller-owned output nodes."
+}

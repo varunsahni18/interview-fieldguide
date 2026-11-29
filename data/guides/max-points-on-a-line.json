@@ -1,0 +1,181 @@
+{
+  "slug": "max-points-on-a-line",
+  "pattern": "Canonical rational slopes",
+  "summary": "Anchor each point and group the other points by exact reduced direction, avoiding floating-point slope errors.",
+  "intuition": [
+    "Every optimal line contains an anchor point, and all other points on it share one direction from that anchor.",
+    "Normalize (dy,dx) by gcd and a consistent sign. This treats proportional integer differences identically and handles vertical/horizontal lines exactly."
+  ],
+  "approaches": [
+    {
+      "name": "Test every line against every point",
+      "description": "Choose every pair of points, then use a cross-product collinearity test against all n points.",
+      "time": "O(n³)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Group normalized directions per anchor",
+      "description": "For each anchor, count slopes to later points using gcd-reduced integer pairs. The largest bucket plus the anchor gives its best line. Python uses a hash map; C++ uses an ordered map and therefore includes a logarithmic bucket-lookup factor in its separate complexity notes.",
+      "time": "O(n² log M) integer arithmetic bound",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For (1,1),(2,2),(3,3), differences (1,1) and (2,2) both reduce to (1,1).",
+    "The anchor’s bucket count is two, and adding the anchor gives three collinear points."
+  ],
+  "correctness": "For a fixed anchor, equal normalized directions are equivalent to collinearity with that anchor, so each bucket is exactly one line’s other points. Any maximum line has an earliest input-index anchor; all its other points are considered in that anchor’s later-point scan. Taking the maximum therefore finds the global optimum.",
+  "complexity": {
+    "time": "O(n² log M) integer arithmetic bound",
+    "space": "O(n)",
+    "notes": "M bounds coordinate-difference magnitude; gcd contributes O(log M) arithmetic iterations. Under the fixed coordinate limits this is conventionally O(n²). The original points are distinct; duplicate coordinates would need separate counting."
+  },
+  "pitfalls": [
+    "Normalize the sign so opposite direction vectors share the same key.",
+    "Floating-point slope keys can merge different slopes or separate equal rational slopes; use integer ratios."
+  ],
+  "variations": [
+    {
+      "name": "Repeated coordinates allowed",
+      "description": "Return the maximum number of input occurrences on one line, counting duplicate points separately.",
+      "intuition": "Count duplicates of the anchor separately; they lie on every anchor line and must not produce a zero-direction gcd division.",
+      "time": "O(n² log M)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\nfrom math import gcd\n\ndef max_points_duplicates(points: list[list[int]]) -> int:\n    \"\"\"Separate coincident points from direction buckets.\"\"\"\n    best = 0\n    for anchor, (x, y) in enumerate(points):\n        duplicates = 1\n        slopes: dict[tuple[int, int], int] = {}\n        for index in range(anchor + 1, len(points)):\n            dx, dy = (points[index][0] - x, points[index][1] - y)\n            if dx == dy == 0:\n                duplicates += 1\n                continue\n            divisor = gcd(abs(dx), abs(dy))\n            dx, dy = (dx // divisor, dy // divisor)\n            if dx < 0 or (dx == 0 and dy < 0):\n                dx, dy = (-dx, -dy)\n            slopes[dy, dx] = slopes.get((dy, dx), 0) + 1\n        best = max(best, duplicates + max(slopes.values(), default=0))\n    return best\n",
+      "example": "[(0,0),(0,0),(1,1)] counts all three.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <map>\n#include <numeric>\n#include <utility>\n#include <vector>\n\nint max_points_duplicates(const std::vector<std::vector<int>>& points) {\n    int best = 0;\n    for (std::size_t anchor = 0; anchor < points.size(); ++anchor) {\n        int duplicates = 1;\n        int largestBucket = 0;\n        std::map<std::pair<long long, long long>, int> slopes;\n        for (std::size_t index = anchor + 1; index < points.size(); ++index) {\n            long long dx = static_cast<long long>(points[index][0]) - points[anchor][0];\n            long long dy = static_cast<long long>(points[index][1]) - points[anchor][1];\n            if (dx == 0 && dy == 0) {\n                ++duplicates;\n                continue;\n            }\n            const long long divisor = std::gcd(dx, dy);\n            dx /= divisor;\n            dy /= divisor;\n            if (dx < 0 || (dx == 0 && dy < 0)) {\n                dx = -dx;\n                dy = -dy;\n            }\n            largestBucket = std::max(largestBucket, ++slopes[{dy, dx}]);\n        }\n        best = std::max(best, duplicates + largestBucket);\n    }\n    return best;\n}\n",
+      "codeExplanation": [
+        "duplicates counts occurrences coincident with the anchor because they have no unique direction and cannot be normalized by gcd.",
+        "Noncoincident points enter reduced, sign-normalized slope buckets, with largestBucket tracking the largest direction count.",
+        "All duplicates lie on every line through the anchor, so duplicates+largestBucket gives its best line count; std::map gives deterministic lookup bounds."
+      ],
+      "trace": {
+        "input": "points=[[0,0],[0,0],[1,1],[2,2]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "anchor0,index1",
+            "Zero difference; increment duplicates",
+            "duplicates=2,largestBucket=0"
+          ],
+          [
+            "indices2 and3",
+            "Both normalize to key(1,1)",
+            "largestBucket=2"
+          ],
+          [
+            "Finish anchor0",
+            "Add coincident and directed occurrences",
+            "best=4; later anchors cannot improve; return4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "anchor0,index1; Zero difference; increment duplicates; duplicates=2,largestBucket=0.",
+        "indices2 and3; Both normalize to key(1,1); largestBucket=2.",
+        "Finish anchor0; Add coincident and directed occurrences; best=4; later anchors cannot improve; return4."
+      ],
+      "complexityCpp": {
+        "time": "O(n²(log(n+1)+log M))",
+        "space": "O(n)",
+        "notes": "n is occurrence count and M maximum coordinate-difference magnitude. Duplicate anchors are separated before gcd; std::map makes direction lookups deterministic."
+      },
+      "cppNotes": "n is occurrence count and M maximum coordinate-difference magnitude. Duplicate anchors are separated before gcd; std::map makes direction lookups deterministic."
+    },
+    {
+      "name": "Are all points collinear?",
+      "description": "Return whether every supplied point lies on one line, permitting duplicates.",
+      "intuition": "Find one point distinct from the first, then compare all direction cross-products against that baseline; no slope map is necessary.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef all_collinear(points: list[list[int]]) -> bool:\n    \"\"\"Test a common line by exact cross products.\"\"\"\n    if len(points) < 3:\n        return True\n    x, y = points[0]\n    other = next((point for point in points if point != points[0]), None)\n    if other is None:\n        return True\n    dx, dy = (other[0] - x, other[1] - y)\n    return all(((px - x) * dy == (py - y) * dx for px, py in points))\n",
+      "example": "[(0,0),(1,1),(2,3)] returns False.",
+      "codeCpp": "#include <cstddef>\n#include <numeric>\n#include <optional>\n#include <utility>\n#include <vector>\n\nbool all_collinear(const std::vector<std::vector<int>>& points) {\n    std::optional<std::pair<long long, long long>> direction;\n    for (std::size_t index = 1; index < points.size(); ++index) {\n        long long dx = static_cast<long long>(points[index][0]) - points[0][0];\n        long long dy = static_cast<long long>(points[index][1]) - points[0][1];\n        if (dx == 0 && dy == 0) {\n            continue;\n        }\n        const long long divisor = std::gcd(dx, dy);\n        dx /= divisor;\n        dy /= divisor;\n        if (dx < 0 || (dx == 0 && dy < 0)) {\n            dx = -dx;\n            dy = -dy;\n        }\n        const auto slope = std::make_pair(dy, dx);\n        if (direction && *direction != slope) {\n            return false;\n        }\n        direction = slope;\n    }\n    return true;\n}\n",
+      "codeExplanation": [
+        "all_collinear skips points coincident with points[0], then records the first nonzero normalized direction.",
+        "Every later noncoincident point must have exactly that same reduced, sign-normalized slope; an unequal direction returns false.",
+        "This C++ version uses gcd normalization instead of cross multiplication so full signed-32-bit coordinates do not overflow products. Empty, singleton and all-duplicate inputs return true."
+      ],
+      "trace": {
+        "input": "points=[[0,0],[0,0],[1,1],[2,2]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index1",
+            "Coincides with anchor; skip",
+            "direction is unset"
+          ],
+          [
+            "index2",
+            "Normalize dx=1,dy=1",
+            "direction=(1,1)"
+          ],
+          [
+            "index3",
+            "Normalize dx=2,dy=2 to(1,1)",
+            "Matches direction; return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "index1; Coincides with anchor; skip; direction is unset.",
+        "index2; Normalize dx=1,dy=1; direction=(1,1).",
+        "index3; Normalize dx=2,dy=2 to(1,1); Matches direction; return true."
+      ],
+      "complexityCpp": {
+        "time": "O(n log M)",
+        "space": "O(1)",
+        "notes": "n is point count and M maximum nonzero coordinate difference. C++ compares gcd-normalized directions instead of cross products, avoiding overflow for full signed-int coordinates."
+      },
+      "cppNotes": "n is point count and M maximum nonzero coordinate difference. C++ compares gcd-normalized directions instead of cross products, avoiding overflow for full signed-int coordinates."
+    }
+  ],
+  "testNotes": "Checks sloped, vertical/opposite-direction and singleton sets; seeded distinct point sets are compared with all pair-defined lines and exact cross products. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "Each anchor counts later points by a reduced exact slope (dy,dx), avoiding floating-point equality errors.",
+    "Differences are widened before subtraction, gcd reduces the direction, and a fixed sign convention merges opposite directions on the same line.",
+    "slopes is std::map, so bucket operations cost logarithmic time in C++; a bucket count plus the anchor updates best. The original distinct-point contract excludes a zero gcd."
+  ],
+  "trace": {
+    "input": "points=[[1,1],[2,2],[3,3]]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "anchor=0,index=1",
+        "dx=1,dy=1,gcd1; key(1,1)",
+        "slopes[(1,1)]=1,best=2"
+      ],
+      [
+        "anchor=0,index=2",
+        "dx=2,dy=2,gcd2; same key(1,1)",
+        "bucket2,best=3"
+      ],
+      [
+        "anchor=1",
+        "Only one later point; cannot improve3",
+        "Return 3"
+      ]
+    ],
+    "output": "3"
+  },
+  "complexityCpp": {
+    "time": "O(n²(log(n+1)+log M))",
+    "space": "O(n)",
+    "notes": "n is point count, M maximum coordinate-difference magnitude. C++ std::map adds logarithmic bucket lookup, while gcd normalization costs O(log M) arithmetic iterations; signed-int coordinate differences widen to64 bits."
+  },
+  "cppNotes": "n is point count, M maximum coordinate-difference magnitude. C++ std::map adds logarithmic bucket lookup, while gcd normalization costs O(log M) arithmetic iterations; signed-int coordinate differences widen to64 bits."
+}

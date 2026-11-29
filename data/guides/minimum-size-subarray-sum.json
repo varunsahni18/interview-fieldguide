@@ -1,0 +1,187 @@
+{
+  "slug": "minimum-size-subarray-sum",
+  "pattern": "Positive-sum shrinking window",
+  "summary": "Positivity makes the window sum monotone when either boundary advances.",
+  "intuition": [
+    "All input values are positive. Extending a window increases its sum; removing its leftmost value decreases it. That monotonicity lets two pointers find each endpoint’s shortest feasible window.",
+    "Expand right until the target is reached, then repeatedly shrink left while the sum remains large enough. Each position enters and leaves the window at most once."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate subarrays",
+      "description": "For every left endpoint, extend right and accumulate the sum until target is reached. Even with early stopping, many subarrays can be scanned.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Prefix sums and binary search",
+      "description": "Positive values make prefix sums strictly increasing. For each start, binary-search the first prefix exceeding its required threshold.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Sliding window",
+      "description": "Maintain the sum of [left,right], and record/shrink every feasible window immediately.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For target=7 and [2,3,1,2,4,3], the first feasible window [2,3,1,2] has length 4.",
+    "After further expansions and shrinking, [4,3] has length 2; no single value reaches 7, so return 2."
+  ],
+  "correctness": "For each right endpoint, removing left values until the next removal would make the sum too small examines the shortest feasible window ending there. Positive values ensure an earlier discarded left boundary can never yield a shorter future window than its later replacement. Every globally optimal window ends at some processed right endpoint, and its best feasible left boundary is considered, so the minimum recorded length is optimal.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is input length and target>0. This window proof relies on strictly positive values; negative values require a different algorithm."
+  },
+  "pitfalls": [
+    "Use a while loop to shrink repeatedly; one removal per expansion can miss the shortest window.",
+    "Return 0 when no feasible window was found, rather than the sentinel n+1."
+  ],
+  "variations": [
+    {
+      "name": "Allow negative values",
+      "description": "For arbitrary integers and a positive target, return the shortest nonempty subarray with sum at least target, or 0 if absent.",
+      "intuition": "Prefix sums need not increase. Maintain candidate start-prefix indices with increasing prefix values; a later lower prefix dominates an earlier higher one. Pop feasible starts from the front and dominated starts from the back.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "from collections import deque\n\ndef shortest_signed_subarray(nums: list[int], target: int) -> int:\n    \"\"\"Find a shortest threshold subarray via a monotone prefix deque.\"\"\"\n    if target <= 0:\n        raise ValueError('target must be positive')\n    prefix = [0]\n    for value in nums:\n        prefix.append(prefix[-1] + value)\n    candidates: deque[int] = deque()\n    best = len(nums) + 1\n    for end, total in enumerate(prefix):\n        while candidates and total - prefix[candidates[0]] >= target:\n            best = min(best, end - candidates.popleft())\n        while candidates and prefix[candidates[-1]] >= total:\n            candidates.pop()\n        candidates.append(end)\n    return 0 if best > len(nums) else best\n",
+      "example": "[2,-1,2], target=3 gives 3; ordinary shrinking-window logic does not apply.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <deque>\n#include <stdexcept>\n#include <vector>\n\nstd::size_t shortest_signed_subarray(const std::vector<int>& nums, std::int64_t target) {\n    if (target <= 0)\n        throw std::invalid_argument(\"target must be positive\");\n    std::vector<std::int64_t> prefix(nums.size() + 1, 0);\n    for (std::size_t index = 0; index < nums.size(); ++index)\n        prefix[index + 1] = prefix[index] + nums[index];\n    std::deque<std::size_t> candidates;\n    std::size_t best = nums.size() + 1;\n    for (std::size_t end = 0; end < prefix.size(); ++end) {\n        while (!candidates.empty() && prefix[end] - prefix[candidates.front()] >= target) {\n            best = std::min(best, end - candidates.front());\n            candidates.pop_front();\n        }\n        while (!candidates.empty() && prefix[candidates.back()] >= prefix[end])\n            candidates.pop_back();\n        candidates.push_back(end);\n    }\n    return best > nums.size() ? 0 : best;\n}\n",
+      "codeExplanation": [
+        "prefix[end]-prefix[start] expresses signed subarray sums, avoiding the invalid positivity-based shrinking rule.",
+        "candidates holds increasing indices with strictly increasing prefix values. A newer prefix no larger than a tail dominates that older start, so remove such tails.",
+        "While the front forms a valid sum, record its length and pop it: any later end would only lengthen that start’s solution. Each prefix enters/leaves once."
+      ],
+      "trace": {
+        "input": "nums=[2,-1,2], target=3",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "prefix=[0,2,1,3]; end=0,1",
+            "No qualifying sum yet",
+            "candidates=[0,1]"
+          ],
+          [
+            "end=2,prefix=1",
+            "Tail index 1 has prefix 2>=1; remove dominated start",
+            "candidates=[0,2]"
+          ],
+          [
+            "end=3,prefix=3",
+            "Front 0 gives sum 3,length 3; pop it",
+            "best=3; remaining front fails; return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "prefix=[0,2,1,3]; end=0,1. No qualifying sum yet candidates=[0,1]",
+        "end=2,prefix=1. Tail index 1 has prefix 2>=1; remove dominated start candidates=[0,2]",
+        "end=3,prefix=3. Front 0 gives sum 3,length 3; pop it best=3; remaining front fails; return 3"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is array length. Prefix sums and a monotone deque retain at most n+1 entries each; prefix arithmetic uses int64_t."
+      },
+      "cppNotes": "n is array length. Prefix sums and a monotone deque retain at most n+1 entries each; prefix arithmetic uses int64_t."
+    },
+    {
+      "name": "Count subarrays reaching the threshold",
+      "description": "For strictly positive values and positive target, count all nonempty subarrays with sum at least target.",
+      "intuition": "After shrinking until the current window is below target, every start index before left yields a qualifying window ending at right. Add left to the count at each endpoint.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def count_threshold_subarrays(nums: list[int], target: int) -> int:\n    \"\"\"Count threshold-reaching windows under positive-value monotonicity.\"\"\"\n    if target <= 0 or any((value <= 0 for value in nums)):\n        raise ValueError('positive target and values are required')\n    left = total = answer = 0\n    for value in nums:\n        total += value\n        while total >= target:\n            total -= nums[left]\n            left += 1\n        answer += left\n    return answer\n",
+      "example": "[1,2,3], target=3 has four qualifying subarrays: [1,2],[1,2,3],[2,3],[3].",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t count_threshold_subarrays(const std::vector<int>& nums, std::int64_t target) {\n    if (target <= 0)\n        throw std::invalid_argument(\"target must be positive\");\n    for (int value : nums)\n        if (value <= 0)\n            throw std::invalid_argument(\"values must be positive\");\n    std::size_t left = 0;\n    std::int64_t total = 0;\n    std::uint64_t count = 0;\n    for (int value : nums) {\n        total += value;\n        while (total >= target)\n            total -= nums[left++];\n        if (count > std::numeric_limits<std::uint64_t>::max() - left)\n            throw std::overflow_error(\"subarray count overflow\");\n        count += left;\n    }\n    return count;\n}\n",
+      "codeExplanation": [
+        "After adding each value, shrink until total<target. left then counts exactly how many starting positions produce a valid subarray ending at this right boundary.",
+        "Every start before left includes a valid removed-prefix window and positive extra values; starts at or after left have smaller sums and fail.",
+        "Add left to count for each endpoint rather than just tracking one best length. The running total is int64_t and the uint64_t answer is overflow checked."
+      ],
+      "trace": {
+        "input": "nums=[1,2,3], target=3",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=1",
+            "total=1<3; no shrinking",
+            "left=0,count=0"
+          ],
+          [
+            "value=2",
+            "total=3; remove 1 to get 2",
+            "left=1,count=1"
+          ],
+          [
+            "value=3",
+            "total=5; remove 2 then 3 to get 0",
+            "left=3,count=4; return"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "value=1. total=1<3; no shrinking left=0,count=0",
+        "value=2. total=3; remove 1 to get 2 left=1,count=1",
+        "value=3. total=5; remove 2 then 3 to get 0 left=3,count=4; return"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is positive-valued array length. left advances once per value overall; count is uint64_t with checked additions and total is int64_t."
+      },
+      "cppNotes": "n is positive-valued array length. left advances once per value overall; count is uint64_t with checked additions and total is int64_t."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "sum holds nums[left..right] after each extension. With strictly positive values, increasing right only increases sum and increasing left only decreases it.",
+    "While sum>=target, record that window length and remove nums[left], advancing left. This enumerates every potentially shortest valid suffix at the current right boundary.",
+    "Each index enters and leaves at most once. best begins above every possible length; return zero if it is never improved."
+  ],
+  "trace": {
+    "input": "nums=[2,3,1,2,4,3], target=7",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "right=3",
+        "sum=8; record length 4, remove 2",
+        "left=1,sum=6,best=4"
+      ],
+      [
+        "right=4",
+        "sum=10; remove 3 then 1, recording lengths 4 and 3",
+        "left=3,sum=6,best=3"
+      ],
+      [
+        "right=5",
+        "sum=9: length 3; remove 2 then record [4,3] length 2",
+        "left=5,sum=3,best=2; return"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is positive-valued array length; target>0. int64_t stores the active window sum under physically feasible int-sized arrays."
+  },
+  "cppNotes": "n is positive-valued array length; target>0. int64_t stores the active window sum under physically feasible int-sized arrays."
+}

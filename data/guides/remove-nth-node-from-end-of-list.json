@@ -1,0 +1,176 @@
+{
+  "slug": "remove-nth-node-from-end-of-list",
+  "pattern": "Fixed-gap pointers",
+  "summary": "A pointer gap converts a distance from the end into a forward-only traversal.",
+  "intuition": [
+    "A length pass can locate index length-n, but it traverses the list twice.",
+    "When a leading pointer starts n nodes ahead of a trailing predecessor, its arrival at the tail identifies the deletion predecessor."
+  ],
+  "approaches": [
+    {
+      "name": "Count then locate",
+      "description": "Count all nodes, then walk length-n steps from a sentinel and bypass the next node.",
+      "time": "O(n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "One-pass fixed gap",
+      "description": "Start both pointers at a sentinel, advance fast by n, then advance both until fast reaches the tail. Bypass slow.next.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 1→2→3→4→5 and n=2, fast begins two steps ahead of the sentinel.",
+    "When fast reaches 5, slow points at 3; bypass 4 to produce 1→2→3→5."
+  ],
+  "correctness": "The pointers remain n links apart. At termination fast is the final node, so slow is exactly the predecessor of the nth-from-last node. Bypassing its successor removes precisely the target and preserves every other link.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n in the displayed cost denotes list length; the method parameter n denotes the requested reverse position. The judge guarantees a valid reverse position."
+  },
+  "pitfalls": [
+    "Deleting the head must update the returned head through a sentinel.",
+    "Stopping when fast is null requires a different initial gap."
+  ],
+  "variations": [
+    {
+      "name": "Return the kth node from the end",
+      "description": "Return the node identity at reverse position k; require 1<=k<=length. Uses original ListNode.",
+      "intuition": "Advance fast k times, then move both until fast becomes null; slow is the requested node rather than its predecessor.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def kth_from_end(head: ListNode | None, k: int) -> ListNode:\n    \"\"\"Return the node identity at reverse position k; require 1<=k<=length. Uses original ListNode.\"\"\"\n    if k < 1:\n        raise ValueError('k must be positive')\n    fast = head\n    for _ in range(k):\n        if fast is None:\n            raise ValueError('k exceeds length')\n        fast = fast.next\n    slow = head\n    while fast:\n        slow, fast = (slow.next, fast.next)\n    return slow\n",
+      "example": "[1,2,3], k=2 returns the node holding 2.",
+      "codeCpp": "#include <stdexcept>\n\nListNode* kth_from_end(ListNode* head, int count) {\n    if (count < 1)\n        throw std::invalid_argument(\"rank must be positive\");\n    auto fast = head;\n    for (int index = 0; index < count; ++index) {\n        if (!fast)\n            throw std::out_of_range(\"rank exceeds length\");\n        fast = fast->next;\n    }\n    auto slow = head;\n    while (fast) {\n        slow = slow->next;\n        fast = fast->next;\n    }\n    return slow;\n}\n",
+      "cppNotes": "n is list length and count a valid positive rank. The two borrowed pointers return an existing node identity, with no mutation or allocation.",
+      "codeExplanation": [
+        "Validate count as positive, then move fast count nodes from head. Encountering null before completing those moves rejects a rank larger than the list.",
+        "After this setup, fast is exactly count links ahead of slow. Moving both until fast is null leaves slow at the requested reverse rank.",
+        "Return slow itself without mutation or allocation. The result is a borrowed pointer into the original list, so equal values do not affect which node is selected."
+      ],
+      "trace": {
+        "input": "head=[1,2,3], count=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "fast starts1",
+            "First setup hop goes to2"
+          ],
+          [
+            "second setup hop",
+            "fast=3; slow=head=1"
+          ],
+          [
+            "one paired hop",
+            "fast=null, slow=2; stop"
+          ]
+        ],
+        "output": "Return the original node2 pointer."
+      },
+      "walkthrough": [
+        "fast starts1: First setup hop goes to2",
+        "second setup hop: fast=3; slow=head=1",
+        "one paired hop: fast=null, slow=2; stop",
+        "Return the original node2 pointer."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length and count a valid positive rank. The two borrowed pointers return an existing node identity, with no mutation or allocation."
+      }
+    },
+    {
+      "name": "Remove every matching value",
+      "description": "Remove all nodes whose value equals a target. Uses original ListNode.",
+      "intuition": "A predecessor should advance only when its successor is retained, so consecutive matches are not skipped.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def remove_value(head: ListNode | None, target: int) -> ListNode | None:\n    \"\"\"Remove all nodes whose value equals a target. Uses original ListNode.\"\"\"\n    sentinel = ListNode(0, head)\n    before = sentinel\n    while before.next:\n        if before.next.val == target:\n            before.next = before.next.next\n        else:\n            before = before.next\n    return sentinel.next\n",
+      "example": "[2,2,1,2], target=2 gives [1].",
+      "codeCpp": "\nListNode* remove_value(ListNode* head, int target) {\n    ListNode sentinel(0, head);\n    auto before = &sentinel;\n    while (before->next) {\n        if (before->next->val == target) {\n            auto removed = before->next;\n            before->next = removed->next;\n            removed->next = nullptr;\n        } else\n            before = before->next;\n    }\n    return sentinel.next;\n}\n",
+      "cppNotes": "n is list length. Each matching node is detached but not deleted; all original nodes remain caller-owned and the retained list uses constant relinking state.",
+      "codeExplanation": [
+        "sentinel keeps the predecessor of a removable head available. before denotes the last node retained in the output prefix.",
+        "When before->next matches target, bypass and detach that node while leaving before unchanged. This ensures consecutive matches are checked rather than skipped.",
+        "When the next value differs, advance before to retain it. No nodes are freed because the caller owns the input, including nodes no longer reachable from the returned head."
+      ],
+      "trace": {
+        "input": "head=[2,2,1,2], target=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "before=sentinel, next=first2",
+            "Bypass it; head now starts at second2"
+          ],
+          [
+            "same before, next=second2",
+            "Bypass it too; next now1"
+          ],
+          [
+            "next=1",
+            "Retain it and advance before=1"
+          ],
+          [
+            "next=last2",
+            "Detach it; 1.next=null; finish"
+          ]
+        ],
+        "output": "Return [1]."
+      },
+      "walkthrough": [
+        "before=sentinel, next=first2: Bypass it; head now starts at second2",
+        "same before, next=second2: Bypass it too; next now1",
+        "next=1: Retain it and advance before=1",
+        "next=last2: Detach it; 1.next=null; finish",
+        "Return [1]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length. Each matching node is detached but not deleted; all original nodes remain caller-owned and the retained list uses constant relinking state."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "sentinel allows removal of the head. Start slow and fast there, then advance fast count links to establish a fixed gap.",
+    "Advance both while fast->next exists. At termination fast is the tail and slow is immediately before the requested node from the end.",
+    "Bypass removed through slow->next and clear removed->next. The method detaches rather than deletes caller-owned nodes; an external owner must retain responsibility for the removed allocation."
+  ],
+  "trace": {
+    "input": "head=[1,2,3,4,5], count=2",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "advance fast twice",
+        "fast=2, slow=sentinel"
+      ],
+      [
+        "move both until fast reaches5",
+        "Pairs (slow,fast)=(1,3),(2,4),(3,5)"
+      ],
+      [
+        "slow=3, removed=4",
+        "Set 3.next=5; clear 4.next; return sentinel.next"
+      ]
+    ],
+    "output": "Return [1,2,3,5]; original node4 is detached."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length; count is a valid one-based rank from the end. Relinking uses O(1) state. The detached node is not deleted: the caller must retain ownership independently if reclamation is needed."
+  },
+  "cppNotes": "n is list length; count is a valid one-based rank from the end. Relinking uses O(1) state. The detached node is not deleted: the caller must retain ownership independently if reclamation is needed."
+}

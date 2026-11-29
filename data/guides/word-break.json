@@ -1,0 +1,181 @@
+{
+  "slug": "word-break",
+  "pattern": "Reachable-prefix DP with trie traversal",
+  "summary": "View indices as segmentation boundaries and explore dictionary words only from boundaries already known reachable.",
+  "intuition": [
+    "If prefix s[:i] can be segmented, any dictionary word beginning at i can extend reachability to its endpoint.",
+    "A trie shares dictionary prefixes and permits character-by-character matching without repeatedly allocating and hashing substring slices."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive segmentation",
+      "description": "Try every dictionary-matching prefix recursively, restarting the same suffix searches after different earlier segmentations.",
+      "time": "O(2^n) branches with additional substring/matching cost",
+      "space": "O(n) recursion plus dictionary"
+    },
+    {
+      "name": "Trie-guided boundary reachability",
+      "description": "Build a trie. Mark index 0 reachable, then from each reachable index follow characters through the trie up to its longest word; mark every terminal endpoint reachable.",
+      "time": "O(D + nL)",
+      "space": "O(D+n)"
+    }
+  ],
+  "walkthrough": [
+    "For s=\"leetcode\", the empty prefix makes index 0 reachable. Traversing \"leet\" marks index 4.",
+    "Starting at index 4 matches \"code\" and marks index 8, the end of the string."
+  ],
+  "correctness": "Reachability starts at the empty valid segmentation. Each trie-terminal transition appends a genuine dictionary word, so marked boundaries are valid. Conversely, in any valid segmentation, induction marks each preceding boundary, and the next dictionary word’s trie path marks its end; therefore every valid complete segmentation is recognized.",
+  "complexity": {
+    "time": "O(D + nL)",
+    "space": "O(D+n)",
+    "notes": "D is total dictionary characters, n input length and L maximum dictionary word length. Trie construction and expected dictionary-edge lookup are included. Unlike substring DP, this does not pay an extra O(L) slice/hash cost per candidate. The method does not mutate wordDict."
+  },
+  "pitfalls": [
+    "The DP tracks prefix boundaries 0..n, not character indices only.",
+    "A terminal word must not stop trie traversal; a longer dictionary word may extend the same prefix."
+  ],
+  "variations": [
+    {
+      "name": "Recover one segmentation",
+      "description": "Return a list of dictionary words forming s, or None when impossible; an empty string returns [].",
+      "intuition": "Store one predecessor at every newly reachable endpoint, then follow those boundaries backward.",
+      "time": "O(D+nL²) with Python substring hashing",
+      "space": "O(D+n) auxiliary plus O(n) output",
+      "code": "from __future__ import annotations\n\ndef segment_words(s: str, words: list[str]) -> list[str] | None:\n    \"\"\"Recover a witness using predecessor boundaries.\"\"\"\n    dictionary = set(words)\n    longest = max(map(len, words), default=0)\n    previous = [-1] * (len(s) + 1)\n    previous[0] = 0\n    for end in range(1, len(s) + 1):\n        for start in range(max(0, end - longest), end):\n            if previous[start] >= 0 and s[start:end] in dictionary:\n                previous[end] = start\n                break\n    if previous[-1] < 0:\n        return None\n    result: list[str] = []\n    end = len(s)\n    while end:\n        start = previous[end]\n        result.append(s[start:end])\n        end = start\n    return list(reversed(result))\n",
+      "example": "\"leetcode\", [\"leet\",\"code\"] gives [\"leet\",\"code\"].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <optional>\n#include <string>\n#include <unordered_set>\n#include <vector>\n\nstd::optional<std::vector<std::string>> segment_words(const std::string& s,\n                                                      const std::vector<std::string>& words) {\n    const std::unordered_set<std::string> dictionary(words.begin(), words.end());\n    std::size_t longest = 0;\n    for (const auto& word : words) {\n        longest = std::max(longest, word.size());\n    }\n    std::vector<int> previous(s.size() + 1, -1);\n    previous[0] = 0;\n    for (std::size_t end = 1; end <= s.size(); ++end) {\n        for (std::size_t start = end > longest ? end - longest : 0; start < end; ++start) {\n            if (previous[start] >= 0 && dictionary.count(s.substr(start, end - start)) != 0) {\n                previous[end] = static_cast<int>(start);\n                break;\n            }\n        }\n    }\n    if (previous.back() < 0) {\n        return std::nullopt;\n    }\n    std::vector<std::string> result;\n    for (std::size_t end = s.size(); end > 0; end = previous[end]) {\n        const std::size_t start = previous[end];\n        result.push_back(s.substr(start, end - start));\n    }\n    std::reverse(result.begin(), result.end());\n    return result;\n}\n",
+      "codeExplanation": [
+        "dictionary removes repeated entries, while longest limits candidate substring lengths.",
+        "previous[end] records a reachable start whose substring is a word, with previous[0]=0 as the empty prefix base.",
+        "If the final predecessor is absent, return nullopt; otherwise follow previous backward, collect word substrings and reverse them into source order."
+      ],
+      "trace": {
+        "input": "s=\"leetcode\",words=[\"leet\",\"code\"]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "end4",
+            "start0 is reachable and substring leet is a word",
+            "previous[4]=0"
+          ],
+          [
+            "end8",
+            "start4 is reachable and substring code is a word",
+            "previous[8]=4"
+          ],
+          [
+            "Reconstruct",
+            "Collect code from8->4, then leet from4->0",
+            "Reverse; return [leet,code]"
+          ]
+        ],
+        "output": "[leet,code]"
+      },
+      "walkthrough": [
+        "end4; start0 is reachable and substring leet is a word; previous[4]=0.",
+        "end8; start4 is reachable and substring code is a word; previous[8]=4.",
+        "Reconstruct; Collect code from8->4, then leet from4->0; Reverse; return [leet,code]."
+      ],
+      "complexityCpp": {
+        "time": "O(D+nL²) expected",
+        "space": "O(D+n+L) auxiliary plus O(n) output",
+        "notes": "D is total dictionary characters, n string length and L longest word. C++ substr copies and hashes at most L characters per candidate; unordered_set lookups are expected constant after hashing, with worse collision bounds."
+      },
+      "cppNotes": "D is total dictionary characters, n string length and L longest word. C++ substr copies and hashes at most L characters per candidate; unordered_set lookups are expected constant after hashing, with worse collision bounds."
+    },
+    {
+      "name": "Count segmentations",
+      "description": "Return the number of distinct word sequences spelling s; dictionary entries are treated as a set of nonempty words.",
+      "intuition": "Replace Boolean reachability with counts; each matching last word adds the number of segmentations reaching its start.",
+      "time": "O(D+nL²) with slice/hash costs",
+      "space": "O(D+n) integer slots, with growing counts",
+      "code": "from __future__ import annotations\n\ndef count_segmentations(s: str, words: list[str]) -> int:\n    \"\"\"Count ordered word decompositions rather than just existence.\"\"\"\n    dictionary = set(words)\n    longest = max(map(len, words), default=0)\n    counts = [0] * (len(s) + 1)\n    counts[0] = 1\n    for end in range(1, len(s) + 1):\n        for start in range(max(0, end - longest), end):\n            if s[start:end] in dictionary:\n                counts[end] += counts[start]\n    return counts[-1]\n",
+      "example": "\"aaaa\", [\"a\",\"aa\"] has five segmentations.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <string>\n#include <unordered_set>\n#include <vector>\n\nstd::uint64_t count_segmentations(const std::string& s, const std::vector<std::string>& words) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    const std::unordered_set<std::string> dictionary(words.begin(), words.end());\n    std::size_t longest = 0;\n    for (const auto& word : words) {\n        longest = std::max(longest, word.size());\n    }\n    std::vector<std::uint64_t> counts(s.size() + 1, 0);\n    counts[0] = 1;\n    for (std::size_t end = 1; end <= s.size(); ++end) {\n        for (std::size_t start = end > longest ? end - longest : 0; start < end; ++start) {\n            if (dictionary.count(s.substr(start, end - start)) != 0) {\n                counts[end] = add(counts[end], counts[start]);\n            }\n        }\n    }\n    return counts.back();\n}\n",
+      "codeExplanation": [
+        "counts[0]=1 represents the empty word sequence; dictionary is a set so duplicate entries do not multiply results.",
+        "For every end, all bounded starts whose substring is a word add counts[start], counting sequences by their last word.",
+        "The end loop increases, so shorter-prefix totals are complete. Each addition is checked against uint64_t capacity; substring creation and hashing contribute length-dependent work."
+      ],
+      "trace": {
+        "input": "s=\"aaaa\",words=[\"a\",\"aa\"]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "ends1 and2",
+            "count1=count0; count2=count0+count1",
+            "counts=[1,1,2,0,0]"
+          ],
+          [
+            "end3",
+            "Last word aa from1 or a from2",
+            "counts[3]=1+2=3"
+          ],
+          [
+            "end4",
+            "Last word aa from2 or a from3",
+            "counts[4]=2+3=5; return"
+          ]
+        ],
+        "output": "5"
+      },
+      "walkthrough": [
+        "ends1 and2; count1=count0; count2=count0+count1; counts=[1,1,2,0,0].",
+        "end3; Last word aa from1 or a from2; counts[3]=1+2=3.",
+        "end4; Last word aa from2 or a from3; counts[4]=2+3=5; return."
+      ],
+      "complexityCpp": {
+        "time": "O(D+nL²) expected",
+        "space": "O(D+n+L)",
+        "notes": "D is total dictionary characters, n text length and L longest word. Substring allocation/hash is O(L); dictionary hashing is expected. Counts are checked uint64_t, including intermediate prefixes."
+      },
+      "cppNotes": "D is total dictionary characters, n text length and L longest word. Substring allocation/hash is O(L); dictionary hashing is expected. Counts are checked uint64_t, including intermediate prefixes."
+    }
+  ],
+  "testNotes": "Checks one segmentation, word reuse and a near-match failure; seeded strings are compared with memoized recursive segmentation. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "trie is a value-owned vector of TrieNode objects with character edges stored as indices, so vector reallocation cannot invalidate child references.",
+    "reachable[start] means s[0:start] can be segmented. Only such starts walk trie edges, stopping at the first absent character or longest word bound.",
+    "A terminal node marks reachable[end+1]. This avoids copying and hashing each candidate substring; returning reachable.back() decides the full string."
+  ],
+  "trace": {
+    "input": "s=\"leetcode\",wordDict=[\"leet\",\"code\"]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Build trie",
+        "Insert leet and code, marking terminal nodes",
+        "reachable[0]=true"
+      ],
+      [
+        "start0",
+        "Follow l,e,e,t; terminal at end3",
+        "reachable[4]=true; next c edge absent under leet path"
+      ],
+      [
+        "start4",
+        "Follow c,o,d,e; terminal at end7",
+        "reachable[8]=true; return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(D + nL) for fixed alphabet",
+    "space": "O(D+n)",
+    "notes": "D is total dictionary characters, n input length and L maximum word length. Trie edges use std::map<char,...>; its O(log sigma) factor is constant for the bounded character alphabet. Nodes are value-owned and no substrings are copied."
+  },
+  "cppNotes": "D is total dictionary characters, n input length and L maximum word length. Trie edges use std::map<char,...>; its O(log sigma) factor is constant for the bounded character alphabet. Nodes are value-owned and no substrings are copied."
+}

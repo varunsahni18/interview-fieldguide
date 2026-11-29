@@ -1,0 +1,181 @@
+{
+  "slug": "longest-increasing-subsequence",
+  "pattern": "Minimal tails / patience sorting",
+  "summary": "Track the smallest possible tail for each subsequence length, preserving extendability rather than one fixed subsequence.",
+  "intuition": [
+    "For two increasing subsequences of equal length, the one with smaller final value is at least as easy to extend.",
+    "Keep only that best tail per length. Those tails are ascending, so binary search locates the first tail≥the next value."
+  ],
+  "approaches": [
+    {
+      "name": "Quadratic endpoint DP",
+      "description": "For each index scan all earlier smaller values and extend their best lengths. This correctly captures the recurrence but checks every pair.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Binary-search minimal tails",
+      "description": "Replace the first tail at least the new value, or append when every tail is smaller. Replacement improves future extension options without claiming the tails themselves form one subsequence.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For [10,9,2,5,3,7,101,18], tails evolves [10]→[9]→[2]→[2,5]→[2,3].",
+    "7 and 101 extend to length four; 18 replaces 101, preserving length four with a more extendable tail."
+  ],
+  "correctness": "Invariant: tails[l-1] is the smallest achievable final value for an increasing subsequence of length l in the processed prefix. Replacing at the first tail≥x extends the preceding strictly smaller tail and improves precisely that length; appending creates a new longer subsequence. Thus the number of tails equals the maximum achievable length.",
+  "complexity": {
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "notes": "n is input length. bisect_left enforces strictly increasing values; equal inputs replace rather than extend. The tails array is a summary, not necessarily a valid subsequence witness."
+  },
+  "pitfalls": [
+    "Use lower bound, not upper bound, for strictly increasing subsequences.",
+    "Returning tails as the actual LIS can be wrong; reconstruction needs predecessor indices."
+  ],
+  "variations": [
+    {
+      "name": "Longest nondecreasing subsequence",
+      "description": "Allow equal consecutive values in the subsequence and return its maximum length.",
+      "intuition": "Use upper bound instead of lower bound, so an equal value can extend an existing tail.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\nfrom bisect import bisect_right\n\ndef nondecreasing_length(nums: list[int]) -> int:\n    \"\"\"Allow equality by finding the first strictly larger tail.\"\"\"\n    tails: list[int] = []\n    for value in nums:\n        position = bisect_right(tails, value)\n        if position == len(tails):\n            tails.append(value)\n        else:\n            tails[position] = value\n    return len(tails)\n",
+      "example": "[2,2,2] has nondecreasing length 3.",
+      "codeCpp": "#include <algorithm>\n#include <vector>\n\nint nondecreasing_length(const std::vector<int>& nums) {\n    std::vector<int> tails;\n    for (int value : nums) {\n        auto position = std::upper_bound(tails.begin(), tails.end(), value);\n        if (position == tails.end()) {\n            tails.push_back(value);\n        } else {\n            *position = value;\n        }\n    }\n    return static_cast<int>(tails.size());\n}\n",
+      "codeExplanation": [
+        "The nondecreasing contract allows equality to extend a subsequence, changing lower_bound to upper_bound.",
+        "upper_bound finds the first tail strictly greater than value, so all existing equal tails stay before the insertion position.",
+        "Replacement improves a fixed-length endpoint and append grows the optimum; tails.size() is the longest nondecreasing length."
+      ],
+      "trace": {
+        "input": "nums=[2,2,1,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "First two2 values",
+            "upper_bound returns end for each",
+            "tails=[2,2]"
+          ],
+          [
+            "value1",
+            "Replace first tail>1",
+            "tails=[1,2]"
+          ],
+          [
+            "Final value2",
+            "upper_bound passes existing2 and reaches end",
+            "tails=[1,2,2]; return3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "First two2 values; upper_bound returns end for each; tails=[2,2].",
+        "value1; Replace first tail>1; tails=[1,2].",
+        "Final value2; upper_bound passes existing2 and reaches end; tails=[1,2,2]; return3."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n)",
+        "notes": "n is vector length; upper_bound allows equal-value extension."
+      },
+      "cppNotes": "n is vector length; upper_bound allows equal-value extension."
+    },
+    {
+      "name": "Return one strict LIS",
+      "description": "Return an actual longest increasing subsequence, with any valid tie choice.",
+      "intuition": "Store the source index for each tail and link each inserted value to the preceding tail’s index before replacement.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\nfrom bisect import bisect_left\n\ndef increasing_subsequence(nums: list[int]) -> list[int]:\n    \"\"\"Reconstruct a witness using predecessor indices.\"\"\"\n    tails: list[int] = []\n    indices: list[int] = []\n    previous = [-1] * len(nums)\n    for index, value in enumerate(nums):\n        position = bisect_left(tails, value)\n        if position:\n            previous[index] = indices[position - 1]\n        if position == len(tails):\n            tails.append(value)\n            indices.append(index)\n        else:\n            tails[position], indices[position] = (value, index)\n    result: list[int] = []\n    cursor = indices[-1] if indices else -1\n    while cursor >= 0:\n        result.append(nums[cursor])\n        cursor = previous[cursor]\n    return list(reversed(result))\n",
+      "example": "[3,1,2,4] yields [1,2,4].",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nstd::vector<int> increasing_subsequence(const std::vector<int>& nums) {\n    std::vector<int> tails;\n    std::vector<int> indices;\n    std::vector<int> previous(nums.size(), -1);\n    for (int index = 0; index < static_cast<int>(nums.size()); ++index) {\n        const int value = nums[index];\n        const auto position = static_cast<std::size_t>(\n            std::lower_bound(tails.begin(), tails.end(), value) - tails.begin());\n        if (position > 0) {\n            previous[index] = indices[position - 1];\n        }\n        if (position == tails.size()) {\n            tails.push_back(value);\n            indices.push_back(index);\n        } else {\n            tails[position] = value;\n            indices[position] = index;\n        }\n    }\n    std::vector<int> result;\n    int cursor = indices.empty() ? -1 : indices.back();\n    while (cursor >= 0) {\n        result.push_back(nums[cursor]);\n        cursor = previous[cursor];\n    }\n    std::reverse(result.begin(), result.end());\n    return result;\n}\n",
+      "codeExplanation": [
+        "tails records best endpoint values while indices records the original position realizing each tail.",
+        "Before replacing a tail, previous[index] links to indices[position-1], recording a real earlier element with smaller value.",
+        "Starting from the final longest tail index and following previous recovers an actual LIS; reversing result restores chronological order even when tails entries were replaced."
+      ],
+      "trace": {
+        "input": "nums=[3,1,2,4]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "indices0 and1",
+            "Append3 then replace with1 at original index1",
+            "tails=[1],indices=[1]"
+          ],
+          [
+            "indices2 and3",
+            "Append2 with previous[2]=1, append4 with previous[3]=2",
+            "tails=[1,2,4],indices=[1,2,3]"
+          ],
+          [
+            "Reconstruct cursor3",
+            "Follow3->2->1->-1, then reverse values",
+            "Return [1,2,4]"
+          ]
+        ],
+        "output": "[1,2,4]"
+      },
+      "walkthrough": [
+        "indices0 and1; Append3 then replace with1 at original index1; tails=[1],indices=[1].",
+        "indices2 and3; Append2 with previous[2]=1, append4 with previous[3]=2; tails=[1,2,4],indices=[1,2,3].",
+        "Reconstruct cursor3; Follow3->2->1->-1, then reverse values; Return [1,2,4]."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n)",
+        "notes": "n is vector length. tails,indices,previous and the reconstructed output are all linear size."
+      },
+      "cppNotes": "n is vector length. tails,indices,previous and the reconstructed output are all linear size."
+    }
+  ],
+  "testNotes": "Checks mixed, all-equal, singleton and descending arrays; seeded short arrays are compared with exhaustive subsequences. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "tails[position] is the smallest possible final value of an increasing subsequence of length position+1 among processed values.",
+    "lower_bound finds the first tail>=value: replacing it preserves that length with a no-worse endpoint, while reaching the end extends the maximum length.",
+    "Equality replaces rather than extends, enforcing strict increase. The vector summarizes lengths and need not itself be a valid subsequence."
+  ],
+  "trace": {
+    "input": "nums=[3,1,2,4]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "value3 then1",
+        "Append3, then replace first tail with1",
+        "tails=[1]"
+      ],
+      [
+        "value2",
+        "lower_bound returns end",
+        "tails=[1,2]"
+      ],
+      [
+        "value4",
+        "lower_bound again returns end",
+        "tails=[1,2,4]; return length3"
+      ]
+    ],
+    "output": "3"
+  },
+  "complexityCpp": {
+    "time": "O(n log(n+1))",
+    "space": "O(n)",
+    "notes": "n is vector length; lower_bound on tails enforces strict increase and input is borrowed."
+  },
+  "cppNotes": "n is vector length; lower_bound on tails enforces strict increase and input is borrowed."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "house-robber",
+  "pattern": "Take-or-skip prefix DP",
+  "summary": "At each house compare skipping it with taking it plus the best result that ends before its neighbor.",
+  "intuition": [
+    "The decision to take house i forbids only house i-1; earlier choices are summarized by the best value through i-2.",
+    "Skipping i keeps the best value through i-1. The maximum of those alternatives summarizes the entire prefix."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate subsets",
+      "description": "Enumerate each subset of houses, reject adjacent selections, and sum valid ones.",
+      "time": "O(n · 2^n)",
+      "space": "O(n) decision/path storage"
+    },
+    {
+      "name": "Two rolling prefix states",
+      "description": "For each value set best=max(previous_best, two_back+value), then roll both predecessor states. No explicit chosen-house set is needed for a value-only result.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [2,7,9,3,1], prefix optima become 2,7,11,11,12.",
+    "At the final house, taking 1 combines with the optimum 11 through index 2, selecting values 2,9,1."
+  ],
+  "correctness": "An optimal prefix either omits its last house, giving the previous prefix optimum, or includes it, forcing the neighbor out and adding its value to the optimum two positions earlier. These exhaustive cases prove the recurrence; induction proves the rolling result.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is the house count. Input values are nonnegative under the official contract. Starting at zero permits selecting no houses, and the defensive empty-list result is zero."
+  },
+  "pitfalls": [
+    "Update both states simultaneously; overwriting two_back too early can allow adjacent houses.",
+    "Choosing the larger value in each adjacent pair is not globally optimal because pairs overlap."
+  ],
+  "variations": [
+    {
+      "name": "Houses on a circle",
+      "description": "First and last houses are also adjacent; return the maximum loot.",
+      "intuition": "Every legal selection excludes at least one endpoint, so solve the two linear ranges excluding first or last and take the maximum.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef rob_circle(nums: list[int]) -> int:\n    \"\"\"Solve two endpoint-exclusion cases without slicing.\"\"\"\n    if len(nums) <= 1:\n        return nums[0] if nums else 0\n\n    def interval(start: int, stop: int) -> int:\n        before = current = 0\n        for index in range(start, stop):\n            before, current = (current, max(current, before + nums[index]))\n        return current\n    return max(interval(0, len(nums) - 1), interval(1, len(nums)))\n",
+      "example": "[2,3,2] gives 3 because the two endpoints conflict.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nlong long rob_circle(const std::vector<int>& nums) {\n    if (nums.size() <= 1) {\n        return nums.empty() ? 0 : nums[0];\n    }\n    auto interval = [&](std::size_t start, std::size_t stop) {\n        long long before = 0;\n        long long current = 0;\n        for (std::size_t index = start; index < stop; ++index) {\n            const auto next = std::max(current, before + nums[index]);\n            before = current;\n            current = next;\n        }\n        return current;\n    };\n    return std::max(interval(0, nums.size() - 1), interval(1, nums.size()));\n}\n",
+      "codeExplanation": [
+        "A circle cannot include both endpoints. interval solves a half-open linear range with rolling before/current states.",
+        "For at least two houses, the optimum belongs to either the range excluding the last or the range excluding the first.",
+        "Both passes avoid slicing input and return their maximum; singleton and empty arrays are handled before the endpoint split."
+      ],
+      "trace": {
+        "input": "nums=[2,3,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Exclude last",
+            "interval(0,2) scans2 then3",
+            "Best3"
+          ],
+          [
+            "Exclude first",
+            "interval(1,3) scans3 then2",
+            "Best3"
+          ],
+          [
+            "Combine endpoint cases",
+            "Every valid selection excludes at least one endpoint",
+            "Return max(3,3)=3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "Exclude last; interval(0,2) scans2 then3; Best3.",
+        "Exclude first; interval(1,3) scans3 then2; Best3.",
+        "Combine endpoint cases; Every valid selection excludes at least one endpoint; Return max(3,3)=3."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is house count. Two borrowed half-open ranges avoid slices; loot must fit signed64."
+      },
+      "cppNotes": "n is house count. Two borrowed half-open ranges avoid slices; loot must fit signed64."
+    },
+    {
+      "name": "Return selected house indices",
+      "description": "Return (maximum_loot, indices), choosing skip on equal-value decisions.",
+      "intuition": "Store prefix optima, then walk backward to reconstruct whether taking the current house improved the optimum.",
+      "time": "O(n)",
+      "space": "O(n) DP and output",
+      "code": "from __future__ import annotations\n\ndef rob_with_indices(nums: list[int]) -> tuple[int, list[int]]:\n    \"\"\"Recover one optimal nonadjacent selection.\"\"\"\n    best = [0] * (len(nums) + 1)\n    for size, value in enumerate(nums, 1):\n        best[size] = max(best[size - 1], (best[size - 2] if size >= 2 else 0) + value)\n    chosen: list[int] = []\n    size = len(nums)\n    while size:\n        if best[size] == best[size - 1]:\n            size -= 1\n        else:\n            chosen.append(size - 1)\n            size -= 2\n            if size < 0:\n                size = 0\n    return (best[-1], list(reversed(chosen)))\n",
+      "example": "[2,7,9,3,1] returns (12,[0,2,4]).",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <utility>\n#include <vector>\n\nstd::pair<long long, std::vector<int>> rob_with_indices(const std::vector<int>& nums) {\n    std::vector<long long> best(nums.size() + 1, 0);\n    for (std::size_t size = 1; size <= nums.size(); ++size) {\n        const long long before = size >= 2 ? best[size - 2] : 0;\n        best[size] = std::max(best[size - 1], before + nums[size - 1]);\n    }\n    std::vector<int> chosen;\n    std::size_t size = nums.size();\n    while (size > 0) {\n        if (best[size] == best[size - 1]) {\n            --size;\n        } else {\n            chosen.push_back(static_cast<int>(size - 1));\n            size = size >= 2 ? size - 2 : 0;\n        }\n    }\n    std::reverse(chosen.begin(), chosen.end());\n    return {best.back(), chosen};\n}\n",
+      "codeExplanation": [
+        "best[size] stores the best loot from the first size houses, making reconstruction decisions available later.",
+        "The forward recurrence compares skipping with taking nums[size-1] plus best[size-2].",
+        "Backward reconstruction skips on an equal value; otherwise it selects size-1 and jumps back two. Reversing chosen restores ascending house indices."
+      ],
+      "trace": {
+        "input": "nums=[2,7,9,3,1]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Forward DP",
+            "Process all houses with take/skip recurrence",
+            "best=[0,2,7,11,11,12]"
+          ],
+          [
+            "Backtrack size5",
+            "12 differs from11: choose4; size3 differs from7: choose2",
+            "chosen=[4,2],size=1"
+          ],
+          [
+            "Backtrack size1",
+            "Choose0, then reverse",
+            "Return (12,[0,2,4])"
+          ]
+        ],
+        "output": "(12,[0,2,4])"
+      },
+      "walkthrough": [
+        "Forward DP; Process all houses with take/skip recurrence; best=[0,2,7,11,11,12].",
+        "Backtrack size5; 12 differs from11: choose4; size3 differs from7: choose2; chosen=[4,2],size=1.",
+        "Backtrack size1; Choose0, then reverse; Return (12,[0,2,4])."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is house count. best DP plus selected-index output; signed64 loot and skip-on-tie reconstruction."
+      },
+      "cppNotes": "n is house count. best DP plus selected-index output; signed64 loot and skip-on-tie reconstruction."
+    }
+  ],
+  "testNotes": "Checks mixed choices, one house and zero-valued houses; seeded small arrays are compared with all nonadjacent bit-mask selections. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "before stores the optimum before the previous house and current the optimum through the previous house.",
+    "For each value, next=max(current,before+value) compares skipping with robbing the current house, whose neighbor must then be excluded.",
+    "The pair is shifted only after next is computed; nonnegative official values permit the zero baseline and empty selection."
+  ],
+  "trace": {
+    "input": "nums=[2,7,9,3,1]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "First two houses",
+        "next2 then max(2,0+7)=7",
+        "before2,current7"
+      ],
+      [
+        "House value9",
+        "Compare skip7 with before2+9",
+        "before7,current11"
+      ],
+      [
+        "Values3 then1",
+        "Skip3 to keep11; take1 with old11",
+        "Return12"
+      ]
+    ],
+    "output": "12"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is official house count with nonnegative bounded values; rolling integer states suffice."
+  },
+  "cppNotes": "n is official house count with nonnegative bounded values; rolling integer states suffice."
+}

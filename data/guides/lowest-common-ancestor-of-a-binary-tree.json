@@ -1,0 +1,175 @@
+{
+  "slug": "lowest-common-ancestor-of-a-binary-tree",
+  "pattern": "Parent-chain intersection",
+  "summary": "The LCA is the first shared node when walking one target toward the root through the other target’s ancestor set.",
+  "intuition": [
+    "Repeatedly asking whether each subtree contains each target can revisit the same descendants many times.",
+    "Build parent links once, collect p’s ancestors, and climb q until its identity is in that set."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated descendant checks",
+      "description": "At each candidate root, scan child subtrees for both targets to decide where to continue. A chain can trigger repeated linear scans.",
+      "time": "O(n²)",
+      "space": "O(h)"
+    },
+    {
+      "name": "Iterative parent map",
+      "description": "Discover parents until both targets are found, then intersect their rootward chains using a set of node identities.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,5,1,6,2,0,8,null,null,7,4], p=5 and q=4.",
+    "Ancestors of 5 are {5,3}; q climbs 4→2→5, so return node 5 itself."
+  ],
+  "correctness": "A node is a common ancestor exactly when it lies on both target-to-root chains. Walking upward from q visits its ancestors in increasing distance, so the first membership in p’s ancestor set is the deepest common ancestor.",
+  "complexity": {
+    "time": "O(n) expected",
+    "space": "O(n)",
+    "notes": "n is tree size. The parent map provides recursion-safe traversal; targets are node identities, not values. Both are guaranteed present by the original contract."
+  },
+  "pitfalls": [
+    "A node is its own ancestor.",
+    "Value equality cannot substitute for identity in generalized trees with duplicate values."
+  ],
+  "variations": [
+    {
+      "name": "LCA when targets may be absent",
+      "description": "Return None if either target is absent. Uses original TreeNode and Solution.",
+      "intuition": "The original explicit missing-target check can be converted into an optional result.",
+      "time": "O(n) expected",
+      "space": "O(n)",
+      "code": "def optional_lca(root: TreeNode | None, first: TreeNode, second: TreeNode) -> TreeNode | None:\n    \"\"\"Return None if either target is absent. Uses original TreeNode and Solution.\"\"\"\n    if root is None:\n        return None\n    try:\n        return Solution().lowestCommonAncestor(root, first, second)\n    except ValueError:\n        return None\n",
+      "example": "A target allocated outside the tree produces None.",
+      "codeCpp": "\nTreeNode* optional_lca(TreeNode* root, TreeNode* first, TreeNode* second) {\n    return Solution().lowestCommonAncestor(root, first, second);\n}\n",
+      "cppNotes": "n is node count. Reuses the original expected-linear identity-based parent search; absent or empty targets return null.",
+      "codeExplanation": [
+        "optional_lca delegates to the original iterative identity-based search, which already returns null when a target cannot be discovered.",
+        "Equal labels do not make two nodes interchangeable: the external node remains missing even though a node with value2 is present in the tree.",
+        "The wrapper returns the original shared ancestor when both targets exist and null for an empty tree or exhausted search. It never allocates or changes tree nodes."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3], first=node2, second=external node with value2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "call lowestCommonAncestor",
+            "parents initially contains only root1"
+          ],
+          [
+            "explore root and descendants",
+            "Discover real nodes2,3; external second pointer never enters parents"
+          ],
+          [
+            "pending becomes empty",
+            "Original missing-target guard returns null through wrapper"
+          ]
+        ],
+        "output": "Return null, because the external target identity is absent."
+      },
+      "walkthrough": [
+        "call lowestCommonAncestor: parents initially contains only root1",
+        "explore root and descendants: Discover real nodes2,3; external second pointer never enters parents",
+        "pending becomes empty: Original missing-target guard returns null through wrapper",
+        "Return null, because the external target identity is absent."
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(n)",
+        "notes": "n is node count. Reuses the original expected-linear identity-based parent search; absent or empty targets return null."
+      }
+    },
+    {
+      "name": "Distance between target nodes",
+      "description": "Return the number of edges between two present targets. Uses original TreeNode.",
+      "intuition": "Store first-target ancestor distances; climbing the second target adds its distance to the first shared ancestor.",
+      "time": "O(n) expected",
+      "space": "O(n)",
+      "code": "def node_distance(root: TreeNode, first: TreeNode, second: TreeNode) -> int:\n    \"\"\"Return the number of edges between two present targets. Uses original TreeNode.\"\"\"\n    parents = {root: None}\n    pending = [root]\n    while first not in parents or second not in parents:\n        node = pending.pop()\n        for child in (node.left, node.right):\n            if child:\n                parents[child] = node\n                pending.append(child)\n    distances = {}\n    distance = 0\n    while first is not None:\n        distances[first] = distance\n        distance += 1\n        first = parents[first]\n    distance = 0\n    while second not in distances:\n        second = parents[second]\n        distance += 1\n    return distance + distances[second]\n",
+      "example": "In [1,2,3], distance between 2 and 3 is 2.",
+      "codeCpp": "#include <stdexcept>\n#include <unordered_map>\n#include <vector>\n\nint node_distance(TreeNode* root, TreeNode* first, TreeNode* second) {\n    std::unordered_map<TreeNode*, TreeNode*> parents{{root, nullptr}};\n    std::vector<TreeNode*> pending{root};\n    while (!parents.count(first) || !parents.count(second)) {\n        if (pending.empty())\n            throw std::invalid_argument(\"targets must be present\");\n        auto node = pending.back();\n        pending.pop_back();\n        for (auto child : {node->left, node->right}) {\n            if (child) {\n                parents[child] = node;\n                pending.push_back(child);\n            }\n        }\n    }\n    std::unordered_map<TreeNode*, int> distances;\n    int distance = 0;\n    for (; first; first = parents[first])\n        distances[first] = distance++;\n    distance = 0;\n    while (!distances.count(second)) {\n        second = parents[second];\n        ++distance;\n    }\n    return distance + distances[second];\n}\n",
+      "cppNotes": "n is node count. Parent and ancestor-distance maps use O(n) storage and expected O(n) work; edge distance fits int for supported tree sizes.",
+      "codeExplanation": [
+        "Build parents until both present target identities are known. The distance contract requires those targets to belong to the tree.",
+        "distances records zero at first, one at its parent, and so on to root. These values count edges from first to each possible shared ancestor.",
+        "Climb second while accumulating its own edge count. At the first node in distances, add the two distances; the unique tree path joins there, so no edge is counted twice."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4], first=node4, second=node3",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "parent discovery",
+            "4->2->1->null and3->1->null"
+          ],
+          [
+            "build distances from4",
+            "distances[4]=0, distances[2]=1, distances[1]=2"
+          ],
+          [
+            "climb from3",
+            "One edge reaches1, which is in distances; sum=1+2"
+          ]
+        ],
+        "output": "Return 3 edges along 4->2->1->3."
+      },
+      "walkthrough": [
+        "parent discovery: 4->2->1->null and3->1->null",
+        "build distances from4: distances[4]=0, distances[2]=1, distances[1]=2",
+        "climb from3: One edge reaches1, which is in distances; sum=1+2",
+        "Return 3 edges along 4->2->1->3."
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(n)",
+        "notes": "n is node count. Parent and ancestor-distance maps use O(n) storage and expected O(n) work; edge distance fits int for supported tree sizes."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "parents maps node identities to their actual parents, with root mapped to null. pending explores until both target identities have been discovered; absent targets return null when exploration ends.",
+    "Collect first and each of its parents into ancestors. Including first itself correctly handles the case where one target is an ancestor of the other.",
+    "Climb second until its pointer belongs to ancestors. The first shared ancestor found from below is the lowest shared one; duplicate values elsewhere in the tree do not affect identity lookup."
+  ],
+  "trace": {
+    "input": "tree=[3,5,1,6,2,0,8], first=node5, second=node1",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "initialize root3",
+        "parents={3:null}; pending=[3]"
+      ],
+      [
+        "pop3",
+        "Record parents[5]=3 and parents[1]=3; both targets now found"
+      ],
+      [
+        "collect first5 ancestors",
+        "ancestors={node5,node3}"
+      ],
+      [
+        "climb second1",
+        "1 absent from ancestors; parent3 is present; stop"
+      ]
+    ],
+    "output": "Return the original node3 pointer."
+  },
+  "complexityCpp": {
+    "time": "O(n) expected",
+    "space": "O(n)",
+    "notes": "n is node count. unordered_map/set keys are node identities, giving expected O(n) parent discovery and ancestor lookup with O(n) storage. Original targets are present; the implementation additionally returns null when absent."
+  },
+  "cppNotes": "n is node count. unordered_map/set keys are node identities, giving expected O(n) parent discovery and ancestor lookup with O(n) storage. Original targets are present; the implementation additionally returns null when absent."
+}

@@ -1,0 +1,187 @@
+{
+  "slug": "longest-consecutive-sequence",
+  "pattern": "Consecutive-run starts",
+  "summary": "Expand a run only at a value that has no predecessor.",
+  "intuition": [
+    "A set answers whether x+1 exists in expected constant time, but expanding from every value repeats work on a long run.",
+    "Only a value whose predecessor x-1 is absent can start a maximal consecutive run. Expand from those starts and every distinct value is visited by at most one expansion."
+  ],
+  "approaches": [
+    {
+      "name": "Expand from every input value",
+      "description": "For every value, repeatedly check whether the next consecutive value occurs. A run of length n can be walked n times.",
+      "time": "O(n²) expected",
+      "space": "O(n)"
+    },
+    {
+      "name": "Sort and scan",
+      "description": "Sort values, skip duplicates, and count consecutive differences of one.",
+      "time": "O(n log n)",
+      "space": "O(n) for a sorted copy"
+    },
+    {
+      "name": "Hash-set run starts",
+      "description": "Build a set and expand only at values missing their predecessor.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For [100,4,200,1,3,2], only 100,200,1 have no predecessor in the set.",
+    "Starting at 1 visits 1,2,3,4 for length 4; starts 100 and 200 each give 1."
+  ],
+  "correctness": "Every maximal consecutive component has exactly one value without a predecessor. The algorithm starts one expansion there and visits the entire component until its missing successor. Other values in that component are not starts, so none causes duplicate expansion. Taking the maximum component length gives the required longest sequence.",
+  "complexity": {
+    "time": "O(n) expected",
+    "space": "O(n)",
+    "notes": "n is input length; duplicates collapse in the set. The expected bound depends on hashing, and iteration must be over the distinct set rather than repeated input starts."
+  },
+  "pitfalls": [
+    "Duplicates do not break or extend a consecutive run.",
+    "Iterating repeated starts in the original list can destroy the linear bound when many copies precede one long run."
+  ],
+  "variations": [
+    {
+      "name": "Return a longest run’s endpoints",
+      "description": "Return (start,end) of a longest consecutive run, or None for empty input. Ties choose the smaller start.",
+      "intuition": "The start-only expansion already discovers endpoints; retain the best endpoint pair using a deterministic tie rule.",
+      "time": "O(n) expected",
+      "space": "O(n)",
+      "code": "def longest_run_endpoints(nums: list[int]) -> tuple[int, int] | None:\n    \"\"\"Return inclusive endpoints, choosing the lower start on equal lengths.\"\"\"\n    values = set(nums)\n    answer = None\n    best_length = 0\n    for start in values:\n        if start - 1 in values:\n            continue\n        end = start\n        while end + 1 in values:\n            end += 1\n        length = end - start + 1\n        if length > best_length or (length == best_length and (answer is None or start < answer[0])):\n            best_length, answer = (length, (start, end))\n    return answer\n",
+      "example": "[8,9,1,2] gives (1,2) under the tie rule.",
+      "codeCpp": "#include <optional>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n\nstd::optional<std::pair<int, int>> longest_run_endpoints(const std::vector<int>& nums) {\n    std::unordered_set<long long> values(nums.begin(), nums.end());\n    std::optional<std::pair<int, int>> answer;\n    long long best_length = 0;\n    for (long long start : values) {\n        if (values.count(start - 1))\n            continue;\n        long long end = start;\n        while (values.count(end + 1))\n            ++end;\n        long long length = end - start + 1;\n        if (length > best_length || (length == best_length && (!answer || start < answer->first))) {\n            best_length = length;\n            answer = std::make_pair(static_cast<int>(start), static_cast<int>(end));\n        }\n    }\n    return answer;\n}\n",
+      "codeExplanation": [
+        "The predecessor-absent test identifies exactly one minimum per consecutive run. Expand end while end+1 exists in the widened set.",
+        "length=end-start+1 competes with best_length. On equal lengths explicitly compare start with answer.first, making the smaller start win regardless of hash traversal order.",
+        "Return optional endpoints only after a run is found; empty input leaves answer absent. The endpoint casts are safe because all members originated as ints."
+      ],
+      "trace": {
+        "input": "nums=[8,9,1,2]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "possible hash order starts at 8",
+            "Expand through 9; next 10 absent",
+            "answer=(8,9),best_length=2"
+          ],
+          [
+            "start=1 encountered later",
+            "Expand through 2; length ties and 1<8",
+            "answer=(1,2)"
+          ],
+          [
+            "values 2 and 9",
+            "Both have predecessors; skip as starts",
+            "return (1,2); other hash orders give same result"
+          ]
+        ],
+        "output": "(1,2)"
+      },
+      "walkthrough": [
+        "possible hash order starts at 8. Expand through 9; next 10 absent answer=(8,9),best_length=2",
+        "start=1 encountered later. Expand through 2; length ties and 1<8 answer=(1,2)",
+        "values 2 and 9. Both have predecessors; skip as starts return (1,2); other hash orders give same result"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected; O(n²) worst case",
+        "space": "O(n)",
+        "notes": "n is input length. Hash iteration order does not affect tie selection; widened run arithmetic avoids INT_MIN/INT_MAX overflow."
+      },
+      "cppNotes": "n is input length. Hash iteration order does not affect tie selection; widened run arithmetic avoids INT_MIN/INT_MAX overflow."
+    },
+    {
+      "name": "Online insertion of values",
+      "description": "Support add(value), returning the longest consecutive run length after each insertion. Repeated insertions have no effect.",
+      "intuition": "When a new value arrives, only the runs ending at value-1 and starting at value+1 can merge. A boundary-length map records both old run lengths; update the new merged run’s two endpoints.",
+      "time": "O(1) expected per insertion",
+      "space": "O(d)",
+      "code": "class ConsecutiveStream:\n    \"\"\"Track run lengths at boundaries under append-only set insertion.\"\"\"\n\n    def __init__(self) -> None:\n        self._lengths: dict[int, int] = {}\n        self._best = 0\n\n    def add(self, value: int) -> int:\n        if value in self._lengths:\n            return self._best\n        left_length = self._lengths.get(value - 1, 0)\n        right_length = self._lengths.get(value + 1, 0)\n        merged_length = left_length + 1 + right_length\n        self._lengths[value] = merged_length\n        self._lengths[value - left_length] = merged_length\n        self._lengths[value + right_length] = merged_length\n        self._best = max(self._best, merged_length)\n        return self._best\n",
+      "example": "Inserting 1,3,2,2 returns 1,1,3,3.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <unordered_map>\n\nclass ConsecutiveStream {\n    std::unordered_map<long long, std::size_t> lengths_;\n    std::size_t best_ = 0;\n\n  public:\n    std::size_t add(int value) {\n        const long long widened = value;\n        if (lengths_.count(widened))\n            return best_;\n        const std::size_t left_length = lengths_.count(widened - 1) ? lengths_.at(widened - 1) : 0;\n        const std::size_t right_length = lengths_.count(widened + 1) ? lengths_.at(widened + 1) : 0;\n        const std::size_t merged_length = left_length + 1 + right_length;\n        lengths_[widened] = merged_length;\n        lengths_[widened - static_cast<long long>(left_length)] = merged_length;\n        lengths_[widened + static_cast<long long>(right_length)] = merged_length;\n        best_ = std::max(best_, merged_length);\n        return best_;\n    }\n};\n",
+      "codeExplanation": [
+        "lengths_ stores presence for every inserted value and accurate run lengths at current endpoints. Repeated add returns best_ unchanged.",
+        "For a new widened value, its present neighbors must be endpoints of the runs on either side. Read their lengths and merge left_length+1+right_length.",
+        "Write the merged length at the new value and both outer endpoints; interior stored lengths may be stale but are never used to join across a missing adjacent value. Update and return best_."
+      ],
+      "trace": {
+        "input": "add(1),add(3),add(2),add(2)",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "add 1,then 3",
+            "Each has no present neighbors",
+            "lengths_[1]=1,lengths_[3]=1,best_=1"
+          ],
+          [
+            "add 2",
+            "Neighbor lengths 1 and 1 join into length 3",
+            "lengths_[1]=lengths_[2]=lengths_[3]=3,best_=3"
+          ],
+          [
+            "add 2 again",
+            "Presence test succeeds; avoid merging twice",
+            "return 3 unchanged"
+          ]
+        ],
+        "output": "1,1,3,3"
+      },
+      "walkthrough": [
+        "add 1,then 3. Each has no present neighbors lengths_[1]=1,lengths_[3]=1,best_=1",
+        "add 2. Neighbor lengths 1 and 1 join into length 3 lengths_[1]=lengths_[2]=lengths_[3]=3,best_=3",
+        "add 2 again. Presence test succeeds; avoid merging twice return 3 unchanged"
+      ],
+      "complexityCpp": {
+        "time": "O(1) expected per insertion; O(d) worst case",
+        "space": "O(d)",
+        "notes": "d is number of distinct inserted int values. Boundary lengths and presence share one hash map; widened keys prevent endpoint arithmetic overflow."
+      },
+      "cppNotes": "d is number of distinct inserted int values. Boundary lengths and presence share one hash map; widened keys prevent endpoint arithmetic overflow."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "Build values as a set of widened integers to deduplicate input and make predecessor/successor arithmetic safe at int extremes.",
+    "Expand a run only when start-1 is absent. Every nonminimum value is skipped as a starting point, eliminating repeated expansion of the same run.",
+    "Advance following until its first missing value and update longest with following-start. Across all starts, each distinct value belongs to only one expanded run."
+  ],
+  "trace": {
+    "input": "nums=[100,4,200,1,3,2]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "set construction",
+        "Deduplicate into {1,2,3,4,100,200}",
+        "longest=0"
+      ],
+      [
+        "run starts, shown in increasing order",
+        "1 expands through 2,3,4 to missing 5; 2,3,4 skip",
+        "longest=4"
+      ],
+      [
+        "starts 100 and 200",
+        "Each forms a singleton; unordered traversal order may differ",
+        "longest remains 4; return"
+      ]
+    ],
+    "output": "4; trace groups runs independently of hash iteration order"
+  },
+  "complexityCpp": {
+    "time": "O(n) expected; O(n²) worst case",
+    "space": "O(n)",
+    "notes": "n is vector length. Deduplicated long long keys permit safe predecessor/successor arithmetic at int extremes; each distinct run is expanded once."
+  },
+  "cppNotes": "n is vector length. Deduplicated long long keys permit safe predecessor/successor arithmetic at int extremes; each distinct run is expanded once."
+}

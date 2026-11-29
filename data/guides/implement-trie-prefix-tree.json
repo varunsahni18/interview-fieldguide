@@ -1,0 +1,185 @@
+{
+  "slug": "implement-trie-prefix-tree",
+  "pattern": "Shared-prefix index",
+  "summary": "A trie shares the work and storage of common word prefixes across searches.",
+  "intuition": [
+    "A word set handles exact membership but must scan words for arbitrary prefix queries.",
+    "Each edge consumes one character; a terminal flag distinguishes a complete word from a mere prefix."
+  ],
+  "approaches": [
+    {
+      "name": "Set plus prefix scans",
+      "description": "Store whole words in a set; search is expected O(L), but startsWith may inspect every stored word.",
+      "time": "O(WL) worst-case startsWith",
+      "space": "O(S)"
+    },
+    {
+      "name": "Character trie",
+      "description": "Insert along character transitions, set the final terminal flag, and implement exact/prefix queries with one path walk. C++ uses fixed lowercase transition arrays; Python uses child dictionaries.",
+      "time": "O(L) expected per insert/search/startsWith",
+      "space": "O(S) total"
+    }
+  ],
+  "walkthrough": [
+    "Insert apple: create a→p→p→l→e and mark e terminal.",
+    "search(app) is false while startsWith(app) is true; after inserting app, its final p is also terminal."
+  ],
+  "correctness": "A node reached after characters p exists exactly when p is a prefix of an inserted word. Marking a terminal at insertion’s final node records exact membership separately, so path existence answers prefix queries and terminal state answers full-word queries.",
+  "complexity": {
+    "time": "O(L) expected per insert/search/startsWith",
+    "space": "O(S) total",
+    "notes": "L is operation string length and S total distinct stored-prefix characters. Python dictionary transitions are expected O(1). An empty prefix succeeds; inserting empty string marks the root terminal."
+  },
+  "pitfalls": [
+    "Do not treat every existing prefix as an inserted word.",
+    "Inserting a duplicate must preserve membership without creating duplicate paths."
+  ],
+  "variations": [
+    {
+      "name": "Count inserted words with a prefix",
+      "description": "Count multiplicities of inserted strings sharing a prefix; repeated inserts count repeatedly. The C++ implementation uses the original lowercase a–z alphabet.",
+      "intuition": "Store a pass-through counter at each prefix node, including the root.",
+      "time": "O(L) expected per operation",
+      "space": "O(S)",
+      "code": "class CountingTrie:\n    \"\"\"Count multiplicities of inserted strings sharing a prefix; repeated inserts count repeatedly.\"\"\"\n\n    def __init__(self) -> None:\n        self.root = {'count': 0, 'children': {}}\n\n    def insert(self, word: str) -> None:\n        node = self.root\n        node['count'] += 1\n        for character in word:\n            children = node['children']\n            if character not in children:\n                children[character] = {'count': 0, 'children': {}}\n            node = children[character]\n            node['count'] += 1\n\n    def count_prefix(self, prefix: str) -> int:\n        node = self.root\n        for character in prefix:\n            node = node['children'].get(character)\n            if node is None:\n                return 0\n        return node['count']\n",
+      "example": "Insert apple, app, app: prefix app has count 3.",
+      "codeCpp": "#include <string>\n#include <vector>\n\nclass CountingTrie {\n    std::vector<TrieNode> nodes{1};\n\n  public:\n    void insert(const std::string& word) {\n        int node = 0;\n        ++nodes[node].count;\n        for (char character : word) {\n            int letter = character - 'a';\n            if (nodes[node].children[letter] == -1) {\n                int child = static_cast<int>(nodes.size());\n                nodes[node].children[letter] = child;\n                nodes.emplace_back();\n            }\n            node = nodes[node].children[letter];\n            ++nodes[node].count;\n        }\n    }\n    long long count_prefix(const std::string& prefix) const {\n        int node = 0;\n        for (char character : prefix) {\n            node = nodes[node].children[character - 'a'];\n            if (node == -1)\n                return 0;\n        }\n        return nodes[node].count;\n    }\n};\n",
+      "cppNotes": "L is operation length; S total created prefix nodes. Counters include duplicate insertions and must fit long long. Vector growth can make an individual insert O(S+L), while fixed-array prefix queries are worst-case O(L).",
+      "codeExplanation": [
+        "CountingTrie reuses value-owned indexed trie nodes but increments count at the root for every insertion, including duplicates.",
+        "At each character transition, create a missing node and increment its count. Thus a prefix node’s counter equals the number of insertion operations whose word passes through that prefix.",
+        "count_prefix follows the prefix path and returns zero for any missing transition; otherwise it reads that node’s count. The empty prefix reads the root count and includes every inserted string."
+      ],
+      "trace": {
+        "input": "insert(\"app\"), insert(\"apple\"), insert(\"app\"), count_prefix(\"app\")",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "insert app",
+            "Root and a,ap,app counts become1"
+          ],
+          [
+            "insert apple",
+            "Root,a,ap,app counts become2; new appl,apple counts1"
+          ],
+          [
+            "insert app again",
+            "Root,a,ap,app counts become3"
+          ],
+          [
+            "count_prefix app",
+            "Follow existing path and read count3"
+          ]
+        ],
+        "output": "Return 3; repeated app insertion contributes twice."
+      },
+      "walkthrough": [
+        "insert app: Root and a,ap,app counts become1",
+        "insert apple: Root,a,ap,app counts become2; new appl,apple counts1",
+        "insert app again: Root,a,ap,app counts become3",
+        "count_prefix app: Follow existing path and read count3",
+        "Return 3; repeated app insertion contributes twice."
+      ],
+      "complexityCpp": {
+        "time": "O(L) amortized per insert; O(L) count_prefix",
+        "space": "O(S)",
+        "notes": "L is operation length; S total created prefix nodes. Counters include duplicate insertions and must fit long long. Vector growth can make an individual insert O(S+L), while fixed-array prefix queries are worst-case O(L)."
+      }
+    },
+    {
+      "name": "Delete a word while preserving shared prefixes",
+      "description": "Remove a word from the original Trie’s set membership, returning whether it existed; prefixes used by other words remain. Uses original Trie. The C++ implementation uses the original lowercase a–z alphabet.",
+      "intuition": "Clear its terminal flag, then prune only child nodes with neither terminal state nor children.",
+      "time": "O(L) expected",
+      "space": "O(L) temporary path",
+      "code": "def erase_word(trie: Trie, word: str) -> bool:\n    \"\"\"Remove a word from the original Trie’s set membership, returning whether it existed; prefixes used by other words remain. Uses original Trie.\"\"\"\n    node = trie._root\n    path = []\n    for character in word:\n        child = node.children.get(character)\n        if child is None:\n            return False\n        path.append((node, character, child))\n        node = child\n    if not node.terminal:\n        return False\n    node.terminal = False\n    for parent, character, child in reversed(path):\n        if child.terminal or child.children:\n            break\n        del parent.children[character]\n    return True\n",
+      "example": "Deleting app after inserting app and apple keeps apple searchable.",
+      "codeCpp": "#include <algorithm>\n#include <string>\n#include <utility>\n#include <vector>\n\nbool erase_word(Trie& trie, const std::string& word) {\n    int node = 0;\n    std::vector<std::pair<int, int>> path;\n    for (char character : word) {\n        int letter = character - 'a';\n        int child = trie.nodes[node].children[letter];\n        if (child == -1)\n            return false;\n        path.emplace_back(node, letter);\n        node = child;\n    }\n    if (!trie.nodes[node].terminal)\n        return false;\n    trie.nodes[node].terminal = false;\n    for (auto position = path.rbegin(); position != path.rend(); ++position) {\n        if (trie.nodes[node].terminal ||\n            std::any_of(trie.nodes[node].children.begin(), trie.nodes[node].children.end(),\n                        [](int child) { return child != -1; }))\n            break;\n        auto [parent, letter] = *position;\n        trie.nodes[parent].children[letter] = -1;\n        node = parent;\n    }\n    return true;\n}\n",
+      "cppNotes": "L is word length. With fixed lowercase alphabet, checking all 26 child slots is O(1) per prune step. Disconnected slots stay allocated, so S counts all nodes ever created; memory is reclaimed when Trie is destroyed.",
+      "codeExplanation": [
+        "Traverse the word while storing (parent index,letter) in path. A missing edge or nonterminal ending returns false without modifying the trie.",
+        "Clear the final node’s terminal flag, then walk path backward. Disconnect a node only if it is nonterminal and has no remaining child transitions, so shared prefixes survive.",
+        "This arena implementation disconnects unused nodes but retains their vector slots until the Trie is destroyed. Future insertions can append fresh slots; memory is bounded by all created prefixes over the object lifetime rather than only current words."
+      ],
+      "trace": {
+        "input": "trie contains \"app\" and \"apple\"; erase_word(trie,\"app\")",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "walk app",
+            "Reach terminal app node; path records its three transitions"
+          ],
+          [
+            "clear app.terminal",
+            "app still has child l from apple"
+          ],
+          [
+            "reverse pruning checks app",
+            "Child exists, so break; no shared edge removed"
+          ],
+          [
+            "queries after erase",
+            "search(app)=false; search(apple)=true"
+          ]
+        ],
+        "output": "Return true; apple and its shared prefix path remain intact."
+      },
+      "walkthrough": [
+        "walk app: Reach terminal app node; path records its three transitions",
+        "clear app.terminal: app still has child l from apple",
+        "reverse pruning checks app: Child exists, so break; no shared edge removed",
+        "queries after erase: search(app)=false; search(apple)=true",
+        "Return true; apple and its shared prefix path remain intact."
+      ],
+      "complexityCpp": {
+        "time": "O(L)",
+        "space": "O(L) temporary; O(S) retained trie arena",
+        "notes": "L is word length. With fixed lowercase alphabet, checking all 26 child slots is O(1) per prune step. Disconnected slots stay allocated, so S counts all nodes ever created; memory is reclaimed when Trie is destroyed."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "nodes is a value-owned vector of TrieNode records. children store indices rather than pointers so vector reallocation cannot invalidate edges; -1 marks a missing transition.",
+    "insert walks one lowercase letter at a time, creating a node only when its transition is missing. Save the integer child index before emplace_back, and reacquire nodes[node] afterward rather than retaining invalidatable references.",
+    "walk returns the final prefix node or -1. startsWith requires only a reachable prefix; search additionally requires terminal, so an inserted longer word does not automatically insert all its prefixes."
+  ],
+  "trace": {
+    "input": "insert(\"apple\"), search(\"app\"), startsWith(\"app\"), insert(\"app\"), search(\"app\")",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "insert apple",
+        "Create path0-a-p-p-l-e; mark final e terminal"
+      ],
+      [
+        "search app, startsWith app",
+        "app node exists but is not terminal; return false and true"
+      ],
+      [
+        "insert app",
+        "Reuse existing path; mark second p terminal"
+      ],
+      [
+        "search app",
+        "Reach terminal prefix node; return true"
+      ]
+    ],
+    "output": "Exact-word membership and prefix membership now both succeed for app."
+  },
+  "complexityCpp": {
+    "time": "O(L) amortized insert; O(L) search/startsWith",
+    "space": "O(S) total",
+    "notes": "L is operation string length; S is total created trie nodes. Each lowercase transition is a fixed 26-entry array lookup. Vector insertions give amortized O(L) insertion (one reallocating insertion may copy O(S) nodes); search/prefix walks are worst-case O(L). O(S) value-owned arena storage avoids recursive destruction."
+  },
+  "cppNotes": "L is operation string length; S is total created trie nodes. Each lowercase transition is a fixed 26-entry array lookup. Vector insertions give amortized O(L) insertion (one reallocating insertion may copy O(S) nodes); search/prefix walks are worst-case O(L). O(S) value-owned arena storage avoids recursive destruction."
+}

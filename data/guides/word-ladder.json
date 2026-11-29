@@ -1,0 +1,185 @@
+{
+  "slug": "word-ladder",
+  "pattern": "Bidirectional implicit BFS",
+  "summary": "Search from both words and always expand the smaller frontier to reduce the explored transformation space.",
+  "intuition": [
+    "Comparing every dictionary pair costs quadratic preprocessing.",
+    "Generate one-letter neighbors and let two BFS waves meet; expand one complete distance layer at a time."
+  ],
+  "approaches": [
+    {
+      "name": "All-pairs adjacency graph",
+      "description": "Compare each dictionary word pair for one differing character, then run BFS.",
+      "time": "O(N²L)",
+      "space": "O(N²+NL)"
+    },
+    {
+      "name": "Bidirectional BFS",
+      "description": "Maintain begin/end frontier sets and unused dictionary words. Expand the smaller frontier through generated lowercase substitutions; a neighbor in the other frontier completes a shortest ladder.",
+      "time": "O(NL²·|Σ|) expected worst case",
+      "space": "O(NL)"
+    }
+  ],
+  "walkthrough": [
+    "For hit→cog with hot,dot,dog,lot,log,cog, hit reaches hot.",
+    "The opposite wave reaches dog/log from cog; meeting through dot or lot yields 5 words, such as hit,hot,dot,dog,cog."
+  ],
+  "correctness": "Each frontier represents one BFS distance boundary from its endpoint. Expanding a complete layer discovers neighbors one edge farther; the first cross-frontier edge joins the minimum still-possible endpoint distances. Removing discovered words prevents repeated work while each side’s boundary preserves all shortest continuations.",
+  "complexity": {
+    "time": "O(NL²·|Σ|) expected worst case",
+    "space": "O(NL)",
+    "notes": "N is dictionary size, L word length and |Σ|=26. Candidate slicing/hashing costs O(L). Bidirectionality improves typical explored states, not the worst-case asymptotic bound."
+  },
+  "pitfalls": [
+    "Return word count, which is edge count plus one.",
+    "The target must be in the dictionary under the original contract."
+  ],
+  "variations": [
+    {
+      "name": "Return one shortest word ladder",
+      "description": "Return a witness list from begin to end, or [] if impossible; all words have equal length.",
+      "intuition": "A single-ended BFS is sufficient when parent reconstruction matters more than the bidirectional speedup.",
+      "time": "O(NL²·|Σ|)",
+      "space": "O(NL)",
+      "code": "from collections import deque\n\ndef word_ladder_path(begin: str, end: str, words: list[str]) -> list[str]:\n    \"\"\"Return a witness list from begin to end, or [] if impossible; all words have equal length.\"\"\"\n    if begin == end:\n        return [begin]\n    unused = set(words)\n    if end not in unused:\n        return []\n    unused.discard(begin)\n    parents = {begin: None}\n    queue = deque([begin])\n    while queue:\n        word = queue.popleft()\n        for index in range(len(word)):\n            for char in 'abcdefghijklmnopqrstuvwxyz':\n                candidate = word[:index] + char + word[index + 1:]\n                if candidate not in unused:\n                    continue\n                unused.remove(candidate)\n                parents[candidate] = word\n                if candidate == end:\n                    path = []\n                    while candidate is not None:\n                        path.append(candidate)\n                        candidate = parents[candidate]\n                    return path[::-1]\n                queue.append(candidate)\n    return []\n",
+      "example": "hit→cog yields a five-word witness.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <queue>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nstd::vector<std::string> word_ladder_path(const std::string& start, const std::string& end,\n                                          const std::vector<std::string>& words) {\n    if (start == end)\n        return {start};\n    std::unordered_set<std::string> unseen(words.begin(), words.end());\n    if (!unseen.count(end))\n        return {};\n    unseen.erase(start);\n    std::unordered_map<std::string, std::string> parents{{start, \"\"}};\n    std::queue<std::string> pending;\n    pending.push(start);\n    while (!pending.empty()) {\n        auto word = pending.front();\n        pending.pop();\n        for (std::size_t index = 0; index < word.size(); ++index) {\n            for (char base : std::string(\"abcdefghijklmnopqrstuvwxyz\")) {\n                auto candidate = word;\n                candidate[index] = base;\n                if (!unseen.erase(candidate))\n                    continue;\n                parents[candidate] = word;\n                if (candidate == end) {\n                    std::vector<std::string> path;\n                    for (auto current = end; !current.empty(); current = parents[current])\n                        path.push_back(current);\n                    std::reverse(path.begin(), path.end());\n                    return path;\n                }\n                pending.push(candidate);\n            }\n        }\n    }\n    return {};\n}\n",
+      "cppNotes": "N is dictionary size,L common word length,A=26. Expected O(NL^2 A) candidate work includes string copying/hashing; unseen, parents and output strings use O(NL).",
+      "codeExplanation": [
+        "word_ladder_path uses a single BFS frontier and first-discovery parents because a witness path is easier to reconstruct than with two moving search directions.",
+        "Generate candidates by changing one position over the lowercase alphabet, erase them from unseen when found, and store parents[candidate]=word.",
+        "At end discovery, follow parents to the empty-string start sentinel and reverse. This produces one shortest word list; absent endpoints or exhausted search return empty without changing the dictionary."
+      ],
+      "trace": {
+        "input": "begin=\"hit\", end=\"cog\", words=[\"hot\",\"dot\",\"dog\",\"cog\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop hit",
+            "Discover hot; parent[hot]=hit"
+          ],
+          [
+            "pop hot then dot",
+            "Discover dot from hot, dog from dot"
+          ],
+          [
+            "pop dog",
+            "Discover cog; parents chain cog->dog->dot->hot->hit"
+          ],
+          [
+            "reverse reconstructed chain",
+            "[hit,hot,dot,dog,cog]"
+          ]
+        ],
+        "output": "Return [\"hit\",\"hot\",\"dot\",\"dog\",\"cog\"]."
+      },
+      "walkthrough": [
+        "pop hit: Discover hot; parent[hot]=hit",
+        "pop hot then dot: Discover dot from hot, dog from dot",
+        "pop dog: Discover cog; parents chain cog->dog->dot->hot->hit",
+        "reverse reconstructed chain: [hit,hot,dot,dog,cog]",
+        "Return [\"hit\",\"hot\",\"dot\",\"dog\",\"cog\"]."
+      ],
+      "complexityCpp": {
+        "time": "O(NL²·|Σ|)",
+        "space": "O(NL)",
+        "notes": "N is dictionary size,L common word length,A=26. Expected O(NL^2 A) candidate work includes string copying/hashing; unseen, parents and output strings use O(NL)."
+      }
+    },
+    {
+      "name": "Count shortest ladders",
+      "description": "Return the number of shortest ladders without enumerating them, or zero if unreachable. C++ returns an unsigned 64-bit count and throws std::overflow_error if that range is exceeded.",
+      "intuition": "BFS stores each word’s distance and accumulates counts from all parents one level earlier.",
+      "time": "O(NL²·|Σ|)",
+      "space": "O(NL)",
+      "code": "from collections import deque\n\ndef count_shortest_ladders(begin: str, end: str, words: list[str]) -> int:\n    \"\"\"Return the number of shortest ladders without enumerating them, or zero if unreachable.\"\"\"\n    allowed = set(words)\n    if begin == end:\n        return 1\n    if end not in allowed:\n        return 0\n    distance = {begin: 0}\n    ways = {begin: 1}\n    queue = deque([begin])\n    while queue:\n        word = queue.popleft()\n        if end in distance and distance[word] >= distance[end]:\n            continue\n        for index in range(len(word)):\n            for char in 'abcdefghijklmnopqrstuvwxyz':\n                if char == word[index]:\n                    continue\n                candidate = word[:index] + char + word[index + 1:]\n                if candidate not in allowed:\n                    continue\n                next_distance = distance[word] + 1\n                if candidate not in distance:\n                    distance[candidate] = next_distance\n                    ways[candidate] = 0\n                    queue.append(candidate)\n                if distance[candidate] == next_distance:\n                    ways[candidate] += ways[word]\n    return ways.get(end, 0)\n",
+      "example": "The standard hit→cog dictionary has 2 shortest ladders.",
+      "codeCpp": "#include <cstddef>\n#include <limits>\n#include <queue>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nunsigned long long count_shortest_ladders(const std::string& begin, const std::string& end,\n                                          const std::vector<std::string>& words) {\n    if (begin == end)\n        return 1;\n    std::unordered_set<std::string> allowed(words.begin(), words.end());\n    if (!allowed.count(end))\n        return 0;\n    std::unordered_map<std::string, int> distance{{begin, 0}};\n    std::unordered_map<std::string, unsigned long long> ways{{begin, 1}};\n    std::queue<std::string> pending;\n    pending.push(begin);\n    while (!pending.empty()) {\n        auto word = pending.front();\n        pending.pop();\n        if (distance.count(end) && distance[word] >= distance[end])\n            continue;\n        for (std::size_t index = 0; index < word.size(); ++index) {\n            for (char character = 'a'; character <= 'z'; ++character) {\n                if (character == word[index])\n                    continue;\n                auto candidate = word;\n                candidate[index] = character;\n                if (!allowed.count(candidate))\n                    continue;\n                int next_distance = distance[word] + 1;\n                if (!distance.count(candidate)) {\n                    distance[candidate] = next_distance;\n                    ways[candidate] = 0;\n                    pending.push(candidate);\n                }\n                if (distance[candidate] == next_distance) {\n                    if (ways[candidate] >\n                        std::numeric_limits<unsigned long long>::max() - ways[word])\n                        throw std::overflow_error(\"ladder count exceeds 64 bits\");\n                    ways[candidate] += ways[word];\n                }\n            }\n        }\n    }\n    return ways.count(end) ? ways[end] : 0;\n}\n",
+      "cppNotes": "N is dictionary size, L word length, A=26. Counts use unsigned long long with an overflow_error guard before addition; Python counts are unbounded. The bound assumes bounded-width count arithmetic.",
+      "codeExplanation": [
+        "distance records first-discovery BFS depth and ways counts shortest paths reaching a word. Initialize begin with distance zero and one way.",
+        "For every edge to candidate, create its distance/count once, then add ways[word] only when distance[candidate]==distance[word]+1. Keeping already discovered same-level candidates allows contributions from multiple shortest parents.",
+        "Once end has a distance, skip expanding states at that depth or deeper, while still processing every predecessor level. Check unsigned long long addition before accumulating to report counts beyond 64-bit capacity."
+      ],
+      "trace": {
+        "input": "begin=\"hit\", end=\"cog\", words=[\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "hit->hot",
+            "distance[hot]=1, ways[hot]=1"
+          ],
+          [
+            "hot->dot,lot; then dot->dog, lot->log",
+            "dog,log each distance3 and ways1"
+          ],
+          [
+            "dog->cog",
+            "First discovery at distance4; ways[cog]=1"
+          ],
+          [
+            "log->cog",
+            "Same next_distance4; add1, ways[cog]=2; end-depth expansion skipped"
+          ]
+        ],
+        "output": "Return 2 shortest ladders."
+      },
+      "walkthrough": [
+        "hit->hot: distance[hot]=1, ways[hot]=1",
+        "hot->dot,lot; then dot->dog, lot->log: dog,log each distance3 and ways1",
+        "dog->cog: First discovery at distance4; ways[cog]=1",
+        "log->cog: Same next_distance4; add1, ways[cog]=2; end-depth expansion skipped",
+        "Return 2 shortest ladders."
+      ],
+      "complexityCpp": {
+        "time": "O(NL^2 A) expected",
+        "space": "O(NL)",
+        "notes": "N is dictionary size, L word length, A=26. Counts use unsigned long long with an overflow_error guard before addition; Python counts are unbounded. The bound assumes bounded-width count arithmetic."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: 200 deterministic small dictionaries are compared against independent single-source BFS. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "unused contains dictionary states not yet claimed by either search. front/back begin at opposite endpoints; each outer iteration expands the smaller complete frontier.",
+    "length counts the combined number of edges explored from both ends plus one. Swapping frontier sets changes the expansion side, not this combined depth.",
+    "Generate one-letter lowercase candidates. A candidate in back joins the two current BFS layers and returns length+1; otherwise erase from unused on discovery and add to following, preserving complete-layer expansion."
+  ],
+  "trace": {
+    "input": "beginWord=\"hit\", endWord=\"cog\", wordList=[\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "front={hit}, back={cog}, length1",
+        "Expand hit; following={hot}; length=2"
+      ],
+      [
+        "front={hot}",
+        "Discover dot,lot; front={dot,lot}, length=3"
+      ],
+      [
+        "front size2 > back size1",
+        "Swap and expand cog; discover dog,log; length=4"
+      ],
+      [
+        "front={dog,log}, back={dot,lot}",
+        "dog->dot or log->lot joins frontiers; return5"
+      ]
+    ],
+    "output": "Return 5 words; set iteration can choose either shortest meeting."
+  },
+  "complexityCpp": {
+    "time": "O(NL²·|Σ|) expected worst case",
+    "space": "O(NL)",
+    "notes": "N is dictionary size, L common word length and A=26. Copying/hashing candidate strings costs O(L), so expected worst-case time is O(NL^2 A), with O(NL) stored strings. Expanding the smaller complete frontier improves typical work without changing that bound."
+  },
+  "cppNotes": "N is dictionary size, L common word length and A=26. Copying/hashing candidate strings costs O(L), so expected worst-case time is O(NL^2 A), with O(NL) stored strings. Expanding the smaller complete frontier improves typical work without changing that bound."
+}

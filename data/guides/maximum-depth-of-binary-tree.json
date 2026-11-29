@@ -1,0 +1,175 @@
+{
+  "slug": "maximum-depth-of-binary-tree",
+  "pattern": "Iterative depth traversal",
+  "summary": "Depth is carried along an edge; the maximum visited depth is the tree’s height.",
+  "intuition": [
+    "Enumerating each root-to-leaf path separately repeatedly copies shared path prefixes.",
+    "A stack entry needs only a node and its depth; no complete path is necessary."
+  ],
+  "approaches": [
+    {
+      "name": "Materialize root-to-leaf paths",
+      "description": "Build every path as a copied list and take its maximum length. A comb-shaped tree can require quadratic copying.",
+      "time": "O(n²) worst case",
+      "space": "O(n²) stored paths"
+    },
+    {
+      "name": "Iterative DFS with depth",
+      "description": "Push the root at depth one, update the maximum on pop, and push children at depth+1. An empty tree has depth zero.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,9,20,null,null,15,7], root 3 is depth 1.",
+    "Nodes 9 and 20 are depth 2; 15 and 7 are depth 3, so the answer is 3."
+  ],
+  "correctness": "Every node is reached from its unique parent with depth one greater than that parent. Thus its recorded depth equals its root distance plus one, and the maximum over all reached nodes is exactly the maximum root-to-leaf depth.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h tree height. DFS holds at most one pending sibling per level. Iteration avoids Python recursion limits on skewed inputs."
+  },
+  "pitfalls": [
+    "Count nodes, not edges, in the requested depth.",
+    "Return zero for None."
+  ],
+  "variations": [
+    {
+      "name": "Minimum root-to-leaf depth",
+      "description": "Return the fewest nodes on a root-to-leaf path; an empty tree gives zero. Uses original TreeNode.",
+      "intuition": "BFS reaches the nearest leaf before any deeper leaf; a missing child alone is not a leaf.",
+      "time": "O(n)",
+      "space": "O(w)",
+      "code": "from collections import deque\n\ndef minimum_depth(root: TreeNode | None) -> int:\n    \"\"\"Return the fewest nodes on a root-to-leaf path; an empty tree gives zero. Uses original TreeNode.\"\"\"\n    if root is None:\n        return 0\n    queue = deque([(root, 1)])\n    while queue:\n        node, depth = queue.popleft()\n        if node.left is None and node.right is None:\n            return depth\n        for child in (node.left, node.right):\n            if child:\n                queue.append((child, depth + 1))\n",
+      "example": "[1,2,3,4] has minimum depth 2 via node 3.",
+      "codeCpp": "#include <queue>\n#include <utility>\n\nint minimum_depth(TreeNode* root) {\n    if (!root)\n        return 0;\n    std::queue<std::pair<TreeNode*, int>> pending;\n    pending.emplace(root, 1);\n    while (!pending.empty()) {\n        auto [node, depth] = pending.front();\n        pending.pop();\n        if (!node->left && !node->right)\n            return depth;\n        if (node->left)\n            pending.emplace(node->left, depth + 1);\n        if (node->right)\n            pending.emplace(node->right, depth + 1);\n    }\n    return 0;\n}\n",
+      "cppNotes": "n is node count, w maximum width. FIFO stops at the first leaf; queue storage can be O(w), even though many deeper nodes are not explored.",
+      "codeExplanation": [
+        "pending is a FIFO queue of node/depth pairs. Root depth starts at one, and an empty tree returns zero.",
+        "A leaf has neither child; return its depth immediately. A missing child alone is not a leaf, so a one-child node cannot incorrectly supply a shorter answer.",
+        "FIFO visits nodes in nondecreasing depth. The first real leaf is therefore at the smallest possible root-to-leaf depth, without inspecting all deeper nodes."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop(1,1)",
+            "Not a leaf; enqueue(2,2),(3,2)"
+          ],
+          [
+            "pop(2,2)",
+            "Has child4; enqueue(4,3)"
+          ],
+          [
+            "pop(3,2)",
+            "Both children null; return depth2"
+          ]
+        ],
+        "output": "Return 2 via root1 -> leaf3."
+      },
+      "walkthrough": [
+        "pop(1,1): Not a leaf; enqueue(2,2),(3,2)",
+        "pop(2,2): Has child4; enqueue(4,3)",
+        "pop(3,2): Both children null; return depth2",
+        "Return 2 via root1 -> leaf3."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(w)",
+        "notes": "n is node count, w maximum width. FIFO stops at the first leaf; queue storage can be O(w), even though many deeper nodes are not explored."
+      }
+    },
+    {
+      "name": "Diameter in edges",
+      "description": "Return the longest simple path length between any two nodes. Uses original TreeNode.",
+      "intuition": "A bottom-up height table lets each node join its left and right descending paths.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def tree_diameter(root: TreeNode | None) -> int:\n    \"\"\"Return the longest simple path length between any two nodes. Uses original TreeNode.\"\"\"\n    if root is None:\n        return 0\n    heights = {None: 0}\n    maximum = 0\n    pending = [(root, False)]\n    while pending:\n        node, ready = pending.pop()\n        if ready:\n            left, right = (heights[node.left], heights[node.right])\n            maximum = max(maximum, left + right)\n            heights[node] = 1 + max(left, right)\n        else:\n            pending.append((node, True))\n            for child in (node.left, node.right):\n                if child:\n                    pending.append((child, False))\n    return maximum\n",
+      "example": "[1,2,3,4,5] has diameter 3 edges.",
+      "codeCpp": "#include <algorithm>\n#include <unordered_map>\n#include <utility>\n#include <vector>\n\nint tree_diameter(TreeNode* root) {\n    if (!root)\n        return 0;\n    std::unordered_map<TreeNode*, int> heights{{nullptr, 0}};\n    int maximum = 0;\n    std::vector<std::pair<TreeNode*, bool>> pending{{root, false}};\n    while (!pending.empty()) {\n        auto [node, ready] = pending.back();\n        pending.pop_back();\n        if (ready) {\n            int left = heights.at(node->left), right = heights.at(node->right);\n            maximum = std::max(maximum, left + right);\n            heights[node] = 1 + std::max(left, right);\n        } else {\n            pending.emplace_back(node, true);\n            if (node->left)\n                pending.emplace_back(node->left, false);\n            if (node->right)\n                pending.emplace_back(node->right, false);\n        }\n    }\n    return maximum;\n}\n",
+      "cppNotes": "n is node count. The heights unordered_map retains every height so iterative postorder is recursion safe. Map lookup is expected O(1); the frontier itself is O(h).",
+      "codeExplanation": [
+        "pending uses a ready flag to simulate postorder: defer a node’s calculation until both children’s heights are recorded. heights[nullptr]=0 supplies the empty-subtree base case.",
+        "At a ready node, left+right counts edges of the longest path whose highest point is that node. Update maximum with this candidate.",
+        "Store 1+max(left,right) as the node’s height for its parent. A parent can extend only one branch, whereas a completed diameter may use both; keeping those two quantities separate avoids overcounting."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4,5]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "finish leaves3,5,4",
+            "heights[3]=heights[5]=heights[4]=1; maximum=0"
+          ],
+          [
+            "finish node2",
+            "left=1,right=1; maximum=2, heights[2]=2"
+          ],
+          [
+            "finish node1",
+            "left=2,right=1; maximum=3, heights[1]=3"
+          ]
+        ],
+        "output": "Return diameter 3 edges, for example 4->2->1->3."
+      },
+      "walkthrough": [
+        "finish leaves3,5,4: heights[3]=heights[5]=heights[4]=1; maximum=0",
+        "finish node2: left=1,right=1; maximum=2, heights[2]=2",
+        "finish node1: left=2,right=1; maximum=3, heights[1]=3",
+        "Return diameter 3 edges, for example 4->2->1->3."
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected",
+        "space": "O(n)",
+        "notes": "n is node count. The heights unordered_map retains every height so iterative postorder is recursion safe. Map lookup is expected O(1); the frontier itself is O(h)."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: A 4,000-node chain verifies iterative depth handling. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer. C++ boundary checks additionally include a 10,000-node/cell/course chain to exercise iterative depth safety.",
+  "codeExplanation": [
+    "pending stores node/depth pairs with root depth one. An empty root returns zero before initializing that worklist.",
+    "Pop a node, update maximum, and push existing children at depth+1. Right children are pushed last and therefore visited first, but traversal order does not affect the maximum.",
+    "Each node contributes its depth exactly once. The explicit stack holds pending siblings rather than using recursive calls, so a deep skewed tree does not overflow the call stack."
+  ],
+  "trace": {
+    "input": "tree=[3,9,20,null,null,15,7]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop(3,1)",
+        "maximum=1; pending=[(9,2),(20,2)]"
+      ],
+      [
+        "pop(20,2)",
+        "maximum=2; append (15,3),(7,3)"
+      ],
+      [
+        "pop(7,3), then(15,3)",
+        "maximum=3"
+      ],
+      [
+        "pop(9,2)",
+        "maximum stays3; pending empty"
+      ]
+    ],
+    "output": "Return 3."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count, h height. pending stores at most one pending sibling per depth plus the current branch, using O(h) pointers/depths without call-stack recursion."
+  },
+  "cppNotes": "n is node count, h height. pending stores at most one pending sibling per depth plus the current branch, using O(h) pointers/depths without call-stack recursion."
+}

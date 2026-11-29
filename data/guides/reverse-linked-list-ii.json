@@ -1,0 +1,171 @@
+{
+  "slug": "reverse-linked-list-ii",
+  "pattern": "Local pointer reversal",
+  "summary": "A sentinel turns a reversal starting at the head into the same operation as any interior reversal.",
+  "intuition": [
+    "Copying values reverses data but needlessly stores the segment and ignores node identity.",
+    "Keep the node before the segment fixed; repeatedly move the next segment node to its front."
+  ],
+  "approaches": [
+    {
+      "name": "Buffer segment nodes",
+      "description": "Collect nodes in positions left..right, reverse that buffer, and reconnect the surrounding nodes.",
+      "time": "O(n)",
+      "space": "O(k)"
+    },
+    {
+      "name": "Head insertion within a segment",
+      "description": "Walk to the predecessor of left. Keep the original segment head as its eventual tail and move right-left following nodes after the predecessor.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 1→2→3→4→5 and [2,4], predecessor is 1 and segment tail starts at 2.",
+    "Move 3 ahead of 2, then move 4 ahead of 3: 1→4→3→2→5."
+  ],
+  "correctness": "After t insertions the first t+1 nodes of the selected segment have been reversed, its original head remains the tail, and all outside links preserve their original order. After right-left moves this covers exactly the requested segment.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length; k=right-left+1. Valid positions satisfy 1<=left<=right<=n. Nodes are reused and the list is mutated."
+  },
+  "pitfalls": [
+    "Maintain segment_tail.next before moving a node.",
+    "A sentinel is necessary to return the new head cleanly when left=1."
+  ],
+  "variations": [
+    {
+      "name": "Reverse the entire list",
+      "description": "Reverse all next links, including an empty list. Uses original ListNode.",
+      "intuition": "The local reversal simplifies to advancing one cursor while reversing one edge at a time.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def reverse_all(head: ListNode | None) -> ListNode | None:\n    \"\"\"Reverse all next links, including an empty list. Uses original ListNode.\"\"\"\n    previous = None\n    while head:\n        following = head.next\n        head.next = previous\n        previous, head = (head, following)\n    return previous\n",
+      "example": "1→2→3 gives 3→2→1.",
+      "codeCpp": "\nListNode* reverse_all(ListNode* head) {\n    ListNode* previous = nullptr;\n    while (head) {\n        auto following = head->next;\n        head->next = previous;\n        previous = head;\n        head = following;\n    }\n    return previous;\n}\n",
+      "cppNotes": "n is input length. previous/head/following are constant pointers; all links are reversed in place.",
+      "codeExplanation": [
+        "previous starts null and represents the already reversed prefix; head points to the unread suffix.",
+        "Save following before assigning head->next=previous, otherwise the unreversed suffix would be lost. Advance previous to the moved node and head to following.",
+        "When head becomes null, previous is the new head. Each node’s next pointer changes exactly once, and no new list nodes are allocated."
+      ],
+      "trace": {
+        "input": "head=[1,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "head=1, previous=null",
+            "Save 2; set 1.next=null; previous=1"
+          ],
+          [
+            "head=2, previous=1",
+            "Save 3; set 2.next=1; previous=2"
+          ],
+          [
+            "head=3, previous=2",
+            "Save null; set 3.next=2; head=null"
+          ]
+        ],
+        "output": "Return previous, the chain [3,2,1]."
+      },
+      "walkthrough": [
+        "head=1, previous=null: Save 2; set 1.next=null; previous=1",
+        "head=2, previous=1: Save 3; set 2.next=1; previous=2",
+        "head=3, previous=2: Save null; set 3.next=2; head=null",
+        "Return previous, the chain [3,2,1]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is input length. previous/head/following are constant pointers; all links are reversed in place."
+      }
+    },
+    {
+      "name": "Reverse the first k nodes",
+      "description": "Reverse a prefix of exactly k nodes, with 0<=k<=length. Uses original ListNode.",
+      "intuition": "Reverse k edges, then connect the old head (new tail) to the untouched suffix.",
+      "time": "O(k)",
+      "space": "O(1)",
+      "code": "def reverse_prefix(head: ListNode | None, k: int) -> ListNode | None:\n    \"\"\"Reverse a prefix of exactly k nodes, with 0<=k<=length. Uses original ListNode.\"\"\"\n    if k == 0:\n        return head\n    previous = None\n    current = head\n    for _ in range(k):\n        following = current.next\n        current.next = previous\n        previous, current = (current, following)\n    head.next = current\n    return previous\n",
+      "example": "1→2→3→4 with k=3 gives 3→2→1→4.",
+      "codeCpp": "\nListNode* reverse_prefix(ListNode* head, int count) {\n    if (count == 0)\n        return head;\n    ListNode* previous = nullptr;\n    auto current = head;\n    for (int index = 0; index < count; ++index) {\n        auto following = current->next;\n        current->next = previous;\n        previous = current;\n        current = following;\n    }\n    head->next = current;\n    return previous;\n}\n",
+      "cppNotes": "k=count is within 0..list length. Exactly k nodes are reversed, then the old head is reattached to the suffix; no allocations.",
+      "codeExplanation": [
+        "A zero count returns the original head immediately. Otherwise count must fit the list length so the loop can safely read each current node.",
+        "Reverse exactly count links with previous/current/following, retaining the original head pointer separately. During reversal that original head becomes the prefix tail.",
+        "After the loop, current is the first untouched suffix node. Assign head->next=current to reconnect the reversed prefix and return previous as the new head."
+      ],
+      "trace": {
+        "input": "head=[1,2,3,4], count=3",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "first iteration current=1",
+            "Reverse 1.next=null; previous=1,current=2"
+          ],
+          [
+            "second and third iterations",
+            "previous chain 3->2->1; current=4"
+          ],
+          [
+            "reconnect original head=1",
+            "Set 1.next=4; return previous=3"
+          ]
+        ],
+        "output": "Return [3,2,1,4]."
+      },
+      "walkthrough": [
+        "first iteration current=1: Reverse 1.next=null; previous=1,current=2",
+        "second and third iterations: previous chain 3->2->1; current=4",
+        "reconnect original head=1: Set 1.next=4; return previous=3",
+        "Return [3,2,1,4]."
+      ],
+      "complexityCpp": {
+        "time": "O(k)",
+        "space": "O(1)",
+        "notes": "k=count is within 0..list length. Exactly k nodes are reversed, then the old head is reattached to the suffix; no allocations."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Random segment reversals are compared with array slice reversal. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "sentinel precedes the head so reversing from position one uses the same relinking as any internal segment. Move before to the node immediately before left.",
+    "segment_tail stays at the original first node of the segment. Each iteration removes its next node, called moved, and inserts moved immediately after before.",
+    "The reversed prefix grows by one while segment_tail remains connected to the unread suffix. Perform right-left moves and return sentinel.next; values and node identities are preserved."
+  ],
+  "trace": {
+    "input": "head=[1,2,3,4,5], left=2, right=4",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "before=1, segment_tail=2",
+        "Initial chain 1->2->3->4->5"
+      ],
+      [
+        "first move: moved=3",
+        "Detach 3 after 2; insert after 1: 1->3->2->4->5"
+      ],
+      [
+        "second move: moved=4",
+        "Detach 4 after 2; insert after 1: 1->4->3->2->5"
+      ]
+    ],
+    "output": "Return [1,4,3,2,5]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is input list length; valid positions satisfy 1<=left<=right<=n. The prefix scan and right-left head insertions use only a fixed number of borrowed pointers and a stack sentinel."
+  },
+  "cppNotes": "n is input list length; valid positions satisfy 1<=left<=right<=n. The prefix scan and right-left head insertions use only a fixed number of borrowed pointers and a stack sentinel."
+}

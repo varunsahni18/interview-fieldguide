@@ -1,0 +1,175 @@
+{
+  "slug": "remove-duplicates-from-sorted-list-ii",
+  "pattern": "Run-based linked-list filtering",
+  "summary": "Sorted order makes every repeated value one contiguous run that can be removed as a unit.",
+  "intuition": [
+    "A frequency dictionary can identify repeated values, but sorting already places equal values together.",
+    "Compare the current node to its successor; if they match, skip every node with that value while retaining the predecessor."
+  ],
+  "approaches": [
+    {
+      "name": "Frequency counting",
+      "description": "Count values in one pass, then retain only nodes whose count is one in a second pass.",
+      "time": "O(n) expected",
+      "space": "O(u)"
+    },
+    {
+      "name": "Skip duplicate runs",
+      "description": "A sentinel predecessor points to the next candidate. Delete entire runs of length at least two; advance the predecessor only for a singleton.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For 1→2→3→3→4→4→5, retain singletons 1 and 2.",
+    "Skip the whole 3 run and 4 run; link 2 directly to 5. Result: 1→2→5."
+  ],
+  "correctness": "Before each iteration the retained prefix contains exactly the singleton runs already processed. Sortedness ensures all copies of the candidate are consecutive, so deleting its complete run removes all and only forbidden nodes.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length; u is the number of distinct values in the baseline. Input must be sorted and is relinked in place."
+  },
+  "pitfalls": [
+    "The task removes every copy of repeated values, not just extra copies.",
+    "Do not advance the predecessor after deleting a run."
+  ],
+  "variations": [
+    {
+      "name": "Keep one copy per value",
+      "description": "Deduplicate a sorted list while retaining one node from every run. Uses original ListNode.",
+      "intuition": "Now the first node in a run is useful; bypass only its equal successors.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def keep_one(head: ListNode | None) -> ListNode | None:\n    \"\"\"Deduplicate a sorted list while retaining one node from every run. Uses original ListNode.\"\"\"\n    current = head\n    while current and current.next:\n        if current.val == current.next.val:\n            current.next = current.next.next\n        else:\n            current = current.next\n    return head\n",
+      "example": "[1,1,2,3,3] gives [1,2,3].",
+      "codeCpp": "\nListNode* keep_one(ListNode* head) {\n    auto current = head;\n    while (current && current->next) {\n        if (current->val == current->next->val)\n            current->next = current->next->next;\n        else\n            current = current->next;\n    }\n    return head;\n}\n",
+      "cppNotes": "n is sorted-list length. Successors are bypassed until each run has one representative; removed nodes remain caller-owned.",
+      "codeExplanation": [
+        "current identifies the one node retained for its sorted value. Only its immediate successor needs comparison because equal values are contiguous.",
+        "On equality, bypass the successor without advancing current; longer duplicate runs are therefore fully collapsed.",
+        "On inequality, advance current to start a new retained run. Return the original head; detached duplicates remain owned by the caller rather than being deleted."
+      ],
+      "trace": {
+        "input": "head=[1,1,2,3,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "current=first1, next=second1",
+            "Bypass second1; chain=[1,2,3,3]"
+          ],
+          [
+            "current=1 then2",
+            "Unequal successors advance current to first3"
+          ],
+          [
+            "current=first3, next=second3",
+            "Bypass second3; stop at tail"
+          ]
+        ],
+        "output": "Return [1,2,3]."
+      },
+      "walkthrough": [
+        "current=first1, next=second1: Bypass second1; chain=[1,2,3,3]",
+        "current=1 then2: Unequal successors advance current to first3",
+        "current=first3, next=second3: Bypass second3; stop at tail",
+        "Return [1,2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is sorted-list length. Successors are bypassed until each run has one representative; removed nodes remain caller-owned."
+      }
+    },
+    {
+      "name": "Keep runs of a chosen frequency",
+      "description": "Retain all nodes belonging to values whose total run length equals k, where k>=1. Uses original ListNode.",
+      "intuition": "Measure each maximal run once, then reconnect either its full run or none of it.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def keep_frequency(head: ListNode | None, k: int) -> ListNode | None:\n    \"\"\"Retain all nodes belonging to values whose total run length equals k, where k>=1. Uses original ListNode.\"\"\"\n    sentinel = tail = ListNode()\n    current = head\n    while current:\n        start = current\n        count = 0\n        while current and current.val == start.val:\n            end = current\n            current = current.next\n            count += 1\n        if count == k:\n            tail.next = start\n            tail = end\n    tail.next = None\n    return sentinel.next\n",
+      "example": "[1,1,2,3,3,3], k=2 gives [1,1].",
+      "codeCpp": "\nListNode* keep_frequency(ListNode* head, int frequency) {\n    ListNode sentinel;\n    auto tail = &sentinel;\n    auto current = head;\n    while (current) {\n        auto start = current;\n        ListNode* end = nullptr;\n        int count = 0;\n        while (current && current->val == start->val) {\n            end = current;\n            current = current->next;\n            ++count;\n        }\n        if (count == frequency) {\n            tail->next = start;\n            tail = end;\n        }\n    }\n    tail->next = nullptr;\n    return sentinel.next;\n}\n",
+      "cppNotes": "n is list length. Run start/end/count use constant state, and only runs of exactly frequency survive. Nodes are relinked without allocation or deletion.",
+      "codeExplanation": [
+        "start and end capture the full contiguous run, while count measures its length. Advance current past that run before deciding whether it belongs in the result.",
+        "If count==frequency, attach the whole original run through tail->next=start and move tail=end. Otherwise leave the result tail unchanged so the run is omitted.",
+        "After all runs, set tail->next=null to prevent the last retained run from leaking into a rejected suffix. The output reuses input nodes and preserves their original within-run order."
+      ],
+      "trace": {
+        "input": "head=[1,1,2,3,3,3], frequency=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "run 1,1",
+            "count=2; attach both nodes, tail=second1"
+          ],
+          [
+            "run 2",
+            "count=1; skip without moving tail"
+          ],
+          [
+            "run 3,3,3",
+            "count=3; skip; final tail->next=null"
+          ]
+        ],
+        "output": "Return [1,1]."
+      },
+      "walkthrough": [
+        "run 1,1: count=2; attach both nodes, tail=second1",
+        "run 2: count=1; skip without moving tail",
+        "run 3,3,3: count=3; skip; final tail->next=null",
+        "Return [1,1]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length. Run start/end/count use constant state, and only runs of exactly frequency survive. Nodes are relinked without allocation or deletion."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Sorted order makes every repeated value one contiguous run. before remains at the last node known to be unique; current begins the next candidate run.",
+    "If current and current->next share a value, scan past every node with repeated, then point before->next at the first later value. Do not advance before because no node from that run survives.",
+    "A singleton advances both before and current. The sentinel makes an initial repeated run removable without a separate head case; all bypassed nodes remain caller-owned."
+  ],
+  "trace": {
+    "input": "head=[1,2,3,3,4,4,5]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "current=1 then2",
+        "Both are singleton runs; before becomes2"
+      ],
+      [
+        "current=first3",
+        "Skip both3 nodes; link 2.next=first4"
+      ],
+      [
+        "current=first4",
+        "Skip both4 nodes; link 2.next=5"
+      ],
+      [
+        "current=5",
+        "Singleton; advance to null and finish"
+      ]
+    ],
+    "output": "Return [1,2,5]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is sorted-list length. Runs are scanned once with O(1) pointers. Bypassed duplicate nodes remain caller-owned; an owning arena can reclaim every original node independently of returned reachability."
+  },
+  "cppNotes": "n is sorted-list length. Runs are scanned once with O(1) pointers. Bypassed duplicate nodes remain caller-owned; an owning arena can reclaim every original node independently of returned reachability."
+}

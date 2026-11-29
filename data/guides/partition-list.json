@@ -1,0 +1,176 @@
+{
+  "slug": "partition-list",
+  "pattern": "Stable two-chain partition",
+  "summary": "Use two growing chains so classification never disturbs relative order within a partition.",
+  "intuition": [
+    "Sorting would satisfy the threshold grouping but changes order inside the groups.",
+    "Append each original node to either the less-than chain or the greater-or-equal chain, then join them."
+  ],
+  "approaches": [
+    {
+      "name": "Buffer both partitions",
+      "description": "Collect node references into two arrays in traversal order and reconnect the concatenation.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Two sentinel tails",
+      "description": "Maintain one tail per partition. Save the next input node, append the current node, and explicitly terminate the greater chain before concatenation.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,4,3,2,5,2] and x=3, the less chain receives 1,2,2.",
+    "The greater chain receives 4,3,5. Joining gives [1,2,2,4,3,5]."
+  ],
+  "correctness": "Each chain is exactly the stable subsequence of processed nodes belonging to its predicate. Appending preserves order, and concatenating the chains places every less-than node before every other node without losing any identity.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length. Nodes are moved, not copied; two sentinel nodes are constant auxiliary storage."
+  },
+  "pitfalls": [
+    "Terminate the last chain or old next links can create cycles.",
+    "Equality belongs to the greater-or-equal partition."
+  ],
+  "variations": [
+    {
+      "name": "Three-way stable partition",
+      "description": "Return nodes with values <x, then ==x, then >x, preserving order within each group. Uses original ListNode.",
+      "intuition": "One additional chain separates equality without requiring a sorting step.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def partition_three(head: ListNode | None, x: int) -> ListNode | None:\n    \"\"\"Return nodes with values <x, then ==x, then >x, preserving order within each group. Uses original ListNode.\"\"\"\n    sentinels = [ListNode() for _ in range(3)]\n    tails = sentinels.copy()\n    while head:\n        following = head.next\n        group = 0 if head.val < x else 1 if head.val == x else 2\n        tails[group].next = head\n        tails[group] = head\n        head = following\n    tails[2].next = None\n    tails[1].next = sentinels[2].next\n    tails[0].next = sentinels[1].next\n    return sentinels[0].next\n",
+      "example": "[3,1,2,3,2], x=2 gives [1,2,2,3,3].",
+      "codeCpp": "#include <array>\n\nListNode* partition_three(ListNode* head, int threshold) {\n    std::array<ListNode, 3> sentinels;\n    std::array<ListNode*, 3> tails{&sentinels[0], &sentinels[1], &sentinels[2]};\n    while (head) {\n        auto following = head->next;\n        int group = head->val < threshold ? 0 : head->val == threshold ? 1 : 2;\n        tails[group]->next = head;\n        tails[group] = head;\n        head = following;\n    }\n    tails[2]->next = nullptr;\n    tails[1]->next = sentinels[2].next;\n    tails[0]->next = sentinels[1].next;\n    return sentinels[0].next;\n}\n",
+      "cppNotes": "n is list length. Three stack sentinel objects and three tail pointers use O(1) state; all nodes are reused in stable bucket order.",
+      "codeExplanation": [
+        "sentinels and tails have three slots for values below, equal to, and above threshold. The ternary group expression maps each node to exactly one slot.",
+        "Append at tails[group] while following remembers the unread original suffix. This preserves relative order separately within all three value classes.",
+        "Join bucket2 to null, bucket1 to bucket2, then bucket0 to bucket1. Updating sentinel tails as well handles empty buckets without special concatenation cases."
+      ],
+      "trace": {
+        "input": "head=[3,1,2,3,2], threshold=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "visit3 then1",
+            "greater=[3], less=[1], equal=[]"
+          ],
+          [
+            "visit2,3,2",
+            "less=[1], equal=[2,2], greater=[3,3]"
+          ],
+          [
+            "connect bucket tails",
+            "less->equal->greater->null"
+          ]
+        ],
+        "output": "Return [1,2,2,3,3]."
+      },
+      "walkthrough": [
+        "visit3 then1: greater=[3], less=[1], equal=[]",
+        "visit2,3,2: less=[1], equal=[2,2], greater=[3,3]",
+        "connect bucket tails: less->equal->greater->null",
+        "Return [1,2,2,3,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length. Three stack sentinel objects and three tail pointers use O(1) state; all nodes are reused in stable bucket order."
+      }
+    },
+    {
+      "name": "Stable odd/even positions",
+      "description": "Group nodes at odd one-based positions before even positions. Uses original ListNode.",
+      "intuition": "The predicate depends on traversal position rather than value; the same two-chain invariant applies.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def odd_even_positions(head: ListNode | None) -> ListNode | None:\n    \"\"\"Group nodes at odd one-based positions before even positions. Uses original ListNode.\"\"\"\n    if head is None:\n        return None\n    odd, even = (head, head.next)\n    even_head = even\n    while even and even.next:\n        odd.next = even.next\n        odd = odd.next\n        even.next = odd.next\n        even = even.next\n    odd.next = even_head\n    return head\n",
+      "example": "[1,2,3,4,5] gives [1,3,5,2,4].",
+      "codeCpp": "\nListNode* odd_even_positions(ListNode* head) {\n    if (!head)\n        return nullptr;\n    auto odd = head;\n    auto even = head->next;\n    auto even_head = even;\n    while (even && even->next) {\n        odd->next = even->next;\n        odd = odd->next;\n        even->next = odd->next;\n        even = even->next;\n    }\n    odd->next = even_head;\n    return head;\n}\n",
+      "cppNotes": "n is list length. Three borrowed pointers split positions and join them in O(n), without allocation or value-based grouping.",
+      "codeExplanation": [
+        "odd and even track tails for original odd and even positions, not odd and even values. even_head preserves the start of the second chain for final concatenation.",
+        "The even && even->next guard ensures an unprocessed odd-position node exists. Link it after odd, then link the following even node after even.",
+        "Advance the two tails and repeat, then attach even_head after odd. All nodes are reused and within-group position order remains unchanged."
+      ],
+      "trace": {
+        "input": "head=[1,2,3,4,5]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initial odd=1,even=2,even_head=2",
+            "First odd/even chains start here"
+          ],
+          [
+            "first loop",
+            "Link1->3 and2->4; odd=3,even=4"
+          ],
+          [
+            "second loop",
+            "Link3->5 and4->null; odd=5,even=null"
+          ],
+          [
+            "finish",
+            "Set5.next=even_head=2"
+          ]
+        ],
+        "output": "Return [1,3,5,2,4]."
+      },
+      "walkthrough": [
+        "initial odd=1,even=2,even_head=2: First odd/even chains start here",
+        "first loop: Link1->3 and2->4; odd=3,even=4",
+        "second loop: Link3->5 and4->null; odd=5,even=null",
+        "finish: Set5.next=even_head=2",
+        "Return [1,3,5,2,4]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is list length. Three borrowed pointers split positions and join them in O(n), without allocation or value-based grouping."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "less_sentinel and greater_sentinel anchor two stable chains. Append each encountered node to the appropriate tail rather than inserting at a chain’s front.",
+    "Save following before modifying links so traversal follows the original input sequence. Values equal to threshold enter the greater chain as required by the >= partition.",
+    "Terminate greater_tail with null before concatenating the chains; otherwise a stale original next pointer could reintroduce a cycle or repeat a node. Return the less chain’s head, which also works when it is empty."
+  ],
+  "trace": {
+    "input": "head=[1,4,3,2,5,2], threshold=3",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "visit1,4,3",
+        "less=[1], greater=[4,3]"
+      ],
+      [
+        "visit2,5,2",
+        "less=[1,2,2], greater=[4,3,5]"
+      ],
+      [
+        "finalize tails",
+        "Set 5.next=null; connect final less2 to first greater4"
+      ]
+    ],
+    "output": "Return [1,2,2,4,3,5] with each partition’s input order retained."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is input list length. Two stack sentinels and their tails use constant state; the returned list reuses every original node and terminates the final partition to prevent stale links."
+  },
+  "cppNotes": "n is input list length. Two stack sentinels and their tails use constant state; the returned list reuses every original node and terminates the final partition to prevent stale links."
+}

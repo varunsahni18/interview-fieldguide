@@ -1,0 +1,181 @@
+{
+  "slug": "minimum-path-sum",
+  "pattern": "Rolling grid shortest-path DP",
+  "summary": "Right/down moves form an acyclic graph; each cell needs only the best cost from above and from the left.",
+  "intuition": [
+    "Any path reaching a non-start cell must arrive from exactly one of two predecessor cells.",
+    "Process row-major so the current working slot still stores above, while the previous slot already stores left."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate all move sequences",
+      "description": "Recursively choose right or down until reaching the goal, adding all visited weights. Many paths share the same remaining subgrid.",
+      "time": "O(2^(R+C)) upper bound",
+      "space": "O(R+C) recursion"
+    },
+    {
+      "name": "One-row minimum costs",
+      "description": "Initialize an infinite working row with a zero just before the start transition. Each cell becomes weight+min(above,left). View the matrix transposed if that makes the rolling dimension shorter; axes swap but the recurrence is unchanged.",
+      "time": "O(RC)",
+      "space": "O(min(R,C))"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,3,1],[1,5,1],[4,2,1]], the first DP row becomes [1,4,5].",
+    "The next rows become [2,7,6] and [6,8,7], so the minimum final cost is 7."
+  ],
+  "correctness": "Inductively, above and left contain their correct minimum prefix costs. Every path to the current cell extends one of them, and both extensions are valid when in bounds. Taking the smaller plus the cell weight therefore yields the current optimum; row-major order respects all dependencies.",
+  "complexity": {
+    "time": "O(RC)",
+    "space": "O(min(R,C))",
+    "notes": "R,C are grid dimensions. The algorithm views the input transposed when needed so its rolling row has the smaller dimension, without allocating a transpose. Right/down path costs are invariant under swapping axes. No input mutation or recursion is used."
+  },
+  "pitfalls": [
+    "The starting cell contributes its weight exactly once.",
+    "Use infinity for nonexistent predecessors; zero would create illegal paths entering from an outer boundary."
+  ],
+  "variations": [
+    {
+      "name": "Blocked weighted cells",
+      "description": "Cells contain nonnegative weights or None for obstacles; return the minimum right/down cost, or -1 if unreachable.",
+      "intuition": "Blocked cells reset their DP slot to infinity, preventing either predecessor flow through them.",
+      "time": "O(RC)",
+      "space": "O(C)",
+      "code": "from __future__ import annotations\n\ndef weighted_obstacle_path(grid: list[list[int | None]]) -> int:\n    \"\"\"Combine weighted paths with impassable cells.\"\"\"\n    costs = [float('inf')] * len(grid[0])\n    costs[0] = 0\n    for row in grid:\n        for col, value in enumerate(row):\n            if value is None:\n                costs[col] = float('inf')\n            else:\n                costs[col] = value + min(costs[col], costs[col - 1] if col else float('inf'))\n    return -1 if costs[-1] == float('inf') else int(costs[-1])\n",
+      "example": "[[1,None],[2,3]] has cost 6.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <limits>\n#include <optional>\n#include <vector>\n\nlong long weighted_obstacle_path(const std::vector<std::vector<std::optional<int>>>& grid) {\n    const long long infinity = std::numeric_limits<long long>::max() / 4;\n    std::vector<long long> costs(grid[0].size(), infinity);\n    costs[0] = 0;\n    for (const auto& row : grid) {\n        for (std::size_t col = 0; col < row.size(); ++col) {\n            const auto previous = std::min(costs[col], col > 0 ? costs[col - 1] : infinity);\n            costs[col] = row[col] && previous != infinity ? previous + *row[col] : infinity;\n        }\n    }\n    return costs.back() == infinity ? -1 : costs.back();\n}\n",
+      "codeExplanation": [
+        "Each optional cell is either a nonnegative weight or nullopt obstacle; infinity denotes unreachable state.",
+        "previous takes the minimum old above and updated left costs. An obstacle resets costs[col] to infinity, blocking paths through it.",
+        "A reachable weighted cell adds its weight; infinity is never added. The destination returns -1 only when its final state remains unreachable."
+      ],
+      "trace": {
+        "input": "grid=[[1,nullopt],[2,3]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "First row,col0",
+            "Seed0 plus weight1",
+            "costs=[1,infinity]"
+          ],
+          [
+            "First row,col1",
+            "Obstacle resets state",
+            "costs=[1,infinity]"
+          ],
+          [
+            "Second row",
+            "col0 becomes3; col1 uses left3 plus weight3",
+            "costs=[3,6]; return6"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "First row,col0; Seed0 plus weight1; costs=[1,infinity].",
+        "First row,col1; Obstacle resets state; costs=[1,infinity].",
+        "Second row; col0 becomes3; col1 uses left3 plus weight3; costs=[3,6]; return6."
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(C)",
+        "notes": "R,C are grid dimensions. optional<int> nullopt marks an obstacle. Nonnegative finite path costs are assumed below LLONG_MAX/4 sentinel; input remains unchanged."
+      },
+      "cppNotes": "R,C are grid dimensions. optional<int> nullopt marks an obstacle. Nonnegative finite path costs are assumed below LLONG_MAX/4 sentinel; input remains unchanged."
+    },
+    {
+      "name": "Diagonal moves also allowed",
+      "description": "Return the minimum cost when moves may be right, down or down-right.",
+      "intuition": "Preserve the old above-left value in a scalar before overwriting the rolling row slot.",
+      "time": "O(RC)",
+      "space": "O(C)",
+      "code": "from __future__ import annotations\n\ndef diagonal_path_sum(grid: list[list[int]]) -> int:\n    \"\"\"Add a diagonal predecessor to the grid recurrence.\"\"\"\n    costs = [float('inf')] * len(grid[0])\n    costs[0] = 0\n    for row_index, row in enumerate(grid):\n        diagonal = float('inf')\n        for col, value in enumerate(row):\n            above = costs[col]\n            left = costs[col - 1] if col else float('inf')\n            costs[col] = value + min(above, left, diagonal)\n            diagonal = above if row_index else float('inf')\n    return int(costs[-1])\n",
+      "example": "[[1,100],[100,1]] has diagonal cost 2.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <limits>\n#include <vector>\n\nlong long diagonal_path_sum(const std::vector<std::vector<int>>& grid) {\n    const long long infinity = std::numeric_limits<long long>::max() / 4;\n    std::vector<long long> costs(grid[0].size(), infinity);\n    costs[0] = 0;\n    for (std::size_t rowIndex = 0; rowIndex < grid.size(); ++rowIndex) {\n        const auto& row = grid[rowIndex];\n        long long diagonal = infinity;\n        for (std::size_t col = 0; col < row.size(); ++col) {\n            const long long above = costs[col];\n            const long long left = col > 0 ? costs[col - 1] : infinity;\n            costs[col] = row[col] + std::min({above, left, diagonal});\n            diagonal = rowIndex > 0 ? above : infinity;\n        }\n    }\n    return costs.back();\n}\n",
+      "codeExplanation": [
+        "diagonal_path_sum adds a third predecessor for down-right movement, retaining the rolling row.",
+        "above saves costs[col] before overwrite; diagonal stores the previous row’s previous column, while left is already updated.",
+        "After updating costs[col], diagonal becomes the saved above value only below the first row. Keeping first-row diagonal at infinity prevents the artificial start seed from skipping the start cell."
+      ],
+      "trace": {
+        "input": "grid=[[1,100],[100,1]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Row0,col0",
+            "Only seeded above0 is reachable",
+            "costs[0]=1; first-row diagonal stays infinity"
+          ],
+          [
+            "Row0,col1",
+            "Top-row diagonal remains infinity; use left1 plus100",
+            "costs[1]=101"
+          ],
+          [
+            "Row1",
+            "col0=101; col1 uses diagonal1 from old row",
+            "costs[1]=2; return2"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "Row0,col0; Only seeded above0 is reachable; costs[0]=1; first-row diagonal stays infinity.",
+        "Row0,col1; Top-row diagonal remains infinity; use left1 plus100; costs[1]=101.",
+        "Row1; col0=101; col1 uses diagonal1 from old row; costs[1]=2; return2."
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(C)",
+        "notes": "R,C are grid dimensions. An extra diagonal scalar augments the row; finite nonnegative path sums must stay below LLONG_MAX/4. The first-row boundary is explicitly excluded from diagonal propagation."
+      },
+      "cppNotes": "R,C are grid dimensions. An extra diagonal scalar augments the row; finite nonnegative path sums must stay below LLONG_MAX/4. The first-row boundary is explicitly excluded from diagonal propagation."
+    }
+  ],
+  "testNotes": "Checks mixed, singleton, single-row and single-column grids; seeded rectangular grids are compared with memoized path enumeration, including virtual-transpose cases. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "transpose selects a virtual orientation whose width=min(rows,cols), avoiding both a large working row and an allocated transpose.",
+    "Before a cell update, costs[position] is the preceding scan-row cost and costs[position-1] is the updated preceding-position cost.",
+    "Taking their minimum then adding value yields the right/down optimum. costs[0]=0 seeds only the start, while infinity excludes other external predecessors."
+  ],
+  "trace": {
+    "input": "grid=[[1,3,1],[1,5,1],[4,2,1]]; transpose=false",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "scanIndex0",
+        "Process row[1,3,1] from costs=[0,infinity,infinity]",
+        "costs=[1,4,5]"
+      ],
+      [
+        "scanIndex1",
+        "Use above and newly updated left costs",
+        "costs=[2,7,6]"
+      ],
+      [
+        "scanIndex2",
+        "Process row[4,2,1]",
+        "costs=[6,8,7]; return7"
+      ]
+    ],
+    "output": "7"
+  },
+  "complexityCpp": {
+    "time": "O(RC)",
+    "space": "O(min(R,C))",
+    "notes": "R,C are nonempty grid dimensions. Virtual transpose avoids input copies; signed64 costs use a large infinity and the official int answer is returned."
+  },
+  "cppNotes": "R,C are nonempty grid dimensions. Virtual transpose avoids input copies; signed64 costs use a large infinity and the official int answer is returned."
+}

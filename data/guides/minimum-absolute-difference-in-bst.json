@@ -1,0 +1,171 @@
+{
+  "slug": "minimum-absolute-difference-in-bst",
+  "pattern": "Adjacent inorder differences",
+  "summary": "The closest two values in a sorted sequence must be adjacent.",
+  "intuition": [
+    "Comparing every node pair ignores that BST inorder is already sorted.",
+    "During inorder traversal retain only the previous value and the smallest gap."
+  ],
+  "approaches": [
+    {
+      "name": "Compare all value pairs",
+      "description": "Collect node values and compute absolute differences for every pair.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Streaming inorder gaps",
+      "description": "Traverse inorder iteratively. At each node compare its value to the previous visited value, then update previous.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "For BST [4,2,6,1,3], inorder is [1,2,3,4,6].",
+    "Adjacent gaps are 1,1,1,2; minimum is 1 without comparing nonadjacent pairs."
+  ],
+  "correctness": "For sorted values a<=b<=c, c-a is at least both b-a and c-b. Therefore any nonadjacent pair cannot beat all adjacent pairs between them, so checking consecutive inorder values finds the global minimum.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "The original tree has at least two nodes. Values are assumed to satisfy BST ordering. The stack uses height space; no full sorted array is built."
+  },
+  "pitfalls": [
+    "Use None for the uninitialized previous value: zero is a valid value.",
+    "The argument requires valid BST ordering."
+  ],
+  "variations": [
+    {
+      "name": "Minimum gap in an arbitrary tree",
+      "description": "Ignore BST ordering; require at least two nodes. Uses original TreeNode.",
+      "intuition": "Collect and sort values first, then apply the adjacent-gap theorem.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "def arbitrary_minimum_gap(root: TreeNode) -> int:\n    \"\"\"Ignore BST ordering; require at least two nodes. Uses original TreeNode.\"\"\"\n    values = []\n    pending = [root]\n    while pending:\n        node = pending.pop()\n        values.append(node.val)\n        for child in (node.left, node.right):\n            if child:\n                pending.append(child)\n    values.sort()\n    if len(values) < 2:\n        raise ValueError('at least two nodes are required')\n    return min((right - left for left, right in zip(values, values[1:])))\n",
+      "example": "Tree [10,30,12] has minimum gap 2.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<int> inorder_values(TreeNode* root) {\n    std::vector<int> values;\n    std::vector<TreeNode*> ancestors;\n    while (root || !ancestors.empty()) {\n        while (root) {\n            ancestors.push_back(root);\n            root = root->left;\n        }\n        root = ancestors.back();\n        ancestors.pop_back();\n        values.push_back(root->val);\n        root = root->right;\n    }\n    return values;\n}\nlong long arbitrary_minimum_gap(TreeNode* root) {\n    auto values = inorder_values(root);\n    if (values.size() < 2)\n        throw std::invalid_argument(\"need two nodes\");\n    std::sort(values.begin(), values.end());\n    long long minimum = std::numeric_limits<long long>::max();\n    for (std::size_t index = 1; index < values.size(); ++index)\n        minimum = std::min(minimum, static_cast<long long>(values[index]) - values[index - 1]);\n    return minimum;\n}\n",
+      "cppNotes": "n is arbitrary-tree node count. inorder_values collects n labels even without BST order; sort adds O(log n) stack, and long long differences can represent the full gap between int endpoints.",
+      "codeExplanation": [
+        "inorder_values collects all node labels, but that order need not be sorted because the input has no BST guarantee.",
+        "Sort the collected values, then compare adjacent pairs. Sorting recovers the adjacency property needed to avoid checking every pair.",
+        "Subtract in long long so a wide gap between two int labels remains representable. Reject fewer than two values because no pair exists under that input."
+      ],
+      "trace": {
+        "input": "arbitrary tree=[10,30,12]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "collect tree values in inorder",
+            "values=[30,10,12]"
+          ],
+          [
+            "sort values",
+            "[10,12,30]"
+          ],
+          [
+            "adjacent gaps",
+            "12-10=2,30-12=18; minimum=2"
+          ]
+        ],
+        "output": "Return 2."
+      },
+      "walkthrough": [
+        "collect tree values in inorder: values=[30,10,12]",
+        "sort values: [10,12,30]",
+        "adjacent gaps: 12-10=2,30-12=18; minimum=2",
+        "Return 2."
+      ],
+      "complexityCpp": {
+        "time": "O(n log n)",
+        "space": "O(n)",
+        "notes": "n is arbitrary-tree node count. inorder_values collects n labels even without BST order; sort adds O(log n) stack, and long long differences can represent the full gap between int endpoints."
+      }
+    },
+    {
+      "name": "Closest BST value to a target",
+      "description": "Return the value nearest a real target; break ties toward the smaller value; require a nonempty BST. Uses original TreeNode.",
+      "intuition": "BST comparisons discard the side that lies farther beyond the current value; update the best along the search path.",
+      "time": "O(h)",
+      "space": "O(1)",
+      "code": "def closest_value(root: TreeNode, target: float) -> int:\n    \"\"\"Return the value nearest a real target; break ties toward the smaller value; require a nonempty BST. Uses original TreeNode.\"\"\"\n    best = root.val\n    while root:\n        if (abs(root.val - target), root.val) < (abs(best - target), best):\n            best = root.val\n        root = root.left if target < root.val else root.right\n    return best\n",
+      "example": "BST [4,2,6,1,3], target 3.5 gives 3 by the tie rule.",
+      "codeCpp": "#include <cmath>\n#include <stdexcept>\n\nint closest_value(TreeNode* root, double target) {\n    if (!root)\n        throw std::invalid_argument(\"need nonempty tree\");\n    int best = root->val;\n    while (root) {\n        double difference = std::abs(root->val - target);\n        double best_difference = std::abs(best - target);\n        if (difference < best_difference || (difference == best_difference && root->val < best))\n            best = root->val;\n        root = target < root->val ? root->left : root->right;\n    }\n    return best;\n}\n",
+      "cppNotes": "h is BST height. One search path is followed with constant numeric state, using double distances and smaller-value tie breaking. Target must be finite and the tree nonempty.",
+      "codeExplanation": [
+        "best begins at the nonempty root. Compare both absolute distance and value so an exact distance tie chooses the smaller integer.",
+        "If target is below root->val, all values in the right subtree are at least as far on the high side, so descend left; otherwise descend right.",
+        "Update best along that single search path. A discarded subtree cannot improve upon both the current node and the retained search side, giving height-bounded search rather than a full traversal."
+      ],
+      "trace": {
+        "input": "BST=[4,2,6,1,3], target=3.5",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "node4",
+            "best=4; target3.5<4, go left2"
+          ],
+          [
+            "node2",
+            "Distance1.5 worse than best0.5; go right3"
+          ],
+          [
+            "node3",
+            "Distance0.5 ties best4; choose smaller3; go right null"
+          ]
+        ],
+        "output": "Return 3."
+      },
+      "walkthrough": [
+        "node4: best=4; target3.5<4, go left2",
+        "node2: Distance1.5 worse than best0.5; go right3",
+        "node3: Distance0.5 ties best4; choose smaller3; go right null",
+        "Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(h)",
+        "space": "O(1)",
+        "notes": "h is BST height. One search path is followed with constant numeric state, using double distances and smaller-value tie breaking. Target must be finite and the tree nonempty."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "ancestors/root perform iterative inorder, so encountered values are sorted. Any minimum gap in a sorted sequence occurs between adjacent values, eliminating all-pairs comparison.",
+    "previous is optional rather than an integer sentinel, so every valid int value remains distinguishable from the initial absence of a predecessor.",
+    "For each popped node, compare its value with previous using long long subtraction before narrowing the official bounded result. Update minimum then previous, and continue through the right subtree without building a full sorted array."
+  ],
+  "trace": {
+    "input": "BST=[4,2,6,1,3]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "first inorder node1",
+        "previous=1; no gap yet"
+      ],
+      [
+        "visit2 then3",
+        "Gaps1 and1; minimum=1, previous=3"
+      ],
+      [
+        "visit4 then6",
+        "Gaps1 and2; minimum stays1; traversal ends"
+      ]
+    ],
+    "output": "Return 1."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is BST node count and h height. Only adjacent inorder values are compared, with O(h) ancestor pointers and optional previous. long long subtraction precedes the int conversion; original value bounds guarantee that result fits."
+  },
+  "cppNotes": "n is BST node count and h height. Only adjacent inorder values are compared, with O(h) ancestor pointers and optional previous. long long subtraction precedes the int conversion; original value bounds guarantee that result fits."
+}

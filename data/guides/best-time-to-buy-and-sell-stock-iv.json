@@ -1,0 +1,181 @@
+{
+  "slug": "best-time-to-buy-and-sell-stock-iv",
+  "pattern": "Budgeted transaction-state DP",
+  "summary": "Limit the number of transaction states, and collapse to unlimited trading when the transaction budget cannot bind.",
+  "intuition": [
+    "A profitable schedule never needs more than floor(n/2) strict buy/sell pairs. If k reaches that bound, sum every positive adjacent price gain.",
+    "Otherwise track the best holding and cash balance for every transaction allowance; each price updates one step of those state recurrences."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate all transaction schedules",
+      "description": "Choose up to k buy/sell day pairs and evaluate each ordered nonoverlapping schedule. The number grows combinatorially with both days and transaction count.",
+      "time": "O(n^(2k)) loose upper bound",
+      "space": "O(k) schedule recursion"
+    },
+    {
+      "name": "Rolling k-transaction states with unlimited shortcut",
+      "description": "For transaction t, sell from hold[t] or buy from cash[t-1]. Update t in descending order so smaller-budget cash remains from the previous day. When k≥n//2 use the positive-difference sum.",
+      "time": "O(n · min(k,n)) worst case; O(n) if k≥n//2",
+      "space": "O(k) when the budget binds; O(1) for the unlimited case"
+    }
+  ],
+  "walkthrough": [
+    "For k=2, prices [3,2,6,5,0,3], the first transaction can buy at 2 and sell at 6 for 4.",
+    "The second can buy at 0 and sell at 3 for 3; the two-budget cash state reaches 7."
+  ],
+  "correctness": "The holding and cash states exhaust whether a schedule currently owns one share after using its transaction allowance. Each day either retains a prior state or performs exactly one buy/sell transition, so induction covers all legal nonoverlapping schedules. With an unbinding budget, every rising adjacent edge can be realized and no schedule can exceed the sum of positive rises.",
+  "complexity": {
+    "time": "O(n · min(k,n)) worst case; O(n) if k≥n//2",
+    "space": "O(k) when the budget binds; O(1) for the unlimited case",
+    "notes": "n is price count. k=0 and empty/one-day lists return zero. The unlimited shortcut also prevents allocating enormous k-sized arrays when k greatly exceeds n."
+  },
+  "pitfalls": [
+    "Buying a second share before selling the first is not a permitted state.",
+    "Do not allocate arrays of length k when k can be enormous relative to the number of days; handle the unlimited regime first."
+  ],
+  "variations": [
+    {
+      "name": "Unlimited trades with a fee",
+      "description": "Return maximum profit when every completed transaction pays a fixed nonnegative fee.",
+      "intuition": "Keep one held and one cash state, subtracting the fee exactly at sale; greedy positive edges no longer work because small gains may not cover fees.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef profit_with_fee(prices: list[int], fee: int) -> int:\n    \"\"\"Charge each fee once, when the share is sold.\"\"\"\n    cash = 0\n    hold = float('-inf')\n    for price in prices:\n        cash, hold = (max(cash, hold + price - fee), max(hold, cash - price))\n    return int(cash)\n",
+      "example": "[1,3,2,8,4,9], fee 2 gives 8.",
+      "codeCpp": "#include <algorithm>\n#include <limits>\n#include <vector>\n\nlong long profit_with_fee(const std::vector<int>& prices, int fee) {\n    long long cash = 0;\n    long long hold = std::numeric_limits<long long>::min() / 4;\n    for (int price : prices) {\n        const auto nextCash = std::max(cash, hold + price - fee);\n        const auto nextHold = std::max(hold, cash - price);\n        cash = nextCash;\n        hold = nextHold;\n    }\n    return cash;\n}\n",
+      "codeExplanation": [
+        "cash is the best completed-trade balance and hold the best balance with one share.",
+        "nextCash sells the prior holding and subtracts fee once; nextHold either retains the prior share or buys using prior cash.",
+        "Both states are assigned after computing their replacements, preserving day boundaries. Returning cash permits any number of completed trades and excludes unsold shares."
+      ],
+      "trace": {
+        "input": "prices=[1,3,2,8,4,9],fee=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "After prices1,3,2",
+            "Buy1; small rises cannot improve net cash",
+            "cash=0,hold=-1"
+          ],
+          [
+            "Price8 then4",
+            "Sell8 for5; buy4 using cash5",
+            "cash=5,hold=1"
+          ],
+          [
+            "Price9",
+            "Sell for hold1+9-fee2",
+            "cash=8; return8"
+          ]
+        ],
+        "output": "8"
+      },
+      "walkthrough": [
+        "After prices1,3,2; Buy1; small rises cannot improve net cash; cash=0,hold=-1.",
+        "Price8 then4; Sell8 for5; buy4 using cash5; cash=5,hold=1.",
+        "Price9; Sell for hold1+9-fee2; cash=8; return8."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is price count and fee a nonnegative int. Signed64 balances hold cumulative profit; fee is charged once per sale."
+      },
+      "cppNotes": "n is price count and fee a nonnegative int. Signed64 balances hold cumulative profit; fee is charged once per sale."
+    },
+    {
+      "name": "Exactly k completed transactions",
+      "description": "Return maximum profit using exactly k strict buy-before-sell pairs on distinct action days, or None if impossible; losses may be forced.",
+      "intuition": "Initialize only zero-transaction cash as reachable. Copy prior-day states so a buy and sell cannot happen on the same day.",
+      "time": "O(nk)",
+      "space": "O(k)",
+      "code": "from __future__ import annotations\n\ndef profit_exactly_k(prices: list[int], k: int) -> int | None:\n    \"\"\"Distinguish unreachable states from valid negative profits.\"\"\"\n    unreachable = float('-inf')\n    cash = [0] + [unreachable] * k\n    hold = [unreachable] * (k + 1)\n    for price in prices:\n        old_cash, old_hold = (cash.copy(), hold.copy())\n        for transaction in range(1, k + 1):\n            cash[transaction] = max(old_cash[transaction], old_hold[transaction] + price)\n            hold[transaction] = max(old_hold[transaction], old_cash[transaction - 1] - price)\n    return None if cash[k] == unreachable else int(cash[k])\n",
+      "example": "[5,4,3,2], exactly two trades forces profit -2.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <limits>\n#include <optional>\n#include <vector>\n\nstd::optional<long long> profit_exactly_k(const std::vector<int>& prices, int k) {\n    const long long unreachable = std::numeric_limits<long long>::min() / 4;\n    std::vector<long long> cash(static_cast<std::size_t>(k) + 1, unreachable);\n    std::vector<long long> hold(cash.size(), unreachable);\n    cash[0] = 0;\n    for (int price : prices) {\n        for (int transaction = k; transaction > 0; --transaction) {\n            if (hold[transaction] != unreachable) {\n                cash[transaction] = std::max(cash[transaction], hold[transaction] + price);\n            }\n            if (cash[transaction - 1] != unreachable) {\n                hold[transaction] = std::max(hold[transaction], cash[transaction - 1] - price);\n            }\n        }\n    }\n    return cash[k] == unreachable ? std::nullopt : std::optional<long long>(cash[k]);\n}\n",
+      "codeExplanation": [
+        "Exactly-k trading needs unreachable cash states: only cash[0]=0 initially, so losses cannot be skipped by pretending an earlier sale occurred.",
+        "Descending transaction order updates a sale from old hold[t], then a buy from still-old cash[t-1], requiring distinct action days.",
+        "Sentinels are checked before arithmetic and never treated as valid profit. A still-unreachable cash[k] returns nullopt; otherwise negative profits are retained."
+      ],
+      "trace": {
+        "input": "prices=[5,4,3,2],k=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Days0..1",
+            "Buy5 then sell4; second buy cannot use same-day first sale",
+            "cash1=-1; hold1=-4; cash2 unreachable"
+          ],
+          [
+            "Day2,price3",
+            "Buy second using yesterday cash1=-1",
+            "hold2=-4; cash2 still unreachable"
+          ],
+          [
+            "Day3,price2",
+            "Sell old hold2=-4 for-2",
+            "cash2=-2; return -2"
+          ]
+        ],
+        "output": "-2"
+      },
+      "walkthrough": [
+        "Days0..1; Buy5 then sell4; second buy cannot use same-day first sale; cash1=-1; hold1=-4; cash2 unreachable.",
+        "Day2,price3; Buy second using yesterday cash1=-1; hold2=-4; cash2 still unreachable.",
+        "Day3,price2; Sell old hold2=-4 for-2; cash2=-2; return -2."
+      ],
+      "complexityCpp": {
+        "time": "O(nk)",
+        "space": "O(k)",
+        "notes": "n is price count and k>=0 exact sale count. Descending in-place states retain strict distinct-day buy/sell order; impossible final states return nullopt. Signed64 reachable balances must stay strictly above the reserved LLONG_MIN/4 sentinel and below LLONG_MAX."
+      },
+      "cppNotes": "n is price count and k>=0 exact sale count. Descending in-place states retain strict distinct-day buy/sell order; impossible final states return nullopt. Signed64 reachable balances must stay strictly above the reserved LLONG_MIN/4 sentinel and below LLONG_MAX."
+    }
+  ],
+  "testNotes": "Checks constrained trading, zero budget, unbinding large budget and one day; seeded budgets and prices are compared with exhaustive memoized legal schedules. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "If k>=n/2, every beneficial rise can be captured and summing positive adjacent differences avoids needless k-sized arrays.",
+    "Otherwise cash[t] and hold[t] track at-most-t completed sales and the holding state for sale t.",
+    "Descending updates preserve previous-day predecessors. Zero cash states allow skipping unprofitable trades, and cash[k] gives the best allowed final cash."
+  ],
+  "trace": {
+    "input": "k=2,prices=[3,2,6,5,0,3]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "After prices3,2,6",
+        "Buy2 then sell6",
+        "cash=[0,4,4],hold=[unreachable,-2,-2]"
+      ],
+      [
+        "Prices5 then0",
+        "At0, second buy can use prior cash1=4",
+        "cash=[0,4,4],hold=[unreachable,0,4]"
+      ],
+      [
+        "Price3",
+        "Second sale yields4+3",
+        "cash=[0,4,7]; return7"
+      ]
+    ],
+    "output": "7"
+  },
+  "complexityCpp": {
+    "time": "O(nk) when budget binds; O(n) if k>=floor(n/2)",
+    "space": "O(k) when budget binds; O(1) for unlimited case",
+    "notes": "n is price count and k>=0. The shortcut occurs before allocation; official price/profit bounds fit int."
+  },
+  "cppNotes": "n is price count and k>=0. The shortcut occurs before allocation; official price/profit bounds fit int."
+}

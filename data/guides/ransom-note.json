@@ -1,0 +1,181 @@
+{
+  "slug": "ransom-note",
+  "pattern": "Inventory deficits",
+  "summary": "The magazine is a consumable multiset, not a set of available letters.",
+  "intuition": [
+    "Every letter occurrence in the note consumes one matching magazine occurrence. Feasibility is therefore one frequency inequality per character.",
+    "Count the magazine once, then consume counts while scanning the note. Return False immediately when a requested letter has no stock left. With the original lowercase alphabet only 26 counters are needed."
+  ],
+  "approaches": [
+    {
+      "name": "Find and remove characters",
+      "description": "For each note character, search a mutable representation of the remaining magazine, delete one occurrence, and fail if absent. Search and shifting repeat linear work.",
+      "time": "O(mn)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Frequency inventory",
+      "description": "Count magazine characters in 26 slots and decrement the requested character’s stock.",
+      "time": "O(n+m)",
+      "space": "O(1) for 26 lowercase letters"
+    }
+  ],
+  "walkthrough": [
+    "For note=\"aa\" and magazine=\"aab\", stock[a]=2 and stock[b]=1.",
+    "The two requests for a reduce its stock to zero without a deficit, so construction succeeds."
+  ],
+  "correctness": "After consuming any prefix of the note, the inventory equals original magazine counts minus exactly that prefix’s character counts. A request with zero stock proves the note needs more copies of that character than the magazine contains. If no request fails, every occurrence is assigned a distinct available copy, which is exactly a valid construction.",
+  "complexity": {
+    "time": "O(n+m)",
+    "space": "O(1)",
+    "notes": "n is magazine length and m is note length. The 26-slot array assumes lowercase English letters, as specified in the original statement."
+  },
+  "pitfalls": [
+    "Repeated letters consume separate occurrences; membership alone is insufficient.",
+    "Extra magazine letters are allowed and do not need to be used."
+  ],
+  "variations": [
+    {
+      "name": "Maximum copies of a note",
+      "description": "Given a nonempty note and magazine over arbitrary characters, return how many complete copies can be constructed from consumable magazine characters. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "For each required character, available//needed bounds the number of copies. The minimum bound is both necessary and sufficient because character supplies are independent.",
+      "time": "O(n+m) expected",
+      "space": "O(A)",
+      "code": "from collections import Counter\n\ndef maximum_note_copies(note: str, magazine: str) -> int:\n    \"\"\"Return the limiting character-inventory ratio for repeated notes.\"\"\"\n    if not note:\n        raise ValueError('note must be nonempty')\n    required, available = (Counter(note), Counter(magazine))\n    return min((available[character] // count for character, count in required.items()))\n",
+      "example": "note=ab and magazine=aaabbb gives 3 copies.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\nstd::size_t maximum_note_copies(const std::u32string& note, const std::u32string& magazine) {\n    if (note.empty())\n        throw std::invalid_argument(\"note must be nonempty\");\n    std::unordered_map<char32_t, std::size_t> required, available;\n    for (char32_t character : note)\n        ++required[character];\n    for (char32_t character : magazine)\n        ++available[character];\n    std::size_t copies = magazine.size() / note.size();\n    for (const auto& [character, count] : required)\n        copies = std::min(copies, available[character] / count);\n    return copies;\n}\n",
+      "codeExplanation": [
+        "required and available count the note and magazine by decoded code point. Reject an empty note because its unlimited-copy answer would be undefined.",
+        "For every requested code point, available[c]/required[c] is an upper bound on complete copies. copies starts at the total-length bound.",
+        "The minimum of those inventory ratios is achievable by spending that many occurrences of every requested code point. Unrequested magazine characters do not constrain the minimum."
+      ],
+      "trace": {
+        "input": "note=\"ab\", magazine=\"aaabbb\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "count both strings",
+            "required a:1,b:1; available a:3,b:3",
+            "copies initially 6/2=3"
+          ],
+          [
+            "required entries, hash order unspecified",
+            "Both inventory ratios a:3/1 and b:3/1 equal 3",
+            "copies=3 regardless of iteration order"
+          ],
+          [
+            "all required entries processed",
+            "No character inventory permits fewer than 3 copies",
+            "return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "count both strings. required a:1,b:1; available a:3,b:3 copies initially 6/2=3",
+        "required entries, hash order unspecified. Both inventory ratios a:3/1 and b:3/1 equal 3 copies=3 regardless of iteration order",
+        "all required entries processed. No character inventory permits fewer than 3 copies return 3"
+      ],
+      "complexityCpp": {
+        "time": "O(n+m) expected",
+        "space": "O(A)",
+        "notes": "n is magazine length, m nonempty note length and A distinct input code points. u32string/U literals match Python code-point semantics; hash operations are expected O(1)."
+      },
+      "cppNotes": "n is magazine length, m nonempty note length and A distinct input code points. u32string/U literals match Python code-point semantics; hash operations are expected O(1)."
+    },
+    {
+      "name": "Magazine wildcards",
+      "description": "Question marks in the magazine each substitute for any one requested character; the note itself must not contain question marks. The C++ API accepts decoded Unicode std::u32string values (U\"...\" literals).",
+      "intuition": "Use all exact matching copies first. Every remaining frequency deficit consumes one wildcard, so sum positive deficits and compare to wildcard supply.",
+      "time": "O(n+m) expected",
+      "space": "O(A)",
+      "code": "from collections import Counter\n\ndef construct_with_wildcards(note: str, magazine: str) -> bool:\n    \"\"\"Use '?' inventory entries as one-character wildcards.\"\"\"\n    if '?' in note:\n        raise ValueError('the note must not contain wildcard markers')\n    available = Counter(magazine)\n    wildcards = available.pop('?', 0)\n    required = Counter(note)\n    deficit = sum((max(0, count - available[character]) for character, count in required.items()))\n    return deficit <= wildcards\n",
+      "example": "note=aab, magazine=a?? succeeds; note=aaab with a?? fails.",
+      "codeCpp": "#include <cstddef>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\nbool construct_with_wildcards(const std::u32string& note, const std::u32string& magazine) {\n    if (note.find(U'?') != std::u32string::npos)\n        throw std::invalid_argument(\"note cannot contain wildcard markers\");\n    std::unordered_map<char32_t, std::size_t> required, available;\n    for (char32_t character : note)\n        ++required[character];\n    for (char32_t character : magazine)\n        ++available[character];\n    std::size_t deficit = 0;\n    for (const auto& [character, count] : required)\n        if (count > available[character])\n            deficit += count - available[character];\n    return deficit <= available[U'?'];\n}\n",
+      "codeExplanation": [
+        "Reject a question mark in note; only magazine question marks are wildcard inventory. Count requested and available literal code points separately.",
+        "For each code point, deficit adds max(required-available,0), the occurrences literal inventory cannot cover.",
+        "Every wildcard fills exactly one such shortfall, and surpluses cannot help other letters. Compare total deficit with the question-mark count to decide feasibility."
+      ],
+      "trace": {
+        "input": "note=\"aab\", magazine=\"a??\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "count inventory",
+            "Need a:2,b:1; have a:1,wildcards:2",
+            "deficit=0"
+          ],
+          [
+            "required entries, hash order unspecified",
+            "The a shortfall is 1 and the b shortfall is 1",
+            "deficit=2 regardless of order"
+          ],
+          [
+            "wildcard budget",
+            "2<=available[?]=2",
+            "return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "count inventory. Need a:2,b:1; have a:1,wildcards:2 deficit=0",
+        "required entries, hash order unspecified. The a shortfall is 1 and the b shortfall is 1 deficit=2 regardless of order",
+        "wildcard budget. 2<=available[?]=2 return true"
+      ],
+      "complexityCpp": {
+        "time": "O(n+m) expected",
+        "space": "O(A)",
+        "notes": "n is magazine length, m note length and A distinct code points. Use u32string/U literals; ? is a wildcard only in magazine. Hash lookups are expected O(1)."
+      },
+      "cppNotes": "n is magazine length, m note length and A distinct code points. Use u32string/U literals; ? is a wildcard only in magazine. Hash lookups are expected O(1)."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "available has 26 counters because the official strings contain lowercase English letters. Count the magazine inventory before spending any characters.",
+    "For each ransomNote character, decrement its inventory. A negative result identifies the first unsatisfied occurrence and returns false.",
+    "If all decrements succeed, every requested occurrence has a distinct magazine occurrence. Extra magazine letters are irrelevant."
+  ],
+  "trace": {
+    "input": "ransomNote=\"aa\", magazine=\"aab\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "count magazine",
+        "Two a characters and one b available",
+        "available[a]=2,available[b]=1"
+      ],
+      [
+        "first requested a",
+        "Consume one a",
+        "available[a]=1"
+      ],
+      [
+        "second requested a",
+        "Consume remaining a; note exhausted",
+        "available[a]=0; return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(n+m)",
+    "space": "O(1)",
+    "notes": "n is magazine length, m note length. A fixed 26-entry counter assumes official lowercase English input; strings are const references."
+  },
+  "cppNotes": "n is magazine length, m note length. A fixed 26-entry counter assumes official lowercase English input; strings are const references."
+}

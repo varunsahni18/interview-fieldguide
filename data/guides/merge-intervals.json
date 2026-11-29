@@ -1,0 +1,181 @@
+{
+  "slug": "merge-intervals",
+  "pattern": "Sorted interval frontier",
+  "summary": "After sorting by start, only the final merged interval can overlap the next one.",
+  "intuition": [
+    "Intervals arriving in arbitrary order can overlap transitively. Sorting by start ensures every future interval starts no earlier than the current one.",
+    "Keep the right endpoint of the active merged interval. If the next start is within it, extend that endpoint; if it is beyond it, the active interval is complete and a new one begins. Closed intervals touching at an endpoint do overlap."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated pair merging",
+      "description": "Search all interval pairs for overlap, merge a found pair, and restart until no overlaps remain. Repeated pair scans can cost cubic time.",
+      "time": "O(n³) conservative bound",
+      "space": "O(n)"
+    },
+    {
+      "name": "Sort and sweep",
+      "description": "Sort a copied sequence by start, append disjoint intervals, and extend the last result interval when an overlap occurs.",
+      "time": "O(n log n)",
+      "space": "O(n) including sorting and output"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,3],[2,6],[8,10],[15,18]], sorting keeps that order. [2,6] starts before the active end 3, so merge to [1,6].",
+    "8 exceeds 6 and 15 exceeds 10, so emit separate intervals: [[1,6],[8,10],[15,18]]."
+  ],
+  "correctness": "After each processed interval, the output is a sorted disjoint union exactly covering all processed inputs. A new interval can overlap only the final output interval because every earlier one ends before that interval starts. If its start exceeds the final end it is disjoint; otherwise extending the final end produces exactly their union. Induction proves the final output equals the complete union without overlaps.",
+  "complexity": {
+    "time": "O(n log n)",
+    "space": "O(n)",
+    "notes": "n is interval count. Sorting creates a list of references and output intervals are fresh lists, so callers’ interval endpoints are not mutated. Returned intervals use closed endpoint semantics."
+  },
+  "pitfalls": [
+    "Use start>current_end for disjointness; [1,4] and [4,5] merge.",
+    "A nested interval must not shrink the current right endpoint; use max."
+  ],
+  "variations": [
+    {
+      "name": "Total covered length of half-open intervals",
+      "description": "Given intervals [start,end) with start≤end, return the measure of their union. Zero-length intervals contribute nothing.",
+      "intuition": "Sweep sorted intervals as before, but accumulate end-start for each completed merged block. Touching blocks may be merged without changing measured length.",
+      "time": "O(n log n)",
+      "space": "O(n) sorting storage",
+      "code": "def covered_length(intervals: list[tuple[int, int]]) -> int:\n    \"\"\"Measure a union of half-open intervals on the real number line.\"\"\"\n    if not intervals:\n        return 0\n    ordered = sorted(intervals)\n    current_start, current_end = ordered[0]\n    total = 0\n    for start, end in ordered[1:]:\n        if start > current_end:\n            total += current_end - current_start\n            current_start, current_end = (start, end)\n        else:\n            current_end = max(current_end, end)\n    return total + current_end - current_start\n",
+      "example": "[(1,4),(2,6),(8,10)] has covered length 5+2=7.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <utility>\n#include <vector>\n\nlong long covered_length(std::vector<std::pair<int, int>> intervals) {\n    if (intervals.empty())\n        return 0;\n    std::sort(intervals.begin(), intervals.end());\n    auto [current_start, current_end] = intervals.front();\n    long long total = 0;\n    for (std::size_t index = 1; index < intervals.size(); ++index) {\n        auto [start, end] = intervals[index];\n        if (start > current_end) {\n            total += static_cast<long long>(current_end) - current_start;\n            current_start = start;\n            current_end = end;\n        } else\n            current_end = std::max(current_end, end);\n    }\n    return total + static_cast<long long>(current_end) - current_start;\n}\n",
+      "codeExplanation": [
+        "Sort the value-copy intervals and keep one active union component in current_start/current_end.",
+        "An overlapping or touching half-open interval extends current_end. A strict gap finalizes current_end-current_start into total and starts a new component.",
+        "Add the final component after scanning. Widen subtraction before computing lengths; zero-length intervals add no measure, and touching components may be merged without affecting measure."
+      ],
+      "trace": {
+        "input": "intervals=[(1,4),(2,6),(8,10)]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "initial component (1,4)",
+            "Next (2,6) overlaps; extend end",
+            "current_start=1,current_end=6,total=0"
+          ],
+          [
+            "next (8,10)",
+            "Gap: add 6-1=5, begin new component",
+            "current_start=8,current_end=10,total=5"
+          ],
+          [
+            "end of input",
+            "Add final length 10-8=2",
+            "return total+2=7"
+          ]
+        ],
+        "output": "7"
+      },
+      "walkthrough": [
+        "initial component (1,4). Next (2,6) overlaps; extend end current_start=1,current_end=6,total=0",
+        "next (8,10). Gap: add 6-1=5, begin new component current_start=8,current_end=10,total=5",
+        "end of input. Add final length 10-8=2 return total+2=7"
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n) input copy plus O(log(n+1)) sorting stack",
+        "notes": "n is interval count. By-value intervals preserves caller input. Widen before subtracting int endpoints; total union length fits long long for int coordinates."
+      },
+      "cppNotes": "n is interval count. By-value intervals preserves caller input. Widen before subtracting int endpoints; total union length fits long long for int coordinates."
+    },
+    {
+      "name": "Maximum simultaneous half-open intervals",
+      "description": "Return the largest number of intervals active at any real position, for intervals [start,end) with start≤end. Ignore zero-length intervals.",
+      "intuition": "A union discards multiplicity; a sweep of +1 start and -1 end events preserves it. Sort end events before start events at equal coordinates so touching intervals are not simultaneous.",
+      "time": "O(n log n)",
+      "space": "O(n)",
+      "code": "def maximum_overlap(intervals: list[tuple[int, int]]) -> int:\n    \"\"\"Return peak concurrency under half-open interval semantics.\"\"\"\n    events = []\n    for start, end in intervals:\n        if start > end:\n            raise ValueError('interval start must not exceed end')\n        if start < end:\n            events.append((start, 1))\n            events.append((end, -1))\n    active = peak = 0\n    for _, change in sorted(events):\n        active += change\n        peak = max(peak, active)\n    return peak\n",
+      "example": "[(1,3),(2,4),(3,5)] has peak 2, not 3, because the first interval ends at 3.",
+      "codeCpp": "#include <algorithm>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nint maximum_overlap(const std::vector<std::pair<int, int>>& intervals) {\n    std::vector<std::pair<int, int>> events;\n    for (auto [start, end] : intervals) {\n        if (start > end)\n            throw std::invalid_argument(\"interval start exceeds end\");\n        if (start < end) {\n            events.emplace_back(start, 1);\n            events.emplace_back(end, -1);\n        }\n    }\n    std::sort(events.begin(), events.end());\n    int active = 0, peak = 0;\n    for (auto [position, change] : events) {\n        (void)position;\n        active += change;\n        peak = std::max(peak, active);\n    }\n    return peak;\n}\n",
+      "codeExplanation": [
+        "Convert each nonempty [start,end) into events (start,+1) and (end,-1); reject reversed intervals and ignore zero-length ones.",
+        "Sorting pairs orders -1 before +1 at the same coordinate. This ends an interval before starting another, preserving half-open overlap semantics.",
+        "active sums event changes and peak records its maximum. Every event point describes the concurrency on the segment immediately following the corresponding updates."
+      ],
+      "trace": {
+        "input": "intervals=[(1,3),(2,4),(3,5)]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "events at 1 and 2",
+            "Start two intervals",
+            "active=2,peak=2"
+          ],
+          [
+            "events at 3",
+            "Process end -1 before start +1",
+            "active 2→1→2; peak stays 2"
+          ],
+          [
+            "events at 4 and 5",
+            "End remaining intervals",
+            "active=0,peak=2; return"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "events at 1 and 2. Start two intervals active=2,peak=2",
+        "events at 3. Process end -1 before start +1 active 2→1→2; peak stays 2",
+        "events at 4 and 5. End remaining intervals active=0,peak=2; return"
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1))",
+        "space": "O(n)",
+        "notes": "n is interval count. Store up to 2n events, sort with end-before-start ties, then scan once; zero-length intervals emit no events."
+      },
+      "cppNotes": "n is interval count. Store up to 2n events, sort with end-before-start ties, then scan once; zero-length intervals emit no events."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "ordered copies and sorts intervals by start, preserving caller data. merged contains the finalized disjoint union of all intervals processed so far.",
+    "If the next start is beyond merged.back()[1], start a new component. Otherwise extend the last endpoint with max, covering overlaps and nested intervals.",
+    "Closed intervals meeting at one endpoint overlap, so equality takes the merge branch. Sorted starts guarantee only the final component can overlap the next interval."
+  ],
+  "trace": {
+    "input": "intervals=[[1,3],[2,6],[8,10],[15,18]]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "first [1,3],then [2,6]",
+        "Start component then extend endpoint",
+        "merged=[[1,6]]"
+      ],
+      [
+        "interval [8,10]",
+        "8>6 leaves a gap",
+        "merged=[[1,6],[8,10]]"
+      ],
+      [
+        "interval [15,18]",
+        "15>10 leaves another gap",
+        "merged=[[1,6],[8,10],[15,18]]; return"
+      ]
+    ],
+    "output": "[[1,6],[8,10],[15,18]]"
+  },
+  "complexityCpp": {
+    "time": "O(n log(n+1))",
+    "space": "O(n) auxiliary and output",
+    "notes": "n is interval count. ordered is a deliberate deep vector copy; sorting uses O(log n) stack; result owns its intervals."
+  },
+  "cppNotes": "n is interval count. ordered is a deliberate deep vector copy; sorting uses O(log n) stack; result owns its intervals."
+}

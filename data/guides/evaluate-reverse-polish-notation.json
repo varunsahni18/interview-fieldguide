@@ -1,0 +1,180 @@
+{
+  "slug": "evaluate-reverse-polish-notation",
+  "pattern": "Operand stack",
+  "summary": "A postfix operator is ready as soon as its two operands have been read.",
+  "intuition": [
+    "Expression trees are already serialized in dependency order by postfix notation.",
+    "A stack retains the results of completed subexpressions that the next operator can consume."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated expression replacement",
+      "description": "Find an operator whose preceding two tokens are numbers, replace that triple with its value, and repeat. Rebuilding token lists causes quadratic movement.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "One-pass operand stack",
+      "description": "Push integers. Pop right operand then left operand for each operator, compute the result, and push it back.",
+      "time": "O(n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For 2 1 + 3 *, push 2 and 1, then replace them with 3.",
+    "Push the other 3; multiplication leaves 9 as the only stack value."
+  ],
+  "correctness": "After any token prefix the stack contains the values of its completed, not-yet-consumed subexpressions in order. Each operator replaces exactly its left and right subexpressions with their correctly computed value.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is the token count under fixed-width arithmetic. Python big-integer arithmetic has size-dependent costs. Integer division is implemented without floating point and truncates toward zero."
+  },
+  "pitfalls": [
+    "Subtraction and division require left/right operand order.",
+    "Python // floors negative division rather than truncating toward zero."
+  ],
+  "variations": [
+    {
+      "name": "Named variables",
+      "description": "Allow variable tokens resolved from a supplied integer dictionary. Uses the original Solution class.",
+      "intuition": "Resolve names before applying the unchanged postfix evaluator.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "def evaluate_variables(tokens: list[str], values: dict[str, int]) -> int:\n    \"\"\"Allow variable tokens resolved from a supplied integer dictionary. Uses the original Solution class.\"\"\"\n    resolved = [str(values[token]) if token in values else token for token in tokens]\n    return Solution().evalRPN(resolved)\n",
+      "example": "x 2 * with x=7 gives 14.",
+      "codeCpp": "#include <string>\n#include <unordered_map>\n#include <vector>\n\nint evaluate_variables(std::vector<std::string> tokens,\n                       const std::unordered_map<std::string, int>& values) {\n    for (auto& token : tokens) {\n        auto found = values.find(token);\n        if (found != values.end())\n            token = std::to_string(found->second);\n    }\n    return Solution().evalRPN(tokens);\n}\n",
+      "cppNotes": "T is total token characters with fixed-width values. tokens is copied and named entries replaced with decimal strings; unordered_map lookup is expected linear in token length. Reuses the original evaluator and requires variable names distinct from operator tokens. C++ requires the same bounded 32-bit operands/intermediate results as the original evaluator.",
+      "codeExplanation": [
+        "tokens is a local copy because identifiers are replaced without changing the caller’s vector. Lookup each token in values and convert found integers to numeric token strings.",
+        "Operator tokens remain unchanged under the stated variable-name contract, and signed values become ordinary negative numeric tokens understood by evalRPN.",
+        "Delegate the resolved postfix stream to the original evaluator. This preserves its operand order and truncation rules rather than creating a second arithmetic implementation."
+      ],
+      "trace": {
+        "input": "tokens=[\"x\",\"2\",\"*\"], values={x:7}",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "token x",
+            "Lookup succeeds; replace with \"7\""
+          ],
+          [
+            "tokens after resolution",
+            "[\"7\",\"2\",\"*\"]; original caller tokens stay unchanged"
+          ],
+          [
+            "evalRPN",
+            "Push 7, push 2, then multiply to 14"
+          ]
+        ],
+        "output": "Return 14."
+      },
+      "walkthrough": [
+        "token x: Lookup succeeds; replace with \"7\"",
+        "tokens after resolution: [\"7\",\"2\",\"*\"]; original caller tokens stay unchanged",
+        "evalRPN: Push 7, push 2, then multiply to 14",
+        "Return 14."
+      ],
+      "complexityCpp": {
+        "time": "O(T) expected",
+        "space": "O(T)",
+        "notes": "T is total token characters with fixed-width values. tokens is copied and named entries replaced with decimal strings; unordered_map lookup is expected linear in token length. Reuses the original evaluator and requires variable names distinct from operator tokens. C++ requires the same bounded 32-bit operands/intermediate results as the original evaluator."
+      }
+    },
+    {
+      "name": "Postfix to parenthesized infix",
+      "description": "Return a fully parenthesized infix string for a valid postfix expression.",
+      "intuition": "Store fragment lists, then join once; this avoids repeatedly copying growing expression strings.",
+      "time": "O(n) token processing plus output length",
+      "space": "O(n) plus output",
+      "code": "def postfix_to_infix(tokens: list[str]) -> str:\n    \"\"\"Return a fully parenthesized infix string for a valid postfix expression.\"\"\"\n    stack = []\n    for token in tokens:\n        if token in ('+', '-', '*', '/'):\n            right = stack.pop()\n            left = stack.pop()\n            stack.append((left, token, right))\n        else:\n            stack.append(token)\n    output = []\n    pending = [stack[0]]\n    while pending:\n        item = pending.pop()\n        if isinstance(item, tuple):\n            left, operator, right = item\n            pending.extend([')', right, operator, left, '('])\n        else:\n            output.append(item)\n    return ''.join(output)\n",
+      "example": "2 1 + 3 * gives ((2+1)*3).",
+      "codeCpp": "#include <string>\n#include <utility>\n#include <vector>\n\nstd::string postfix_to_infix(const std::vector<std::string>& tokens) {\n    struct Expression {\n        std::string token;\n        int left = -1;\n        int right = -1;\n    };\n    std::vector<Expression> nodes;\n    std::vector<int> stack;\n    for (const auto& token : tokens) {\n        Expression node{token, -1, -1};\n        if (token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\") {\n            node.right = stack.back();\n            stack.pop_back();\n            node.left = stack.back();\n            stack.pop_back();\n        }\n        nodes.push_back(std::move(node));\n        stack.push_back(static_cast<int>(nodes.size()) - 1);\n    }\n    std::string result;\n    std::vector<std::pair<int, int>> pending{{stack.back(), 0}};\n    while (!pending.empty()) {\n        auto [index, stage] = pending.back();\n        pending.pop_back();\n        const auto& node = nodes[index];\n        if (node.left < 0)\n            result += node.token;\n        else if (stage == 0) {\n            result += '(';\n            pending.emplace_back(index, 1);\n            pending.emplace_back(node.left, 0);\n        } else if (stage == 1) {\n            result += node.token;\n            pending.emplace_back(index, 2);\n            pending.emplace_back(node.right, 0);\n        } else\n            result += ')';\n    }\n    return result;\n}\n",
+      "cppNotes": "T is total input token characters. Flat expression nodes and index stacks are linear; output is emitted once with amortized string append, avoiding quadratic nested-string concatenation.",
+      "codeExplanation": [
+        "nodes stores a flat expression tree by indices, and stack stores roots of completed subexpressions. For an operator, pop the right child first and then the left child.",
+        "pending stores (index,stage) rather than recursively building strings. Stage 0 emits an opening parenthesis and visits the left child; stage 1 emits the operator and visits the right child.",
+        "Stage 2 emits the closing parenthesis; leaves append their token directly. Appending each piece to one result string avoids repeatedly copying an entire growing subexpression."
+      ],
+      "trace": {
+        "input": "tokens=[\"2\",\"1\",\"+\",\"3\",\"*\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "parse 2,1,+",
+            "nodes[2] is +(left=0,right=1); stack=[2]"
+          ],
+          [
+            "parse 3,*",
+            "nodes[4] is *(left=2,right=3); stack=[4]"
+          ],
+          [
+            "emit root stage0, then left subtree",
+            "result=\"((2+1)\" after finishing node2"
+          ],
+          [
+            "emit root stage1/right/stage2",
+            "Append *3); result=\"((2+1)*3)\""
+          ]
+        ],
+        "output": "Return ((2+1)*3)."
+      },
+      "walkthrough": [
+        "parse 2,1,+: nodes[2] is +(left=0,right=1); stack=[2]",
+        "parse 3,*: nodes[4] is *(left=2,right=3); stack=[4]",
+        "emit root stage0, then left subtree: result=\"((2+1)\" after finishing node2",
+        "emit root stage1/right/stage2: Append *3); result=\"((2+1)*3)\"",
+        "Return ((2+1)*3)."
+      ],
+      "complexityCpp": {
+        "time": "O(T + output length)",
+        "space": "O(T + output length)",
+        "notes": "T is total input token characters. Flat expression nodes and index stacks are linear; output is emitted once with amortized string append, avoiding quadratic nested-string concatenation."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "values stores completed operand values. A token is an operator only when it equals one of the four one-character operator strings, so a negative numeric token still parses with stoll.",
+    "For an operator, pop right before left: postfix places the right operand nearest the top. Keeping that order is essential for subtraction and division.",
+    "Compute one result and push it back, replacing two operands with one complete expression. C++ signed integer division truncates toward zero; valid postfix input leaves exactly one final value."
+  ],
+  "trace": {
+    "input": "tokens=[\"2\",\"1\",\"+\",\"3\",\"*\"]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "tokens 2,1",
+        "values=[2,1]"
+      ],
+      [
+        "token +",
+        "right=1,left=2; push 3, values=[3]"
+      ],
+      [
+        "token 3",
+        "values=[3,3]"
+      ],
+      [
+        "token *",
+        "right=3,left=3; push 9 and finish"
+      ]
+    ],
+    "output": "Return 9."
+  },
+  "complexityCpp": {
+    "time": "O(n) for bounded-length tokens",
+    "space": "O(n)",
+    "notes": "n is token count with bounded-length integer tokens and valid 32-bit intermediate arithmetic, as in the original contract. More generally include total token characters in parsing time. Internal long long avoids overflow when combining permitted operands; division truncates toward zero."
+  },
+  "cppNotes": "n is token count with bounded-length integer tokens and valid 32-bit intermediate arithmetic, as in the original contract. More generally include total token characters in parsing time. Internal long long avoids overflow when combining permitted operands; division truncates toward zero."
+}

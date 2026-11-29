@@ -1,0 +1,187 @@
+{
+  "slug": "trapping-rain-water",
+  "pattern": "Two bounding walls",
+  "summary": "The lower known boundary determines water on its side without knowing the entire other side.",
+  "intuition": [
+    "At index i, trapped depth is min(maximum wall left,maximum wall right)-height[i], clipped at zero. Scanning both directions for every index repeats the same maxima.",
+    "Prefix/suffix maxima remove repeated work. Two pointers remove those arrays: process the side with the lower current wall, because the opposite wall is already high enough to bound that side."
+  ],
+  "approaches": [
+    {
+      "name": "Rescan both sides",
+      "description": "For each bar, find the highest bar on each side and compute its bounded water depth.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Prefix and suffix maxima",
+      "description": "Precompute the tallest walls to the left and right of each index, then sum bounded depths.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Two pointers",
+      "description": "Move inward from the shorter current endpoint while maintaining the maximum seen on that side. Add that side’s maximum minus its current height.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,0,2,0,4], the left endpoint is lower than the right. Record left maximum 3, then the zero at index 1 holds 3 units.",
+    "The next bars hold 1 and 3 units. The right boundary 4 is sufficient throughout; total is 7."
+  ],
+  "correctness": "When the left endpoint is no higher than the right endpoint, a right wall at least as high as the left endpoint exists. If the current left bar establishes a new maximum, it holds no water. Otherwise the previously seen left maximum is a valid limiting level: any earlier taller left boundary was retained while the opposite side provided a boundary sufficient for processed positions. The symmetric argument holds on the right. Each position is processed once with its actual limiting side, giving exactly its water depth.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of unit-width nonnegative bars. Integer totals use Python exact arithmetic."
+  },
+  "pitfalls": [
+    "Use the lower boundary, not the taller bar, to decide which position is safe to resolve.",
+    "Water depth is nonnegative; update the side maximum before subtracting height."
+  ],
+  "variations": [
+    {
+      "name": "Variable bar widths",
+      "description": "Each height has a positive width; compute trapped volume with the same impermeable skyline model.",
+      "intuition": "Wall height still determines depth, but each bar’s contribution is depth times its own width. The same two-pointer decision applies.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def trap_with_widths(heights: list[int], widths: list[int]) -> int:\n    \"\"\"Compute one-dimensional water volume for positive bar widths.\"\"\"\n    if len(heights) != len(widths) or any((width <= 0 for width in widths)):\n        raise ValueError('matching lengths and positive widths are required')\n    left, right = (0, len(heights) - 1)\n    left_max = right_max = volume = 0\n    while left <= right:\n        if heights[left] <= heights[right]:\n            left_max = max(left_max, heights[left])\n            volume += (left_max - heights[left]) * widths[left]\n            left += 1\n        else:\n            right_max = max(right_max, heights[right])\n            volume += (right_max - heights[right]) * widths[right]\n            right -= 1\n    return volume\n",
+      "example": "heights=[3,0,3], widths=[1,2,1] traps volume 6.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::int64_t trap_with_widths(const std::vector<int>& heights, const std::vector<int>& widths) {\n    if (heights.size() != widths.size())\n        throw std::invalid_argument(\"lengths must match\");\n    for (int width : widths)\n        if (width <= 0)\n            throw std::invalid_argument(\"widths must be positive\");\n    std::size_t left = 0, right = heights.size();\n    int left_max = 0, right_max = 0;\n    std::int64_t volume = 0;\n    auto add = [&](std::int64_t depth, int width) {\n        auto contribution = depth * width;\n        if (volume > std::numeric_limits<std::int64_t>::max() - contribution)\n            throw std::overflow_error(\"volume overflow\");\n        volume += contribution;\n    };\n    while (left < right) {\n        if (heights[left] <= heights[right - 1]) {\n            left_max = std::max(left_max, heights[left]);\n            add(left_max - heights[left], widths[left]);\n            ++left;\n        } else {\n            --right;\n            right_max = std::max(right_max, heights[right]);\n            add(right_max - heights[right], widths[right]);\n        }\n    }\n    return volume;\n}\n",
+      "codeExplanation": [
+        "widths must align with heights and be positive. The two-pointer boundary argument is unchanged because horizontal width does not alter the spill height.",
+        "For a finalized bar, add depth*width instead of depth. left_max and right_max are updated before computing depth, preventing negative volume.",
+        "int64_t holds a single int-height by int-width product; add checks the accumulated sum before changing volume."
+      ],
+      "trace": {
+        "input": "heights=[3,0,3], widths=[1,2,1]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=3",
+            "Set left_max=3; depth 0",
+            "volume=0,left=1"
+          ],
+          [
+            "left=1",
+            "Depth 3 times width 2",
+            "volume=6,left=2"
+          ],
+          [
+            "left=2",
+            "Depth 0; pointers meet",
+            "return volume=6"
+          ]
+        ],
+        "output": "6"
+      },
+      "walkthrough": [
+        "left=0,right=3. Set left_max=3; depth 0 volume=0,left=1",
+        "left=1. Depth 3 times width 2 volume=6,left=2",
+        "left=2. Depth 0; pointers meet return volume=6"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is bar count. Positive int widths and nonnegative int heights make one depth*width fit int64_t; accumulated overflow throws."
+      },
+      "cppNotes": "n is bar count. Positive int widths and nonnegative int heights make one depth*width fit int64_t; accumulated overflow throws."
+    },
+    {
+      "name": "Rain on a two-dimensional map",
+      "description": "Given a rectangular matrix of nonnegative unit-cell heights, compute volume retained when water may escape through any boundary cell.",
+      "intuition": "A cell’s bound is its lowest escape path, not row/column maxima. Expand a min-heap from the entire boundary; the lowest frontier level fixes the next interior cell’s water and propagated escape level.",
+      "time": "O(RC log(RC))",
+      "space": "O(RC)",
+      "code": "from heapq import heappop, heappush\n\ndef trap_on_map(heights: list[list[int]]) -> int:\n    \"\"\"Flood inward from the lowest boundary using a priority queue.\"\"\"\n    if not heights or not heights[0]:\n        return 0\n    rows, columns = (len(heights), len(heights[0]))\n    seen: set[tuple[int, int]] = set()\n    frontier: list[tuple[int, int, int]] = []\n    for row in range(rows):\n        for column in range(columns):\n            if row in (0, rows - 1) or column in (0, columns - 1):\n                seen.add((row, column))\n                heappush(frontier, (heights[row][column], row, column))\n    water = 0\n    while frontier:\n        level, row, column = heappop(frontier)\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = (row + dr, column + dc)\n            if 0 <= nr < rows and 0 <= nc < columns and ((nr, nc) not in seen):\n                seen.add((nr, nc))\n                water += max(0, level - heights[nr][nc])\n                heappush(frontier, (max(level, heights[nr][nc]), nr, nc))\n    return water\n",
+      "example": "[[3,3,3],[3,0,3],[3,3,3]] retains 3 units in the center.",
+      "codeCpp": "#include <algorithm>\n#include <array>\n#include <cstdint>\n#include <functional>\n#include <queue>\n#include <tuple>\n#include <utility>\n#include <vector>\n\nstd::int64_t trap_on_map(const std::vector<std::vector<int>>& heights) {\n    if (heights.empty() || heights[0].empty())\n        return 0;\n    const int rows = static_cast<int>(heights.size()),\n              columns = static_cast<int>(heights[0].size());\n    using Cell = std::tuple<int, int, int>;\n    std::priority_queue<Cell, std::vector<Cell>, std::greater<Cell>> frontier;\n    std::vector<std::vector<bool>> seen(rows, std::vector<bool>(columns, false));\n    for (int row = 0; row < rows; ++row)\n        for (int column = 0; column < columns; ++column) {\n            if (row == 0 || row == rows - 1 || column == 0 || column == columns - 1) {\n                seen[row][column] = true;\n                frontier.emplace(heights[row][column], row, column);\n            }\n        }\n    std::int64_t water = 0;\n    const std::array<std::pair<int, int>, 4> directions{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};\n    while (!frontier.empty()) {\n        auto [level, row, column] = frontier.top();\n        frontier.pop();\n        for (auto [dr, dc] : directions) {\n            int nr = row + dr, nc = column + dc;\n            if (nr < 0 || nr >= rows || nc < 0 || nc >= columns || seen[nr][nc])\n                continue;\n            seen[nr][nc] = true;\n            water += std::max(std::int64_t{0}, static_cast<std::int64_t>(level) - heights[nr][nc]);\n            frontier.emplace(std::max(level, heights[nr][nc]), nr, nc);\n        }\n    }\n    return water;\n}\n",
+      "codeExplanation": [
+        "frontier is a min-heap of effective boundary levels, initially containing every border cell; seen ensures cells enter once.",
+        "Pop the lowest boundary and visit unseen adjacent cells. Their trapped depth is max(0,level-height), because this is their lowest discovered escape barrier.",
+        "Push each neighbor at max(level,height), propagating the raised water surface inward. Processing levels in increasing order certifies a cell’s minimum escape level when it is discovered."
+      ],
+      "trace": {
+        "input": "heights=[[3,3,3],[3,0,3],[3,3,3]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "seed border cells",
+            "All eight boundary cells have level 3",
+            "water=0; center unseen"
+          ],
+          [
+            "pop (3,0,0),then (3,0,1)",
+            "Second cell discovers center (1,1) at height 0",
+            "water=3; push center at level 3"
+          ],
+          [
+            "remaining frontier pops",
+            "All neighbors already seen or outside",
+            "frontier empties; return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "seed border cells. All eight boundary cells have level 3 water=0; center unseen",
+        "pop (3,0,0),then (3,0,1). Second cell discovers center (1,1) at height 0 water=3; push center at level 3",
+        "remaining frontier pops. All neighbors already seen or outside frontier empties; return 3"
+      ],
+      "complexityCpp": {
+        "time": "O(RC log(RC+1))",
+        "space": "O(RC)",
+        "notes": "R and C are dimensions. Each cell is visited once and pushed into a min-heap at most once; water uses int64_t."
+      },
+      "cppNotes": "R and C are dimensions. Each cell is visited once and pushed into a min-heap at most once; water uses int64_t."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "left and right delimit a half-open unprocessed interval; left_maximum and right_maximum summarize processed walls on each side.",
+    "Compare current endpoint heights and process the lower side. A wall at least that high exists opposite it; previously processed opposite boundaries also certify the required water level.",
+    "Update that side’s maximum, add maximum-current_height, and advance its pointer. Every bar is finalized once, so water is accumulated without prefix/suffix arrays."
+  ],
+  "trace": {
+    "input": "height=[3,0,3]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=3",
+        "Tie: process left height 3",
+        "left_maximum=3,water=0,left=1"
+      ],
+      [
+        "left=1,right=3",
+        "0<=3: left side depth is 3",
+        "water=3,left=2"
+      ],
+      [
+        "left=2,right=3",
+        "Process height 3; depth 0",
+        "left=right=3; return 3"
+      ]
+    ],
+    "output": "3"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of bars. Original height/length bounds keep returned volume in int; accumulation uses int64_t."
+  },
+  "cppNotes": "n is number of bars. Original height/length bounds keep returned volume in int; accumulation uses int64_t."
+}

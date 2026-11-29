@@ -1,0 +1,352 @@
+{
+  "minimum-number-of-arrows-to-burst-balloons": [
+    "assert Solution().findMinArrowShots([[10,16],[2,8],[1,6],[7,12]]) == 2",
+    "assert Solution().findMinArrowShots([[1,2],[2,3]]) == 1",
+    "assert Solution().findMinArrowShots([]) == 0",
+    "assert arrow_positions([[1,2],[2,3],[4,5]]) == [2,5]",
+    "assert minimum_removals([[1,3],[2,4],[3,5]]) == 1"
+  ],
+  "valid-parentheses": [
+    "assert Solution().isValid(\"([{}])\")",
+    "assert not Solution().isValid(\"([)]\")",
+    "assert not Solution().isValid(\"(\") and Solution().isValid(\"\")",
+    "assert minimum_additions(\"()))((\") == 4",
+    "assert longest_valid_parentheses(\")()())\") == 4"
+  ],
+  "simplify-path": [
+    "assert Solution().simplifyPath(\"/a/./b/../../c/\") == \"/c\"",
+    "assert Solution().simplifyPath(\"/../../\") == \"/\"",
+    "assert Solution().simplifyPath(\"/...//x/../\") == \"/...\"",
+    "assert normalize_relative(\"../../a/../b\") == \"../../b\"",
+    "assert resolve_path(\"/a/b\", \"../c\") == \"/a/c\""
+  ],
+  "min-stack": [
+    "s=MinStack(); s.push(-2); s.push(0); s.push(-3); assert s.getMin()==-3; s.pop(); assert s.top()==0 and s.getMin()==-2",
+    "s=MinStack(); s.push(2); s.push(2); s.pop(); assert s.getMin()==2",
+    "s=MinStack(); s.push(9); s.pop(); s.push(-7); assert s.top()==s.getMin()==-7",
+    "s=MinMaxStack(); [s.push(v) for v in [3,1,5]]; assert (s.minimum(),s.maximum())==(1,5)",
+    "q=MinQueue(); [q.enqueue(v) for v in [3,1,2]]; assert q.dequeue()==3 and q.minimum()==1"
+  ],
+  "evaluate-reverse-polish-notation": [
+    "assert Solution().evalRPN([\"2\",\"1\",\"+\",\"3\",\"*\"]) == 9",
+    "assert Solution().evalRPN([\"-7\",\"3\",\"/\"]) == -2",
+    "assert Solution().evalRPN([\"42\"]) == 42",
+    "assert evaluate_variables([\"x\",\"2\",\"*\"], {\"x\":7}) == 14",
+    "assert postfix_to_infix([\"2\",\"1\",\"+\",\"3\",\"*\"]) == \"((2+1)*3)\""
+  ],
+  "basic-calculator": [
+    "assert Solution().calculate(\"1-(2-3)\") == 2",
+    "assert Solution().calculate(\"-(3+(4-2))\") == -5",
+    "assert Solution().calculate(\" 42 \") == 42",
+    "assert calculate_with_variables(\"1-(x+y)\", {\"x\":-3,\"y\":5}) == -1",
+    "assert calculate_precedence(\"3+5 / 2\") == 5"
+  ],
+  "linked-list-cycle": [
+    "h=L([3,2,0,-4]); h.next.next.next.next=h.next; assert Solution().hasCycle(h)",
+    "assert not Solution().hasCycle(L([1,1,1]))",
+    "h=L([7]); h.next=h; assert Solution().hasCycle(h) and not Solution().hasCycle(None)",
+    "h=L([1,2,3]); h.next.next.next=h.next; assert cycle_entry(h) is h.next",
+    "h=L([1,2,3]); h.next.next.next=h.next; assert cycle_length(h)==2"
+  ],
+  "add-two-numbers": [
+    "assert V(Solution().addTwoNumbers(L([2,4,3]),L([5,6,4])))==[7,0,8]",
+    "assert V(Solution().addTwoNumbers(L([9,9]),L([1])))==[0,0,1]",
+    "assert V(Solution().addTwoNumbers(L([0]),L([0])))==[0]",
+    "assert V(add_in_base(L([1,1]),L([1]),2))==[0,0,1]",
+    "assert V(add_forward(L([7,2,4,3]),L([5,6,4])))==[7,8,0,7]"
+  ],
+  "merge-two-sorted-lists": [
+    "assert V(Solution().mergeTwoLists(L([1,2,4]),L([1,3,4])))==[1,1,2,3,4,4]",
+    "assert V(Solution().mergeTwoLists(None,L([0])))==[0]",
+    "assert Solution().mergeTwoLists(None,None) is None",
+    "a=L([1,3]); b=L([2,4]); r=merge_copy(a,b); assert V(r)==[1,2,3,4] and V(a)==[1,3] and r is not a",
+    "assert sorted_intersection(L([1,2,2,4]),L([2,2,3]))==[2]"
+  ],
+  "copy-list-with-random-pointer": [
+    "a=Node(7); b=Node(13); a.next=b; b.random=a; c=Solution().copyRandomList(a); assert c is not a and c.val==7 and c.next.val==13 and c.next.random is c and a.next is b",
+    "a=Node(1); a.random=a; c=Solution().copyRandomList(a); assert c.random is c and a.random is a",
+    "assert Solution().copyRandomList(None) is None",
+    "a=Node(2); a.random=a; c=copy_without_mutation(a); assert c is not a and c.random is c and a.next is None",
+    "a=Node(1); b=Node(2); a.next=b; b.next=a; c=copy_pointer_graph(a); assert c is not a and c.next.next is c"
+  ],
+  "reverse-linked-list-ii": [
+    "assert V(Solution().reverseBetween(L([1,2,3,4,5]),2,4))==[1,4,3,2,5]",
+    "assert V(Solution().reverseBetween(L([1,2]),1,2))==[2,1]",
+    "assert V(Solution().reverseBetween(L([5]),1,1))==[5]",
+    "assert V(reverse_all(L([1,2,3])))==[3,2,1]",
+    "assert V(reverse_prefix(L([1,2,3,4]),3))==[3,2,1,4]"
+  ],
+  "reverse-nodes-in-k-group": [
+    "assert V(Solution().reverseKGroup(L([1,2,3,4,5]),2))==[2,1,4,3,5]",
+    "assert V(Solution().reverseKGroup(L([1,2]),3))==[1,2]",
+    "assert V(Solution().reverseKGroup(L([1]),1))==[1]",
+    "assert V(reverse_all_groups(L([1,2,3,4,5]),3))==[3,2,1,5,4]",
+    "assert V(swap_pairs(L([1,2,3])))==[2,1,3]"
+  ],
+  "remove-nth-node-from-end-of-list": [
+    "assert V(Solution().removeNthFromEnd(L([1,2,3,4,5]),2))==[1,2,3,5]",
+    "assert Solution().removeNthFromEnd(L([1]),1) is None",
+    "assert V(Solution().removeNthFromEnd(L([1,2]),2))==[2]",
+    "h=L([1,2,3]); assert kth_from_end(h,2) is h.next",
+    "assert V(remove_value(L([2,2,1,2]),2))==[1]"
+  ],
+  "remove-duplicates-from-sorted-list-ii": [
+    "assert V(Solution().deleteDuplicates(L([1,2,3,3,4,4,5])))==[1,2,5]",
+    "assert Solution().deleteDuplicates(L([1,1,1])) is None",
+    "assert V(Solution().deleteDuplicates(L([1,2])))==[1,2]",
+    "assert V(keep_one(L([1,1,2,3,3])))==[1,2,3]",
+    "assert V(keep_frequency(L([1,1,2,3,3,3]),2))==[1,1]"
+  ],
+  "rotate-list": [
+    "assert V(Solution().rotateRight(L([1,2,3,4,5]),2))==[4,5,1,2,3]",
+    "assert V(Solution().rotateRight(L([1,2]),100))==[1,2]",
+    "assert Solution().rotateRight(None,3) is None",
+    "assert V(rotate_left(L([1,2,3,4]),1))==[2,3,4,1]",
+    "assert [V(p) for p in split_parts(L([1,2,3,4,5]),3)]==[[1,2],[3,4],[5]]"
+  ],
+  "partition-list": [
+    "assert V(Solution().partition(L([1,4,3,2,5,2]),3))==[1,2,2,4,3,5]",
+    "assert V(Solution().partition(L([3,4]),2))==[3,4]",
+    "assert Solution().partition(None,0) is None",
+    "assert V(partition_three(L([3,1,2,3,2]),2))==[1,2,2,3,3]",
+    "assert V(odd_even_positions(L([1,2,3,4,5])))==[1,3,5,2,4]"
+  ],
+  "lru-cache": [
+    "c=LRUCache(2); c.put(1,1); c.put(2,2); assert c.get(1)==1; c.put(3,3); assert c.get(2)==-1",
+    "c=LRUCache(1); c.put(1,1); c.put(1,7); assert c.get(1)==7; c.put(2,2); assert c.get(1)==-1",
+    "c=LRUCache(0); c.put(1,1); assert c.get(1)==-1",
+    "c=ResizableLRU(2); c.put(1,1); c.put(2,2); c.resize(1); assert c.get(1)==-1 and c.get(2)==2",
+    "c=FIFOCache(2); c.put(1,1); c.put(2,2); c.get(1); c.put(3,3); assert c.get(1)==-1 and c.get(2)==2"
+  ],
+  "maximum-depth-of-binary-tree": [
+    "assert Solution().maxDepth(T([3,9,20,None,None,15,7]))==3",
+    "assert Solution().maxDepth(None)==0",
+    "assert Solution().maxDepth(T([1,None,2,None,3]))==3",
+    "assert minimum_depth(T([1,2,3,4]))==2",
+    "assert tree_diameter(T([1,2,3,4,5]))==3"
+  ],
+  "same-tree": [
+    "assert Solution().isSameTree(T([1,2,3]),T([1,2,3]))",
+    "assert not Solution().isSameTree(T([1,2]),T([1,None,2]))",
+    "assert Solution().isSameTree(None,None) and not Solution().isSameTree(T([1]),None)",
+    "assert same_shape(T([1,2]),T([9,8]))",
+    "assert contains_subtree(T([3,4,5,1,2]),T([4,1,2]))"
+  ],
+  "invert-binary-tree": [
+    "assert B(Solution().invertTree(T([4,2,7,1,3,6,9])))==[4,7,2,9,6,3,1]",
+    "assert Solution().invertTree(None) is None",
+    "r=T([1,2]); assert Solution().invertTree(r) is r and B(r)==[1,None,2]",
+    "r=T([1,2,3]); c=mirrored_copy(r); assert B(c)==[1,3,2] and B(r)==[1,2,3] and c is not r",
+    "assert are_mirrors(T([1,2,3]),T([1,3,2]))"
+  ],
+  "symmetric-tree": [
+    "assert Solution().isSymmetric(T([1,2,2,3,4,4,3]))",
+    "assert not Solution().isSymmetric(T([1,2,2,None,3,None,3]))",
+    "assert Solution().isSymmetric(None) and Solution().isSymmetric(T([1]))",
+    "assert symmetric_shape(T([1,2,9]))",
+    "assert symmetry_value_edits(T([1,2,3]))==1"
+  ],
+  "construct-binary-tree-from-preorder-and-inorder-traversal": [
+    "assert B(Solution().buildTree([3,9,20,15,7],[9,3,15,20,7]))==[3,9,20,None,None,15,7]",
+    "assert B(Solution().buildTree([1,2,3],[1,2,3]))==[1,None,2,None,3]",
+    "assert Solution().buildTree([],[]) is None",
+    "assert recovered_postorder([1,2,3],[2,1,3])==[2,3,1]",
+    "assert reconstruction_signature([1,2],[2,1])==[1,2,None,None,None]"
+  ],
+  "construct-binary-tree-from-inorder-and-postorder-traversal": [
+    "assert B(Solution().buildTree([9,3,15,20,7],[9,15,7,20,3]))==[3,9,20,None,None,15,7]",
+    "assert B(Solution().buildTree([1,2,3],[3,2,1]))==[1,None,2,None,3]",
+    "assert Solution().buildTree([],[]) is None",
+    "assert recovered_preorder([2,1,3],[2,3,1])==[1,2,3]",
+    "assert reconstructed_height([1,2,3],[3,2,1])==3"
+  ],
+  "populating-next-right-pointers-in-each-node-ii": [
+    "r=T([1,2,3,4,5,None,7]); Solution().connect(r); assert r.left.next is r.right and r.left.right.next is r.right.right and r.right.right.next is None",
+    "assert Solution().connect(None) is None",
+    "r=T([1]); r.next=r; assert Solution().connect(r).next is None",
+    "assert horizontal_levels(T([1,2,3,4,None,None,7]))==[[1],[2,3],[4,7]]",
+    "r=connect_circular(T([1,2,3])); assert r.next is r and r.left.next is r.right and r.right.next is r.left"
+  ],
+  "flatten-binary-tree-to-linked-list": [
+    "r=T([1,2,5,3,4,None,6]); assert Solution().flatten(r) is None; assert chain(r)==[1,2,3,4,5,6]",
+    "assert Solution().flatten(None) is None",
+    "r=T([1,2,None,3]); Solution().flatten(r); assert chain(r)==[1,2,3]",
+    "r=T([1,2,3]); c=flattened_copy(r); assert chain(c)==[1,2,3] and B(r)==[1,2,3] and c is not r",
+    "assert chain(flatten_inorder(T([2,1,3])))==[1,2,3]"
+  ],
+  "path-sum": [
+    "assert Solution().hasPathSum(T([5,4,8,11,None,13,4,7,2,None,None,None,1]),22)",
+    "assert not Solution().hasPathSum(T([1,2]),1)",
+    "assert not Solution().hasPathSum(None,0) and Solution().hasPathSum(T([-2,None,-3]),-5)",
+    "assert matching_paths(T([1,2,3]),3)==[[1,2]]",
+    "assert count_downward_paths(T([1,1,1]),1)==3"
+  ],
+  "sum-root-to-leaf-numbers": [
+    "assert Solution().sumNumbers(T([1,2,3]))==25",
+    "assert Solution().sumNumbers(T([4,9,0,5,1]))==1026",
+    "assert Solution().sumNumbers(None)==0 and Solution().sumNumbers(T([0]))==0",
+    "assert sum_in_base(T([1,0,1]),2)==5",
+    "assert sum_modulo(T([1,2,3]),7)==4"
+  ],
+  "binary-tree-maximum-path-sum": [
+    "assert Solution().maxPathSum(T([-10,9,20,None,None,15,7]))==42",
+    "assert Solution().maxPathSum(T([-3]))==-3",
+    "assert Solution().maxPathSum(T([2,-1]))==2",
+    "assert maximum_root_leaf(T([-1,-2,-3]))==-3",
+    "assert maximum_downward(T([-10,9,20,None,None,15,7]))==35"
+  ],
+  "binary-search-tree-iterator": [
+    "i=BSTIterator(T([7,3,15,None,None,9,20])); result=[]\nwhile i.hasNext(): result.append(i.next())\nassert result==[3,7,9,15,20]",
+    "i=BSTIterator(None); assert not i.hasNext()",
+    "i=BSTIterator(T([1])); assert i.hasNext() and i.next()==1 and not i.hasNext()",
+    "i=ReverseBSTIterator(T([2,1,3])); assert [i.next(),i.next(),i.next()]==[3,2,1] and not i.hasNext()",
+    "assert list(range_values(T([4,2,6,1,3,5,7]),3,5))==[3,4,5]"
+  ],
+  "count-complete-tree-nodes": [
+    "assert Solution().countNodes(T([1,2,3,4,5,6]))==6",
+    "assert Solution().countNodes(T([1]))==1",
+    "assert Solution().countNodes(None)==0 and Solution().countNodes(T([1,2,3,4,5,6,7]))==7",
+    "assert count_arbitrary(T([1,None,2,None,3]))==3",
+    "assert is_complete(T([1,2,3,4,5,6])) and not is_complete(T([1,None,2]))"
+  ],
+  "lowest-common-ancestor-of-a-binary-tree": [
+    "r=T([3,5,1,6,2,0,8,None,None,7,4]); assert Solution().lowestCommonAncestor(r,r.left,r.left.right.right) is r.left",
+    "r=T([1,2,3]); assert Solution().lowestCommonAncestor(r,r.left,r.right) is r",
+    "r=T([1]); assert Solution().lowestCommonAncestor(r,r,r) is r",
+    "r=T([1,2]); assert optional_lca(r,r.left,TreeNode(9)) is None",
+    "r=T([1,2,3]); assert node_distance(r,r.left,r.right)==2"
+  ],
+  "binary-tree-right-side-view": [
+    "assert Solution().rightSideView(T([1,2,3,None,5,None,4]))==[1,3,4]",
+    "assert Solution().rightSideView(T([1,2,None,3]))==[1,2,3]",
+    "assert Solution().rightSideView(None)==[]",
+    "assert left_side_view(T([1,2,3,None,5,None,4]))==[1,2,5]",
+    "assert level_maxima(T([1,9,3,4,5]))==[1,9,5]"
+  ],
+  "average-of-levels-in-binary-tree": [
+    "assert Solution().averageOfLevels(T([3,9,20,None,None,15,7]))==[3.0,14.5,11.0]",
+    "assert Solution().averageOfLevels(T([-3,-1,-2]))==[-3.0,-1.5]",
+    "assert Solution().averageOfLevels(None)==[]",
+    "assert level_sums(T([3,9,20,None,None,15,7]))==[3,29,22]",
+    "assert maximum_sum_level(T([1,7,0,7,-8]))==2"
+  ],
+  "binary-tree-level-order-traversal": [
+    "assert Solution().levelOrder(T([3,9,20,None,None,15,7]))==[[3],[9,20],[15,7]]",
+    "assert Solution().levelOrder(None)==[]",
+    "assert Solution().levelOrder(T([1,None,2,None,3]))==[[1],[2],[3]]",
+    "assert bottom_up_levels(T([1,2,3,4]))==[[4],[2,3],[1]]",
+    "assert values_at_depth(T([1,2,3,4]),1)==[2,3]"
+  ],
+  "binary-tree-zigzag-level-order-traversal": [
+    "assert Solution().zigzagLevelOrder(T([3,9,20,None,None,15,7]))==[[3],[20,9],[15,7]]",
+    "assert Solution().zigzagLevelOrder(None)==[]",
+    "assert Solution().zigzagLevelOrder(T([1,2,None,3]))==[[1],[2],[3]]",
+    "assert right_first_zigzag(T([1,2,3,4,5]))==[[1],[2,3],[5,4]]",
+    "assert flat_zigzag(T([1,2,3,4,5]))==[1,3,2,4,5]"
+  ],
+  "minimum-absolute-difference-in-bst": [
+    "assert Solution().getMinimumDifference(T([4,2,6,1,3]))==1",
+    "assert Solution().getMinimumDifference(T([1,None,3,2]))==1",
+    "assert Solution().getMinimumDifference(T([0,None,100]))==100",
+    "assert arbitrary_minimum_gap(T([10,30,12]))==2",
+    "assert closest_value(T([4,2,6,1,3]),3.5)==3"
+  ],
+  "kth-smallest-element-in-a-bst": [
+    "assert Solution().kthSmallest(T([3,1,4,None,2]),2)==2",
+    "assert Solution().kthSmallest(T([1]),1)==1",
+    "assert Solution().kthSmallest(T([2,1,3]),3)==3",
+    "assert kth_largest(T([3,1,4,None,2]),2)==3",
+    "assert rank_less_than(T([3,1,4,None,2]),3)==2"
+  ],
+  "validate-binary-search-tree": [
+    "assert Solution().isValidBST(T([2,1,3]))",
+    "assert not Solution().isValidBST(T([5,1,4,None,None,3,6]))",
+    "assert not Solution().isValidBST(T([2,2,3])) and Solution().isValidBST(None)",
+    "assert valid_duplicates_right(T([2,1,2])) and not valid_duplicates_right(T([2,2,3]))",
+    "assert first_bst_violation(T([5,1,4,None,None,3,6]))==(5,3)"
+  ],
+  "number-of-islands": [
+    "assert Solution().numIslands([list(\"110\"),list(\"010\"),list(\"001\")])==2",
+    "assert Solution().numIslands([list(\"000\")])==0",
+    "assert Solution().numIslands([list(\"1\")])==1 and Solution().numIslands([])==0",
+    "assert largest_island_area([[1,1,0],[0,1,0],[0,0,1]])==3",
+    "g=[list(\"10\"),list(\"01\")]; assert diagonal_islands(g)==1 and g==[list(\"10\"),list(\"01\")]"
+  ],
+  "surrounded-regions": [
+    "b=[list(s) for s in [\"XXXX\",\"XOOX\",\"XXOX\",\"XOXX\"]]; Solution().solve(b); assert b==[list(s) for s in [\"XXXX\",\"XXXX\",\"XXXX\",\"XOXX\"]]",
+    "b=[list(\"OOO\")]; Solution().solve(b); assert b==[list(\"OOO\")]",
+    "b=[]; assert Solution().solve(b) is None and b==[]",
+    "b=[list(\"XXX\"),list(\"XOX\"),list(\"XXX\")]; assert captured_cell_count(b)==1 and b[1][1]==\"O\"",
+    "assert enclave_land_count([[0,0,0],[0,1,0],[0,0,0]])==1"
+  ],
+  "clone-graph": [
+    "a=Node(1); b=Node(2); a.neighbors=[b]; b.neighbors=[a]; c=Solution().cloneGraph(a); assert c is not a and c.neighbors[0] is not b and c.neighbors[0].neighbors[0] is c",
+    "a=Node(1); a.neighbors=[a]; c=Solution().cloneGraph(a); assert c.neighbors==[c]",
+    "assert Solution().cloneGraph(None) is None; a=Node(7); assert Solution().cloneGraph(a).neighbors==[]",
+    "a=Node(1); b=Node(2); a.neighbors=[b]; x,y=clone_roots([a,b]); assert x.neighbors[0] is y",
+    "a=Node(1); b=Node(2); a.neighbors=[b]; c=clone_allowed(a,{a}); assert c.val==1 and c.neighbors==[]"
+  ],
+  "evaluate-division": [
+    "r=Solution().calcEquation([[\"a\",\"b\"],[\"b\",\"c\"]],[2.0,3.0],[[\"a\",\"c\"],[\"b\",\"a\"]]); assert abs(r[0]-6)<1e-9 and abs(r[1]-0.5)<1e-9",
+    "assert Solution().calcEquation([[\"a\",\"b\"]],[2.0],[[\"x\",\"x\"],[\"a\",\"a\"]])==[-1.0,1.0]",
+    "assert Solution().calcEquation([[\"a\",\"b\"],[\"c\",\"d\"]],[2.0,4.0],[[\"a\",\"d\"]])==[-1.0]",
+    "assert online_ratios([(\"add\",\"a\",\"b\",2.0),(\"query\",\"a\",\"b\",0.0),(\"query\",\"a\",\"c\",0.0)])==[2.0,-1.0]",
+    "assert not consistent_equations([[\"a\",\"b\"],[\"b\",\"c\"],[\"a\",\"c\"]],[2.0,3.0,5.0])\nassert not consistent_equations([[\"x\",\"x\"]],[2.0])\nassert consistent_equations([[\"x\",\"x\"]],[1.0])\nassert consistent_equations([[\"x\",\"x\"]],[1.0+5e-10])\nassert not consistent_equations([[\"x\",\"x\"]],[1.0+2e-9])\nassert not consistent_equations([[\"a\",\"b\"],[\"a\",\"b\"]],[1e-20,2e-20])"
+  ],
+  "course-schedule": [
+    "assert Solution().canFinish(3,[[1,0],[2,1]])",
+    "assert not Solution().canFinish(2,[[1,0],[0,1]])",
+    "assert Solution().canFinish(4,[]) and not Solution().canFinish(1,[[0,0]])",
+    "assert minimum_semesters(3,[[1,0],[2,0]])==2",
+    "assert earliest_completion([3,2,5],[[1,0],[2,0]])==8"
+  ],
+  "course-schedule-ii": [
+    "assert Solution().findOrder(4,[[1,0],[2,0],[3,1],[3,2]])==[0,1,2,3]",
+    "assert Solution().findOrder(2,[[1,0],[0,1]])==[]",
+    "assert Solution().findOrder(3,[])==[0,1,2]",
+    "assert smallest_course_order(3,[[2,0]])==[0,1,2]",
+    "assert unique_course_order(3,[[1,0],[2,1]]) and not unique_course_order(3,[[1,0],[2,0]])"
+  ],
+  "snakes-and-ladders": [
+    "assert Solution().snakesAndLadders([[-1,-1],[-1,-1]])==1",
+    "assert Solution().snakesAndLadders([[-1,-1,-1],[-1,-1,-1],[-1,9,-1]])==1",
+    "assert Solution().snakesAndLadders([[1,1,-1],[1,1,1],[-1,1,1]])==-1",
+    "assert track_throws(10,{2:9},2)==2",
+    "assert shortest_track_route(10,{2:9})==[1,9,10]"
+  ],
+  "minimum-genetic-mutation": [
+    "assert Solution().minMutation(\"AACCGGTT\",\"AAACGGTA\",[\"AACCGGTA\",\"AAACGGTA\"])==2",
+    "assert Solution().minMutation(\"AACCGGTT\",\"AACCGGTA\",[])==-1",
+    "assert Solution().minMutation(\"AACCGGTT\",\"AACCGGTT\",[])==0",
+    "assert mutation_sequence(\"AACCGGTT\",\"AACCGGTA\",[\"AACCGGTA\"])==[\"AACCGGTT\",\"AACCGGTA\"]",
+    "costs={(a,b):10 for a in \"ACGT\" for b in \"ACGT\" if a!=b}; costs[(\"A\",\"G\")]=1; costs[(\"G\",\"C\")]=1; assert minimum_mutation_cost(\"A\",\"C\",[\"C\",\"G\"],costs)==2"
+  ],
+  "word-ladder": [
+    "assert Solution().ladderLength(\"hit\",\"cog\",[\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"])==5",
+    "assert Solution().ladderLength(\"hit\",\"cog\",[\"hot\",\"dot\",\"dog\"])==0",
+    "assert Solution().ladderLength(\"a\",\"c\",[\"a\",\"b\",\"c\"])==2",
+    "p=word_ladder_path(\"hit\",\"cog\",[\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"]); assert len(p)==5 and p[0]==\"hit\" and p[-1]==\"cog\" and all(sum(x!=y for x,y in zip(a,b))==1 for a,b in zip(p,p[1:]))",
+    "assert count_shortest_ladders(\"hit\",\"cog\",[\"hot\",\"dot\",\"dog\",\"lot\",\"log\",\"cog\"])==2"
+  ],
+  "implement-trie-prefix-tree": [
+    "t=Trie(); t.insert(\"apple\"); assert t.search(\"apple\") and not t.search(\"app\") and t.startsWith(\"app\")",
+    "t=Trie(); t.insert(\"app\"); t.insert(\"app\"); assert t.search(\"app\") and not t.startsWith(\"aq\")",
+    "t=Trie(); assert t.startsWith(\"\") and not t.search(\"\"); t.insert(\"\"); assert t.search(\"\")",
+    "t=CountingTrie(); [t.insert(w) for w in [\"apple\",\"app\",\"app\"]]; assert t.count_prefix(\"app\")==3 and t.count_prefix(\"b\")==0",
+    "t=Trie(); t.insert(\"app\"); t.insert(\"apple\"); assert erase_word(t,\"app\") and not t.search(\"app\") and t.search(\"apple\")"
+  ],
+  "design-add-and-search-words-data-structure": [
+    "d=WordDictionary(); [d.addWord(w) for w in [\"bad\",\"dad\",\"mad\"]]; assert d.search(\".ad\") and not d.search(\"pad\")",
+    "d=WordDictionary(); d.addWord(\"a\"); assert d.search(\".\") and not d.search(\"..\")",
+    "d=WordDictionary(); assert not d.search(\"a\"); d.addWord(\"ab\"); assert not d.search(\"a\")",
+    "d=WordDictionary(); d.addWord(\"apple\"); assert wildcard_prefix_exists(d,\".pp\")",
+    "d=WordDictionary(); d.addWord(\"apple\"); assert glob_word_search(d,\"a*e\") and not glob_word_search(d,\"a*d\")"
+  ],
+  "word-search-ii": [
+    "b=[list(s) for s in [\"oaan\",\"etae\",\"ihkr\",\"iflv\"]]; old=[r.copy() for r in b]; assert set(Solution().findWords(b,[\"oath\",\"pea\",\"eat\",\"rain\"]))=={\"oath\",\"eat\"} and b==old",
+    "assert set(Solution().findWords([list(\"aa\")],[\"a\",\"aa\",\"aaa\"]))=={\"a\",\"aa\"}",
+    "assert Solution().findWords([[\"a\"]],[\"b\"])==[] and Solution().findWords([],[])==[]",
+    "assert word_coordinate_path([list(\"ab\"),list(\"cd\")],\"abd\")==[(0,0),(0,1),(1,1)]",
+    "assert diagonal_words([list(\"ab\"),list(\"cd\")],[\"ad\",\"aa\"])==[\"ad\"]"
+  ]
+}

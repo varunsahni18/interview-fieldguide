@@ -1,0 +1,181 @@
+{
+  "slug": "search-insert-position",
+  "pattern": "Lower-bound binary search",
+  "summary": "Search for the first position whose value is at least the target; that position also solves the absent-target case.",
+  "intuition": [
+    "An insertion position is a boundary between values smaller than target and values at least target.",
+    "Represent the unresolved region as [left,right). Empty regions naturally return n when every value is smaller."
+  ],
+  "approaches": [
+    {
+      "name": "Linear boundary scan",
+      "description": "Walk left to right until a value is at least target; return n if no such value exists.",
+      "time": "O(n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Half-open lower bound",
+      "description": "At each middle, discard the left part including middle if it is too small; otherwise retain middle as a possible boundary by moving right to middle.",
+      "time": "O(log n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,3,5,6], target 2, middle value 5 moves right to index 2.",
+    "Middle value 3 then moves right to 1; value 1 moves left to 1. The boundary is index 1."
+  ],
+  "correctness": "All positions below left are known to be smaller than target; all positions at or above right are known to be at least target. Each comparison preserves these facts and shrinks the interval. When left=right, that boundary is the first admissible insertion position.",
+  "complexity": {
+    "time": "O(log n)",
+    "space": "O(1)",
+    "notes": "n is the sorted-array length; no array slices or recursion are used. The algorithm also handles duplicate values by returning the first equal position, although the original input is distinct."
+  },
+  "pitfalls": [
+    "Moving right to middle-1 mixes a closed-interval rule into a half-open loop.",
+    "The answer can be len(nums), so do not dereference it unconditionally."
+  ],
+  "variations": [
+    {
+      "name": "Insert after equal values",
+      "description": "Return the first index with value strictly greater than target, allowing duplicates.",
+      "intuition": "Replace the lower-bound comparison < with ≤, placing equal values on the left side of the boundary.",
+      "time": "O(log n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef upper_bound(nums: list[int], target: int) -> int:\n    \"\"\"Find the insertion point after all equals.\"\"\"\n    left, right = (0, len(nums))\n    while left < right:\n        middle = (left + right) // 2\n        if nums[middle] <= target:\n            left = middle + 1\n        else:\n            right = middle\n    return left\n",
+      "example": "[1,2,2,4], target 2 gives 3.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::size_t upper_bound(const std::vector<int>& nums, int target) {\n    std::size_t left = 0, right = nums.size();\n    while (left < right) {\n        const auto middle = left + (right - left) / 2;\n        if (nums[middle] <= target)\n            left = middle + 1;\n        else\n            right = middle;\n    }\n    return left;\n}\n",
+      "cppNotes": "n is array length. Iterative upper bound skips every value equal to target.",
+      "codeExplanation": [
+        "upper_bound keeps the same half-open interval but seeks the first value strictly greater than target.",
+        "The <= comparison discards equal values as well as smaller ones, moving left past the whole duplicate run.",
+        "When left meets right, left is a valid insertion index after all equals, including nums.size() if no larger value exists."
+      ],
+      "trace": {
+        "input": "nums=[1,2,2,4],target=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=4",
+            "middle=2; nums[2]=2<=2",
+            "left=3"
+          ],
+          [
+            "left=3,right=4",
+            "middle=3; nums[3]=4>2",
+            "right=3"
+          ],
+          [
+            "left=right=3",
+            "Boundary found; all indices before 3 have value<=2",
+            "Return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "left=0,right=4; middle=2; nums[2]=2<=2; left=3.",
+        "left=3,right=4; middle=3; nums[3]=4>2; right=3.",
+        "left=right=3; Boundary found; all indices before 3 have value<=2; Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(log(n+1))",
+        "space": "O(1)",
+        "notes": "n is array length. Iterative upper bound skips every value equal to target."
+      }
+    },
+    {
+      "name": "Nearest sorted value",
+      "description": "Return the closest value in a nonempty ascending array; on a distance tie choose the smaller. Uses original Solution.",
+      "intuition": "The lower bound brackets the target with at most two candidates; no other value can be closer.",
+      "time": "O(log n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef nearest_value(nums: list[int], target: int) -> int:\n    \"\"\"Inspect the two neighbors around the insertion point.\"\"\"\n    index = Solution().searchInsert(nums, target)\n    if index == 0:\n        return nums[0]\n    if index == len(nums):\n        return nums[-1]\n    return nums[index - 1] if target - nums[index - 1] <= nums[index] - target else nums[index]\n",
+      "example": "[1,3,7], target 5 gives 3.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nint nearest_value(const std::vector<int>& nums, int target) {\n    const auto index = static_cast<std::size_t>(Solution{}.searchInsert(nums, target));\n    if (index == 0)\n        return nums.front();\n    if (index == nums.size())\n        return nums.back();\n    return static_cast<long long>(target) - nums[index - 1] <=\n                   static_cast<long long>(nums[index]) - target\n               ? nums[index - 1]\n               : nums[index];\n}\n",
+      "cppNotes": "n is nonempty array length. Original lower bound plus two widened int-distance comparisons; no input copy.",
+      "codeExplanation": [
+        "The original searchInsert supplies index, the first position at least target, so only that value and its immediate predecessor can be closest.",
+        "The index==0 and index==nums.size() guards handle a missing left or right neighbor safely.",
+        "Differences are widened to long long before subtraction, and <= chooses the smaller left value when distances tie."
+      ],
+      "trace": {
+        "input": "nums=[1,3,7],target=5",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Find lower bound",
+            "middle=1 value3<5; then middle=2 value7>=5",
+            "index=2"
+          ],
+          [
+            "Check endpoints",
+            "index is neither 0 nor size=3",
+            "Candidates are nums[1]=3 and nums[2]=7"
+          ],
+          [
+            "Compare distances",
+            "5-3=2 and 7-5=2; <= selects left",
+            "Return 3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "Find lower bound; middle=1 value3<5; then middle=2 value7>=5; index=2.",
+        "Check endpoints; index is neither 0 nor size=3; Candidates are nums[1]=3 and nums[2]=7.",
+        "Compare distances; 5-3=2 and 7-5=2; <= selects left; Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(log(n+1))",
+        "space": "O(1)",
+        "notes": "n is nonempty array length. Original lower bound plus two widened int-distance comparisons; no input copy."
+      }
+    }
+  ],
+  "testNotes": "Checks present, between-values, below-first and beyond-last cases; seeded comparisons against bisect_left include duplicate runs. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is sorted array length. Iterative lower bound borrows the input and keeps two indices.",
+  "codeExplanation": [
+    "left and right delimit a half-open interval of possible insertion positions, initially [0,nums.size()).",
+    "If nums[middle]<target, every position through middle is too early; otherwise middle remains a possible first qualifying index.",
+    "At left==right all earlier values are smaller and all later values are at least target. This returns the first equal index or the insertion point without mutation."
+  ],
+  "trace": {
+    "input": "nums=[1,3,5,6],target=2",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=4",
+        "middle=2; nums[2]=5>=2",
+        "right=2"
+      ],
+      [
+        "left=0,right=2",
+        "middle=1; nums[1]=3>=2",
+        "right=1"
+      ],
+      [
+        "left=0,right=1",
+        "middle=0; nums[0]=1<2",
+        "left=1; return 1"
+      ]
+    ],
+    "output": "1"
+  },
+  "complexityCpp": {
+    "time": "O(log(n+1))",
+    "space": "O(1)",
+    "notes": "n is sorted array length. Iterative lower bound borrows the input and keeps two indices."
+  }
+}

@@ -1,0 +1,180 @@
+{
+  "slug": "word-search-ii",
+  "pattern": "Trie-guided board backtracking",
+  "summary": "Search dictionary prefixes together so one board path is not rediscovered independently for every word sharing it.",
+  "intuition": [
+    "Running Word Search separately for every dictionary word repeats board paths for common prefixes.",
+    "A trie node summarizes all candidate words for the current path. Remove a terminal once found and prune exhausted branches."
+  ],
+  "approaches": [
+    {
+      "name": "Independent word searches",
+      "description": "For each word start DFS at every cell, matching its characters and forbidding cell reuse.",
+      "time": "O(W·rc·4·3^(L-1))",
+      "space": "O(L) per search plus output"
+    },
+    {
+      "name": "Shared trie backtracking",
+      "description": "Build a trie containing complete words at terminal markers. DFS along board neighbors only while a trie edge exists, mark visited cells temporarily, restore them on return, and delete empty trie branches.",
+      "time": "O(S + rc·4·3^(L-1)) worst case",
+      "space": "O(S+L) auxiliary plus output"
+    }
+  ],
+  "walkthrough": [
+    "For board [oaan,etae,ihkr,iflv] and words oath,pea,eat,rain, the trie starts with o,p,e,r.",
+    "A path o→a→t→h finds oath and e→a→t finds eat; impossible prefixes stop early and found terminals are removed to avoid duplicates."
+  ],
+  "correctness": "The trie position records exactly the letters on the current nonrepeating board path. Following only existing edges therefore explores every possible dictionary prefix and no impossible one. A terminal yields a valid word; deleting it only suppresses duplicate reports, and pruning an empty branch cannot remove an unfound word.",
+  "complexity": {
+    "time": "O(S + rc·4·3^(L-1)) worst case",
+    "space": "O(S+L) auxiliary plus output",
+    "notes": "S is total dictionary characters, r,c board dimensions, L maximum word length. Trie pruning often greatly reduces the exponential search but cannot remove its worst case. Recursion depth is at most L<=10 in the official contract. Board cells are restored before return."
+  },
+  "pitfalls": [
+    "Do not reuse a board cell in one path.",
+    "Found words may have longer dictionary extensions, so delete the terminal marker rather than the whole nonempty branch."
+  ],
+  "variations": [
+    {
+      "name": "Return coordinates for one word",
+      "description": "Return one four-neighbor coordinate path spelling a given word of length at most 10 without cell reuse, or []; empty word gives []. The board is preserved.",
+      "intuition": "Carry an explicit path and visited set while backtracking; a successful branch returns its coordinate witness.",
+      "time": "O(rc·4·3^(L-1))",
+      "space": "O(L)",
+      "code": "def word_coordinate_path(board: list[list[str]], word: str) -> list[tuple[int, int]]:\n    \"\"\"Recover one short-word path while preserving all board values.\"\"\"\n    if not word or not board or (not board[0]):\n        return []\n    rows, columns = (len(board), len(board[0]))\n    used = set()\n    path = []\n\n    def visit(row: int, column: int, index: int) -> bool:\n        if board[row][column] != word[index]:\n            return False\n        used.add((row, column))\n        path.append((row, column))\n        if index == len(word) - 1:\n            return True\n        for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):\n            nr, nc = (row + dr, column + dc)\n            if 0 <= nr < rows and 0 <= nc < columns and ((nr, nc) not in used) and visit(nr, nc, index + 1):\n                return True\n        path.pop()\n        used.remove((row, column))\n        return False\n    for row in range(rows):\n        for column in range(columns):\n            if visit(row, column, 0):\n                return path\n    return []\n",
+      "example": "Board [ab,cd], word abd returns [(0,0),(0,1),(1,1)].",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <set>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> word_coordinate_path(const std::vector<std::vector<char>>& board,\n                                                      const std::string& word) {\n    if (word.empty() || board.empty() || board[0].empty())\n        return {};\n    int rows = static_cast<int>(board.size()), columns = static_cast<int>(board[0].size());\n    std::set<std::pair<int, int>> used;\n    std::vector<std::pair<int, int>> path;\n    const int directions[5] = {1, 0, -1, 0, 1};\n    std::function<bool(int, int, std::size_t)> visit = [&](int row, int column, std::size_t index) {\n        if (board[row][column] != word[index])\n            return false;\n        used.emplace(row, column);\n        path.emplace_back(row, column);\n        if (index + 1 == word.size())\n            return true;\n        for (int direction = 0; direction < 4; ++direction) {\n            int nr = row + directions[direction], nc = column + directions[direction + 1];\n            if (nr >= 0 && nr < rows && nc >= 0 && nc < columns && !used.count({nr, nc}) &&\n                visit(nr, nc, index + 1))\n                return true;\n        }\n        path.pop_back();\n        used.erase({row, column});\n        return false;\n    };\n    for (int row = 0; row < rows; ++row)\n        for (int column = 0; column < columns; ++column)\n            if (visit(row, column, 0))\n                return path;\n    return {};\n}\n",
+      "cppNotes": "r,c are board dimensions and L<=10 is word length. std::set coordinate membership adds log(L+1) per neighbor operation; the short official-style length makes this a small constant. Path and used store at most L coordinates; input is const.",
+      "codeExplanation": [
+        "visit checks the current character before inserting its coordinate into used and appending to path. Only compatible cells belong to the current partial witness.",
+        "Try four neighbors in direction-array order, rejecting out-of-bounds or used positions. Failed branches pop path and erase used, restoring the exact ancestor state for the next choice.",
+        "A successful final character returns true without undoing path, preserving the coordinate witness. The board is const and never marked; short-word recursion and ordered coordinate sets bound active state by the word length."
+      ],
+      "trace": {
+        "input": "board=[\"ab\",\"cd\"], word=\"abd\"",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "start(0,0)=a",
+            "used={(0,0)}, path=[(0,0)]"
+          ],
+          [
+            "try down c first",
+            "c!=b; reject without changing used; then right b matches"
+          ],
+          [
+            "at b(0,1)",
+            "Append it; down d matches final character"
+          ],
+          [
+            "final d(1,1)",
+            "Append coordinate and return success up the call stack"
+          ]
+        ],
+        "output": "Return [(0,0),(0,1),(1,1)] spelling abd."
+      },
+      "walkthrough": [
+        "start(0,0)=a: used={(0,0)}, path=[(0,0)]",
+        "try down c first: c!=b; reject without changing used; then right b matches",
+        "at b(0,1): Append it; down d matches final character",
+        "final d(1,1): Append coordinate and return success up the call stack",
+        "Return [(0,0),(0,1),(1,1)] spelling abd."
+      ],
+      "complexityCpp": {
+        "time": "O(rc * 4 * 3^(L-1) * log(L+1))",
+        "space": "O(L)",
+        "notes": "r,c are board dimensions and L<=10 is word length. std::set coordinate membership adds log(L+1) per neighbor operation; the short official-style length makes this a small constant. Path and used store at most L coordinates; input is const."
+      }
+    },
+    {
+      "name": "Allow diagonal word paths",
+      "description": "Find distinct dictionary words with eight-neighbor moves and no cell reuse; short words up to length 10 are assumed. Preserve the board.",
+      "intuition": "A per-word DFS is a simpler tradeoff for small dictionaries; expand the neighborhood to diagonals and backtrack visited coordinates.",
+      "time": "O(W·rc·8·7^(L-1))",
+      "space": "O(L) auxiliary plus output",
+      "code": "def diagonal_words(board: list[list[str]], words: list[str]) -> list[str]:\n    \"\"\"Find distinct dictionary words with eight-neighbor moves and no cell reuse; short words up to length 10 are assumed. Preserve the board.\"\"\"\n    if not board or not board[0]:\n        return []\n    rows, columns = (len(board), len(board[0]))\n    found = []\n\n    def exists(word):\n        if not word:\n            return True\n        used = set()\n\n        def visit(row, column, index):\n            if board[row][column] != word[index]:\n                return False\n            if index == len(word) - 1:\n                return True\n            used.add((row, column))\n            for dr in (-1, 0, 1):\n                for dc in (-1, 0, 1):\n                    nr, nc = (row + dr, column + dc)\n                    if 0 <= nr < rows and 0 <= nc < columns and ((nr, nc) not in used) and visit(nr, nc, index + 1):\n                        used.remove((row, column))\n                        return True\n            used.remove((row, column))\n            return False\n        return any((visit(r, c, 0) for r in range(rows) for c in range(columns)))\n    for word in dict.fromkeys(words):\n        if exists(word):\n            found.append(word)\n    return found\n",
+      "example": "Board [ab,cd] can spell ad diagonally, but cannot spell aa.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <set>\n#include <string>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n\nstd::vector<std::string> diagonal_words(const std::vector<std::vector<char>>& board,\n                                        const std::vector<std::string>& words) {\n    if (board.empty() || board[0].empty())\n        return {};\n    int rows = static_cast<int>(board.size()), columns = static_cast<int>(board[0].size());\n    std::vector<std::string> found;\n    std::unordered_set<std::string> tested;\n    for (const auto& word : words) {\n        if (!tested.insert(word).second)\n            continue;\n        std::set<std::pair<int, int>> used;\n        std::function<bool(int, int, std::size_t)> visit = [&](int row, int column,\n                                                               std::size_t index) {\n            if (board[row][column] != word[index])\n                return false;\n            if (index + 1 == word.size())\n                return true;\n            used.emplace(row, column);\n            for (int dr = -1; dr <= 1; ++dr) {\n                for (int dc = -1; dc <= 1; ++dc) {\n                    int nr = row + dr, nc = column + dc;\n                    if (nr >= 0 && nr < rows && nc >= 0 && nc < columns && !used.count({nr, nc}) &&\n                        visit(nr, nc, index + 1)) {\n                        used.erase({row, column});\n                        return true;\n                    }\n                }\n            }\n            used.erase({row, column});\n            return false;\n        };\n        bool exists = word.empty();\n        for (int row = 0; row < rows && !exists; ++row)\n            for (int column = 0; column < columns && !exists; ++column)\n                exists = visit(row, column, 0);\n        if (exists)\n            found.push_back(word);\n    }\n    return found;\n}\n",
+      "cppNotes": "W is input word count, D distinct words, L<=10 maximum length, r,c board dimensions. tested owns D string copies; coordinate std::set adds logarithmic active-path membership cost. Duplicate suppression uses expected hashing and preserves first-input word order.",
+      "codeExplanation": [
+        "tested suppresses repeated dictionary words while preserving their first-input order in found. Each distinct word runs a separate short-word DFS, a simpler tradeoff than rebuilding an eight-neighbor trie search.",
+        "used stores only the active path; the dr/dc loops cover diagonal as well as cardinal neighbors. The self-offset cannot reuse the current cell because it has already been inserted into used.",
+        "On either success or failed expansion, remove the current nonfinal cell before returning so other starts and words remain independent. Final-character success needs no extra insertion; board values stay unchanged."
+      ],
+      "trace": {
+        "input": "board=[\"ab\",\"cd\"], words=[\"ad\",\"aba\",\"ad\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "test ad",
+            "Start a(0,0); diagonal d(1,1) matches final letter; found=[ad]"
+          ],
+          [
+            "test aba",
+            "a->b is possible, but the only a is already used; no valid completion"
+          ],
+          [
+            "second ad",
+            "tested already contains it; skip duplicate; finish"
+          ]
+        ],
+        "output": "Return [\"ad\"], with the board unchanged."
+      },
+      "walkthrough": [
+        "test ad: Start a(0,0); diagonal d(1,1) matches final letter; found=[ad]",
+        "test aba: a->b is possible, but the only a is already used; no valid completion",
+        "second ad: tested already contains it; skip duplicate; finish",
+        "Return [\"ad\"], with the board unchanged."
+      ],
+      "complexityCpp": {
+        "time": "O(WL + Wrc * 8 * 7^(L-1) * log(L+1)) expected upper bound",
+        "space": "O(DL+L) auxiliary plus output",
+        "notes": "W is input word count, D distinct words, L<=10 maximum length, r,c board dimensions. tested owns D string copies; coordinate std::set adds logarithmic active-path membership cost. Duplicate suppression uses expected hashing and preserves first-input word order."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: 80 random small boards are checked against independent per-word DFS, including board restoration. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Build an indexed trie of dictionary prefixes and word_index terminals. Sharing prefix nodes lets one board traversal explore many words while immediately rejecting paths that match no remaining dictionary prefix.",
+    "search follows the board character from its trie parent. On a terminal, append the indexed word and clear word_index so later board paths do not duplicate it; mark the board cell # while exploring neighbors to prevent reuse.",
+    "Restore the board character before returning, then disconnect a trie leaf with no remaining terminal. This pruning only removes exhausted dictionary branches. Recursion depth is bounded by the official maximum word length of ten."
+  ],
+  "trace": {
+    "input": "board=[\"ab\",\"cd\"], words=[\"ab\",\"ac\",\"ad\",\"aba\"]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "start(0,0)=a",
+        "Trie prefix a exists; mark board cell#; downward neighbor c forms ac"
+      ],
+      [
+        "match ac",
+        "Append ac, clear its terminal, restore c; prune exhausted c branch"
+      ],
+      [
+        "return to a, explore right b",
+        "Match ab; append it; aba cannot reuse marked a"
+      ],
+      [
+        "finish all starts",
+        "ad has no four-neighbor path; board restored; found=[ac,ab]"
+      ]
+    ],
+    "output": "Return distinct words {ac,ab}; traversal order here is [\"ac\",\"ab\"]."
+  },
+  "complexityCpp": {
+    "time": "O(S + rc·4·3^(L-1)) worst case",
+    "space": "O(S+L) auxiliary plus output",
+    "notes": "S is total dictionary characters, r,c board dimensions, L maximum word length. Fixed-array trie construction is amortized O(S); board search is O(rc*4*3^(L-1)) worst case, with O(S+L) auxiliary storage plus result strings. Official L<=10 bounds recursion. Board marks are always restored and found terminals are cleared to deduplicate output."
+  },
+  "cppNotes": "S is total dictionary characters, r,c board dimensions, L maximum word length. Fixed-array trie construction is amortized O(S); board search is O(rc*4*3^(L-1)) worst case, with O(S+L) auxiliary storage plus result strings. Official L<=10 bounds recursion. Board marks are always restored and found terminals are cleared to deduplicate output."
+}

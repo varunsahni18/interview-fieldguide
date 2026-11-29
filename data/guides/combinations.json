@@ -1,0 +1,181 @@
+{
+  "slug": "combinations",
+  "pattern": "Increasing-prefix enumeration",
+  "summary": "A combination is a sorted choice sequence; increasing indices remove duplicate orderings before they exist.",
+  "intuition": [
+    "A k-element set has k! orderings, but the answer needs only one. Choose the next number strictly larger than the previous.",
+    "If r positions remain, a next choice above n-r+1 cannot leave enough numbers. Bound the loop before exploring it."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate subsets",
+      "description": "Enumerate every bit mask from 0 to 2^n-1, keep masks with k bits, and decode the selected positions. This ignores how small k might be.",
+      "time": "O(n · 2^n)",
+      "space": "O(n), excluding output"
+    },
+    {
+      "name": "Backtracking with remaining-capacity pruning",
+      "description": "Track the increasing path and next usable value. Restrict the next choice so enough larger values remain, and copy a path only when its length is k.",
+      "time": "O(k · C(n,k))",
+      "space": "O(k) auxiliary; O(k · C(n,k)) output"
+    }
+  ],
+  "walkthrough": [
+    "For n=4, k=2, choosing 1 allows pairs [1,2], [1,3], [1,4].",
+    "Choosing 2 allows [2,3], [2,4]; choosing 3 allows [3,4]. Choosing 4 first is pruned."
+  ],
+  "correctness": "Every emitted path is strictly increasing and has length k, so it is a valid distinct combination. Every k-element subset has one increasing ordering, and none of its prefixes is pruned because its remaining elements still fit; that ordering is generated.",
+  "complexity": {
+    "time": "O(k · C(n,k))",
+    "space": "O(k) auxiliary; O(k · C(n,k)) output",
+    "notes": "Output materialization is unavoidable. Recursion depth is k, bounded by the original small n constraint. The loop bound also handles k=0 as one empty combination."
+  },
+  "pitfalls": [
+    "The upper loop bound must include n-remaining+1.",
+    "Append a copy of the path, otherwise later backtracking changes prior answers."
+  ],
+  "variations": [
+    {
+      "name": "Count combinations",
+      "description": "Return C(n,k) instead of listing subsets, returning 0 for invalid k.",
+      "intuition": "Use a multiplicative integer recurrence, reducing k to the smaller side by symmetry.",
+      "time": "O(min(k,n-k)) arithmetic operations",
+      "space": "O(log C(n,k)) bits",
+      "code": "from __future__ import annotations\n\ndef count_combinations(n: int, k: int) -> int:\n    \"\"\"Compute the binomial coefficient exactly.\"\"\"\n    if k < 0 or k > n:\n        return 0\n    k = min(k, n - k)\n    count = 1\n    for index in range(1, k + 1):\n        count = count * (n - k + index) // index\n    return count\n",
+      "example": "n=5, k=2 gives 10.",
+      "codeCpp": "#include <algorithm>\n#include <cstdint>\n#include <limits>\n#include <numeric>\n#include <stdexcept>\n\nstd::uint64_t count_combinations(int n, int k) {\n    if (k < 0 || k > n)\n        return 0;\n    k = std::min(k, n - k);\n    std::uint64_t result = 1;\n    for (int index = 1; index <= k; ++index) {\n        std::uint64_t numerator = static_cast<std::uint64_t>(n - k + index);\n        std::uint64_t denominator = static_cast<std::uint64_t>(index);\n        auto divisor = std::gcd(numerator, denominator);\n        numerator /= divisor;\n        denominator /= divisor;\n        divisor = std::gcd(result, denominator);\n        result /= divisor;\n        denominator /= divisor;\n        if (denominator != 1)\n            throw std::logic_error(\"Binomial cancellation failed\");\n        if (result > std::numeric_limits<std::uint64_t>::max() / numerator)\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        result *= numerator;\n    }\n    return result;\n}\n",
+      "cppNotes": "n and k define C(n,k). The bound includes Euclidean gcd iterations per canceled factor; fixed-width unit-cost arithmetic and checked uint64_t output.",
+      "codeExplanation": [
+        "Invalid k returns zero, then symmetry reduces k to min(k,n-k) so the product has fewer factors.",
+        "At each index, numerator and denominator describe the next binomial factor. gcd cancellation removes denominators before multiplication.",
+        "The remaining denominator must be one because the partial binomial is integral; the final capacity check detects results beyond uint64_t without overflowing an intermediate."
+      ],
+      "trace": {
+        "input": "n=5,k=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Setup",
+            "k=min(2,3)=2; result=1",
+            "Two multiplicative factors"
+          ],
+          [
+            "index=1",
+            "numerator=4; denominator=1",
+            "result=4"
+          ],
+          [
+            "index=2",
+            "Cancel 5/2 against result=4, leaving 2*5",
+            "result=10; return"
+          ]
+        ],
+        "output": "10"
+      },
+      "walkthrough": [
+        "Setup; k=min(2,3)=2; result=1; Two multiplicative factors.",
+        "index=1; numerator=4; denominator=1; result=4.",
+        "index=2; Cancel 5/2 against result=4, leaving 2*5; result=10; return."
+      ],
+      "complexityCpp": {
+        "time": "O(min(k,n-k) log n)",
+        "space": "O(1)",
+        "notes": "n and k define C(n,k). The bound includes Euclidean gcd iterations per canceled factor; fixed-width unit-cost arithmetic and checked uint64_t output."
+      }
+    },
+    {
+      "name": "Combinations with repetition",
+      "description": "Choose k values from 1..n with repetition allowed; return nondecreasing sequences.",
+      "intuition": "Permit the next recursive call to reuse the current value rather than advancing it.",
+      "time": "O(k · C(n+k-1,k))",
+      "space": "O(k) auxiliary plus output",
+      "code": "from __future__ import annotations\n\ndef combinations_with_replacement(n: int, k: int) -> list[list[int]]:\n    \"\"\"Enumerate nondecreasing length-k choices.\"\"\"\n    results: list[list[int]] = []\n    path: list[int] = []\n\n    def visit(start: int) -> None:\n        if len(path) == k:\n            results.append(path.copy())\n            return\n        for value in range(start, n + 1):\n            path.append(value)\n            visit(value)\n            path.pop()\n    visit(1)\n    return results\n",
+      "example": "n=2, k=2 gives [[1,1], [1,2], [2,2]].",
+      "codeCpp": "#include <functional>\n#include <vector>\n\nstd::vector<std::vector<int>> combinations_with_replacement(int n, int k) {\n    std::vector<std::vector<int>> result;\n    std::vector<int> path;\n    std::function<void(int)> visit = [&](int start) {\n        if (static_cast<int>(path.size()) == k) {\n            result.push_back(path);\n            return;\n        }\n        for (int value = start; value <= n; ++value) {\n            path.push_back(value);\n            visit(value);\n            path.pop_back();\n        }\n    };\n    visit(1);\n    return result;\n}\n",
+      "cppNotes": "n is available value count; k is sequence length. There are C(n+k-1,k) outputs for n>=1, each with k integers; k=0 costs O(1).",
+      "codeExplanation": [
+        "path stores a nondecreasing partial choice, and visit(start) limits the next value to start..n.",
+        "Passing value rather than value+1 permits repetition while forbidding reordered versions of the same multiset.",
+        "Once path has k elements it is copied into result; popping after recursion restores the exact parent prefix."
+      ],
+      "trace": {
+        "input": "n=2,k=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "path=[1]",
+            "visit(1) allows 1 again, then 2",
+            "Emit [1,1] and [1,2]"
+          ],
+          [
+            "Back at root",
+            "Pop 1; choose 2",
+            "path=[2]"
+          ],
+          [
+            "visit(2)",
+            "Only 2 is allowed; append and emit",
+            "Emit [2,2]; return three sequences"
+          ]
+        ],
+        "output": "[[1,1],[1,2],[2,2]]"
+      },
+      "walkthrough": [
+        "path=[1]; visit(1) allows 1 again, then 2; Emit [1,1] and [1,2].",
+        "Back at root; Pop 1; choose 2; path=[2].",
+        "visit(2); Only 2 is allowed; append and emit; Emit [2,2]; return three sequences."
+      ],
+      "complexityCpp": {
+        "time": "O(k C(n+k-1,k))",
+        "space": "O(k) auxiliary plus output",
+        "notes": "n is available value count; k is sequence length. There are C(n+k-1,k) outputs for n>=1, each with k integers; k=0 costs O(1)."
+      }
+    }
+  ],
+  "testNotes": "Checks lexicographic size-two subsets, a singleton and choosing all items; exhaustive comparisons with itertools cover n≤6 and every k, including zero. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is available value count and k subset size; recursion and path each have depth/size k. For k=0, one empty output costs O(1).",
+  "codeExplanation": [
+    "visit(start) keeps path strictly increasing by passing value+1 to the next call, preventing both reuse and reordered duplicates.",
+    "remaining counts missing selections. The upper loop bound n-remaining+1 eliminates branches with too few values left.",
+    "At remaining=0, result copies the completed path; pop_back restores the parent prefix before trying its next value."
+  ],
+  "trace": {
+    "input": "n=4,k=2",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "path=[]; start=1",
+        "Choose 1, then each value 2..4",
+        "Emit [1,2], [1,3], [1,4]"
+      ],
+      [
+        "Back at root; value=2",
+        "Choose 2, then values 3..4",
+        "Emit [2,3], [2,4]"
+      ],
+      [
+        "Root value=3",
+        "Choose 3, then 4; value=4 is pruned",
+        "Emit [3,4]; return 6 combinations"
+      ]
+    ],
+    "output": "[[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]"
+  },
+  "complexityCpp": {
+    "time": "O(k C(n,k))",
+    "space": "O(k) auxiliary plus O(k C(n,k)) output",
+    "notes": "n is available value count and k subset size; recursion and path each have depth/size k. For k=0, one empty output costs O(1)."
+  }
+}

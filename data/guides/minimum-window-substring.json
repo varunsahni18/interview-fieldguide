@@ -1,0 +1,181 @@
+{
+  "slug": "minimum-window-substring",
+  "pattern": "Deficit-count covering window",
+  "summary": "Track exactly how many required character occurrences are still missing.",
+  "intuition": [
+    "The target is a multiset, so AAB requires two As. A single set of characters cannot distinguish a fully covered target from one missing a repeated occurrence.",
+    "Use remaining counts and a total missing-occurrence counter. Expand until missing becomes zero, then shrink while coverage survives. Store only the best boundaries and slice the answer once."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate windows and recount",
+      "description": "Try every substring, count its characters, and compare against target multiplicities. Recounting each candidate yields cubic worst-case work.",
+      "time": "O(n³+m)",
+      "space": "O(A)"
+    },
+    {
+      "name": "Incremental covering window",
+      "description": "Decrease deficits on insertion, increment them on removal, and update missing only when a truly required occurrence enters or leaves.",
+      "time": "O(n+m) expected",
+      "space": "O(A) auxiliary plus output"
+    }
+  ],
+  "walkthrough": [
+    "For s=ADOBECODEBANC and t=ABC, the first covered window is ADOBEC, length 6. Removing A makes coverage fail.",
+    "Continue expanding and shrinking; BANC covers all requirements in length 4 and is the minimum."
+  ],
+  "correctness": "The deficit for a character is its required count minus its current window count; missing is the sum of positive deficits. Thus missing=0 is exactly the coverage condition. For every right boundary, the shrink loop records all feasible windows until removing another needed character invalidates coverage, including that endpoint’s shortest feasible window. The global minimum among these endpoint optima is the answer.",
+  "complexity": {
+    "time": "O(n+m) expected",
+    "space": "O(A) auxiliary plus O(p) returned substring",
+    "notes": "n=len(s), m=len(t), A=distinct characters appearing in s or t in this implementation, p=answer length. Dictionary operations are expected constant time. Only the final answer is sliced."
+  },
+  "pitfalls": [
+    "Update missing only when a deficit crosses the relevant zero boundary; surplus copies do not improve coverage.",
+    "An empty target needs an explicit return, otherwise a shrink loop can run past the window."
+  ],
+  "variations": [
+    {
+      "name": "Minimum window containing a subsequence",
+      "description": "Return the shortest substring of text in which target occurs as an ordered subsequence. Ties keep the earliest window; empty target returns an empty string.",
+      "intuition": "Counts lose ordering. For each target prefix, track the latest start index of an embedding ending by the current text position. Update backward so one character cannot satisfy two target positions in the same step.",
+      "time": "O(nm)",
+      "space": "O(m+p)",
+      "code": "def minimum_subsequence_window(text: str, target: str) -> str:\n    \"\"\"Find a shortest ordered-subsequence window using start-index DP.\"\"\"\n    if not target:\n        return ''\n    starts = [-1] * len(target)\n    best_start, best_length = (0, len(text) + 1)\n    for right, character in enumerate(text):\n        for index in range(len(target) - 1, -1, -1):\n            if character == target[index]:\n                if index == 0:\n                    starts[index] = right\n                elif starts[index - 1] >= 0:\n                    starts[index] = starts[index - 1]\n        if character == target[-1] and starts[-1] >= 0:\n            length = right - starts[-1] + 1\n            if length < best_length:\n                best_start, best_length = (starts[-1], length)\n    return '' if best_length > len(text) else text[best_start:best_start + best_length]\n",
+      "example": "text=abcdebdde, target=bde gives bcde; p is returned length.",
+      "codeCpp": "#include <string>\n#include <vector>\n\nstd::string minimum_subsequence_window(const std::string& text, const std::string& target) {\n    if (target.empty())\n        return \"\";\n    std::vector<int> starts(target.size(), -1);\n    int best_start = 0;\n    int best_length = static_cast<int>(text.size()) + 1;\n    for (int right = 0; right < static_cast<int>(text.size()); ++right) {\n        for (int index = static_cast<int>(target.size()) - 1; index >= 0; --index) {\n            if (text[right] == target[index]) {\n                if (index == 0)\n                    starts[index] = right;\n                else if (starts[index - 1] >= 0)\n                    starts[index] = starts[index - 1];\n            }\n        }\n        if (text[right] == target.back() && starts.back() >= 0) {\n            int length = right - starts.back() + 1;\n            if (length < best_length) {\n                best_start = starts.back();\n                best_length = length;\n            }\n        }\n    }\n    return best_length > static_cast<int>(text.size()) ? \"\" : text.substr(best_start, best_length);\n}\n",
+      "codeExplanation": [
+        "starts[j] stores the latest starting position of a subsequence matching target[0..j] in the processed text. -1 means no such embedding yet.",
+        "Process target indices backward when text[right] matches, copying starts[j-1] into starts[j]. This prevents using the same text character for multiple target positions.",
+        "Whenever the last target character is matched, its latest start gives the shortest ending window. Strict length improvement preserves the earliest window on ties."
+      ],
+      "trace": {
+        "input": "text=\"abcdebdde\", target=\"bde\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "right=1,3,4: b,d,e",
+            "Create b start 1; extend through d and e",
+            "starts=[1,1,1]; best=\"bcde\",length=4"
+          ],
+          [
+            "right=5..7: b,d,d",
+            "Refresh b to 5 and d prefix start to 5",
+            "starts=[5,5,1]"
+          ],
+          [
+            "right=8: e",
+            "Complete new start 5, length 4; tie keeps first",
+            "starts=[5,5,5]; return \"bcde\""
+          ]
+        ],
+        "output": "bcde"
+      },
+      "walkthrough": [
+        "right=1,3,4: b,d,e. Create b start 1; extend through d and e starts=[1,1,1]; best=\"bcde\",length=4",
+        "right=5..7: b,d,d. Refresh b to 5 and d prefix start to 5 starts=[5,5,1]",
+        "right=8: e. Complete new start 5, length 4; tie keeps first starts=[5,5,5]; return \"bcde\""
+      ],
+      "complexityCpp": {
+        "time": "O(nm)",
+        "space": "O(m+p)",
+        "notes": "n is text byte length, m target length, p returned substring length. Backward updates reuse an m-entry starts vector."
+      },
+      "cppNotes": "n is text byte length, m target length, p returned substring length. Backward updates reuse an m-entry starts vector."
+    },
+    {
+      "name": "Find exact anagram windows",
+      "description": "Return every start where a fixed-length substring is a permutation of nonempty target; empty target returns every boundary.",
+      "intuition": "Coverage plus fixed length forces exact multiplicities. Use the same deficit counter while removing the character that falls outside the target-length window.",
+      "time": "O(n+m) expected",
+      "space": "O(A+a)",
+      "code": "from collections import Counter\n\ndef anagram_window_starts(text: str, target: str) -> list[int]:\n    \"\"\"Find exact target-multiset windows with a fixed-size deficit scan.\"\"\"\n    if not target:\n        return list(range(len(text) + 1))\n    remaining = Counter(target)\n    missing = len(target)\n    result = []\n    for right, character in enumerate(text):\n        if remaining[character] > 0:\n            missing -= 1\n        remaining[character] -= 1\n        if right >= len(target):\n            outgoing = text[right - len(target)]\n            remaining[outgoing] += 1\n            if remaining[outgoing] > 0:\n                missing += 1\n        if missing == 0:\n            result.append(right - len(target) + 1)\n    return result\n",
+      "example": "cbaebabacd with target abc gives [0,6]; a is answer count.",
+      "codeCpp": "#include <array>\n#include <cstddef>\n#include <string>\n#include <vector>\n\nstd::vector<int> anagram_window_starts(const std::string& text, const std::string& target) {\n    std::vector<int> result;\n    if (target.empty()) {\n        for (std::size_t index = 0; index <= text.size(); ++index)\n            result.push_back(static_cast<int>(index));\n        return result;\n    }\n    std::array<int, 256> remaining{};\n    for (unsigned char character : target)\n        ++remaining[character];\n    int missing = static_cast<int>(target.size());\n    for (std::size_t right = 0; right < text.size(); ++right) {\n        auto character = static_cast<unsigned char>(text[right]);\n        if (remaining[character]-- > 0)\n            --missing;\n        if (right >= target.size()) {\n            auto outgoing = static_cast<unsigned char>(text[right - target.size()]);\n            if (++remaining[outgoing] > 0)\n                ++missing;\n        }\n        if (missing == 0)\n            result.push_back(static_cast<int>(right + 1 - target.size()));\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "remaining and missing use the original demand accounting, but the window now has fixed length target.size().",
+        "After adding text[right], remove the character that fell outside the fixed-width window. Increment missing only when that removal creates positive demand.",
+        "missing==0 at this width implies exact multiset equality, because there is no room for surplus beyond the required total. Append that start; empty target explicitly matches every boundary."
+      ],
+      "trace": {
+        "input": " text=\"cbaebabacd\", target=\"abc\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "right=0..2: c,b,a",
+            "Each fills one required occurrence",
+            "missing=0; result=[0]"
+          ],
+          [
+            "right=3..7",
+            "Fixed-width windows shift; each misses at least one required occurrence",
+            "result remains [0]"
+          ],
+          [
+            "right=8: c",
+            "Window 6..8 is bac; right=9 then loses required b",
+            "result=[0,6]; finish"
+          ]
+        ],
+        "output": "[0,6]"
+      },
+      "walkthrough": [
+        "right=0..2: c,b,a. Each fills one required occurrence missing=0; result=[0]",
+        "right=3..7. Fixed-width windows shift; each misses at least one required occurrence result remains [0]",
+        "right=8: c. Window 6..8 is bac; right=9 then loses required b result=[0,6]; finish"
+      ],
+      "complexityCpp": {
+        "time": "O(n+m+a)",
+        "space": "O(a) output; O(1) other auxiliary",
+        "notes": "n is text byte length, m target length and a output starts. Fixed 256 counters track demand; empty target emits n+1 boundaries."
+      },
+      "cppNotes": "n is text byte length, m target length and a output starts. Fixed 256 counters track demand; empty target emits n+1 boundaries."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "remaining stores target demand minus window supply; negative values mean surplus. missing counts individual still-uncovered occurrences, not distinct letters.",
+    "For each right, decrement missing only if its previous demand was positive, then decrement remaining. When missing reaches zero the window covers every required occurrence.",
+    "While valid, record any shorter window, then return the outgoing byte to remaining. A newly positive demand makes the window invalid, so expand right again. best_start/best_length identify one final substring copy."
+  ],
+  "trace": {
+    "input": "s=\"ADOBECODEBANC\", t=\"ABC\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "right=5: C",
+        "First full coverage ADOBEC; record and remove A",
+        "best_length=6,left=1,missing=1"
+      ],
+      [
+        "right=10: A",
+        "Coverage restored; remove D1,O2,surplus B3,E4; removing C5 finally invalidates",
+        "best_length=6,left=6,missing=1"
+      ],
+      [
+        "right=12: C",
+        "Remove O6,D7,E8; record BANC at 9..12, then remove required B9",
+        "best_start=9,best_length=4,left=10,missing=1; return \"BANC\""
+      ]
+    ],
+    "output": "BANC"
+  },
+  "complexityCpp": {
+    "time": "O(n+m)",
+    "space": "O(p) output; O(1) other auxiliary",
+    "notes": "n and m are byte-string lengths, p returned window length. Fixed 256 demand counters avoid hashing and only the final answer is copied."
+  },
+  "cppNotes": "n and m are byte-string lengths, p returned window length. Fixed 256 demand counters avoid hashing and only the final answer is copied."
+}

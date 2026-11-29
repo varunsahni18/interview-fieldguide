@@ -1,0 +1,181 @@
+{
+  "slug": "word-pattern",
+  "pattern": "Symbol-to-token bijection",
+  "summary": "Apply the same two-way mapping rule to pattern symbols and whole words.",
+  "intuition": [
+    "The string’s words are atomic targets. The pattern and word sequence must have the same length before any mapping can exist.",
+    "One dictionary enforces repeated-symbol consistency; the reverse dictionary prevents different pattern symbols from sharing a word. Tokenization is the only extra layer beyond character isomorphism."
+  ],
+  "approaches": [
+    {
+      "name": "Pairwise equality checks",
+      "description": "Split into words, then check every pair of positions: equal pattern symbols must correspond exactly to equal words.",
+      "time": "O(p²+S)",
+      "space": "O(S) token storage"
+    },
+    {
+      "name": "Two-way token mapping",
+      "description": "Check length, then scan pattern/word pairs once, validating both directions before assigning them.",
+      "time": "O(p+S) expected",
+      "space": "O(S+p)"
+    }
+  ],
+  "walkthrough": [
+    "For pattern abba and words dog cat cat dog, establish a→dog and b→cat.",
+    "The third and fourth pairs repeat those assignments, so return True. abba with dog cat cat fish fails at the final a."
+  ],
+  "correctness": "After processing each pair, the forward and reverse maps form a bijection reproducing all earlier pattern-to-word alignments. An inconsistent repeated symbol or reused word violates a necessary bijection condition and is correctly rejected. If the equal-length scan finishes, the accumulated bijection witnesses that the complete word sequence follows the pattern.",
+  "complexity": {
+    "time": "O(p+S) expected",
+    "space": "O(S+p)",
+    "notes": "p is pattern length and S is input string length. Splitting creates word strings totaling O(S); dictionary key hashing/comparison work is accounted for by token lengths under expected hashing."
+  },
+  "pitfalls": [
+    "Reject a pattern/word-count mismatch before zip silently truncates one side.",
+    "Different symbols cannot both map to the same word."
+  ],
+  "variations": [
+    {
+      "name": "An unbound wildcard symbol",
+      "description": "In addition to ordinary bijective pattern letters, ? matches exactly one arbitrary word without reserving that word in either mapping.",
+      "intuition": "Wildcard slots do not impose equality constraints. Skip their mapping step while enforcing the original bijection among ordinary symbols.",
+      "time": "O(p+S) expected",
+      "space": "O(S+p)",
+      "code": "def wildcard_word_pattern(pattern: str, text: str) -> bool:\n    \"\"\"Match '?' as an unbound single-word wildcard.\"\"\"\n    words = text.split()\n    if len(pattern) != len(words):\n        return False\n    forward: dict[str, str] = {}\n    backward: dict[str, str] = {}\n    for symbol, word in zip(pattern, words):\n        if symbol == '?':\n            continue\n        if symbol in forward and forward[symbol] != word:\n            return False\n        if word in backward and backward[word] != symbol:\n            return False\n        forward[symbol] = word\n        backward[word] = symbol\n    return True\n",
+      "example": "a?a with dog cat dog succeeds; ? does not force cat to be distinct from mapped words.",
+      "codeCpp": "#include <sstream>\n#include <string>\n#include <unordered_map>\n\nbool wildcard_word_pattern(const std::string& pattern, const std::string& text) {\n    std::istringstream input(text);\n    std::unordered_map<char, std::string> forward;\n    std::unordered_map<std::string, char> backward;\n    std::string word;\n    for (char symbol : pattern) {\n        if (!(input >> word))\n            return false;\n        if (symbol == '?')\n            continue;\n        if ((forward.count(symbol) && forward[symbol] != word) ||\n            (backward.count(word) && backward[word] != symbol))\n            return false;\n        forward[symbol] = word;\n        backward[word] = symbol;\n    }\n    return !(input >> word);\n}\n",
+      "codeExplanation": [
+        "Still consume exactly one text word for every pattern symbol and reject missing or extra words.",
+        "For symbol ?, continue immediately after extraction, skipping all mapping checks and writes. Its word may coincide with any mapped or wildcard word.",
+        "Ordinary symbols retain the forward/backward bijection. Thus a wildcard neither imposes a repeated-symbol constraint nor reserves a word against later bindings."
+      ],
+      "trace": {
+        "input": "pattern=\"a?a\", text=\"dog cat dog\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "a with dog",
+            "Bind forward[a]=dog and backward[dog]=a",
+            "One ordinary binding"
+          ],
+          [
+            "? with cat",
+            "Consume cat without either mapping update",
+            "cat is unreserved"
+          ],
+          [
+            "a with dog",
+            "Binding agrees; no extra words remain",
+            "return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "a with dog. Bind forward[a]=dog and backward[dog]=a One ordinary binding",
+        "? with cat. Consume cat without either mapping update cat is unreserved",
+        "a with dog. Binding agrees; no extra words remain return true"
+      ],
+      "complexityCpp": {
+        "time": "O(p+S) expected",
+        "space": "O(p+S)",
+        "notes": "p is pattern byte length, S text byte length. Wildcard consumes a word but creates no binding; stream buffer and word maps store O(S+p) bytes."
+      },
+      "cppNotes": "p is pattern byte length, S text byte length. Wildcard consumes a word but creates no binding; stream buffer and word maps store O(S+p) bytes."
+    },
+    {
+      "name": "Pattern symbols map to substrings",
+      "description": "Given a short pattern and unsegmented text, decide whether each symbol can map bijectively to a nonempty substring whose concatenation spells the text.",
+      "intuition": "Word boundaries are unknown, so backtrack over possible lengths for an unmapped symbol. Repeated symbols must match their existing substring; a used-substring set enforces inverse uniqueness.",
+      "time": "Exponential search; O((n+1)^p·n) conservative bound",
+      "space": "O(n+p) retained mapping and recursion",
+      "code": "def substring_word_pattern(pattern: str, text: str) -> bool:\n    \"\"\"Solve small unsegmented pattern instances by exact backtracking.\"\"\"\n    mapping: dict[str, str] = {}\n    used: set[str] = set()\n\n    def search(pattern_index: int, text_index: int) -> bool:\n        if pattern_index == len(pattern):\n            return text_index == len(text)\n        symbol = pattern[pattern_index]\n        if symbol in mapping:\n            word = mapping[symbol]\n            return text.startswith(word, text_index) and search(pattern_index + 1, text_index + len(word))\n        remaining_symbols = len(pattern) - pattern_index - 1\n        for end in range(text_index + 1, len(text) - remaining_symbols + 1):\n            candidate = text[text_index:end]\n            if candidate in used:\n                continue\n            mapping[symbol] = candidate\n            used.add(candidate)\n            if search(pattern_index + 1, end):\n                return True\n            used.remove(candidate)\n            del mapping[symbol]\n        return False\n    return search(0, 0)\n",
+      "example": "abab and redblueredblue succeeds with a=red,b=blue. Intended for short patterns/text.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n\nbool substring_word_pattern(const std::string& pattern, const std::string& text) {\n    std::unordered_map<char, std::string> mapping;\n    std::unordered_set<std::string> used;\n    std::function<bool(std::size_t, std::size_t)> search = [&](std::size_t pattern_index,\n                                                               std::size_t text_index) {\n        if (pattern_index == pattern.size())\n            return text_index == text.size();\n        char symbol = pattern[pattern_index];\n        auto found = mapping.find(symbol);\n        if (found != mapping.end()) {\n            const std::string word = found->second;\n            return text.compare(text_index, word.size(), word) == 0 &&\n                   search(pattern_index + 1, text_index + word.size());\n        }\n        const auto remaining_symbols = pattern.size() - pattern_index - 1;\n        if (text_index + remaining_symbols >= text.size())\n            return false;\n        for (std::size_t end = text_index + 1; end + remaining_symbols <= text.size(); ++end) {\n            std::string candidate = text.substr(text_index, end - text_index);\n            if (used.count(candidate))\n                continue;\n            mapping[symbol] = candidate;\n            used.insert(candidate);\n            if (search(pattern_index + 1, end))\n                return true;\n            used.erase(candidate);\n            mapping.erase(symbol);\n        }\n        return false;\n    };\n    return search(0, 0);\n}\n",
+      "codeExplanation": [
+        "mapping assigns each pattern byte a nonempty substring; used prevents two different symbols receiving the same substring.",
+        "search(pattern_index,text_index) must consume both sequences exactly. Existing mappings compare directly at text_index, while new mappings try every feasible nonempty ending.",
+        "remaining_symbols reserves at least one character per remaining pattern position. Failed recursive branches erase both mapping and used entries, restoring state before trying the next split."
+      ],
+      "trace": {
+        "input": "pattern=\"abab\", text=\"redblueredblue\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "search(0,0)",
+            "First candidate a=\"r\" is provisionally assigned",
+            "mapping={a:r},text_index=1"
+          ],
+          [
+            "search(1,1)",
+            "Shorter b candidates fail; b=\"edblue\" matches the repeating structure",
+            "mapping={a:r,b:edblue},text_index=7"
+          ],
+          [
+            "remaining symbols a,b",
+            "Existing r and edblue match at 7 and 8",
+            "pattern_index=4,text_index=14; return true"
+          ]
+        ],
+        "output": "true; this implementation first finds a=\"r\", b=\"edblue\". The split a=\"red\", b=\"blue\" is another valid witness."
+      },
+      "walkthrough": [
+        "search(0,0). First candidate a=\"r\" is provisionally assigned mapping={a:r},text_index=1",
+        "search(1,1). Shorter b candidates fail; b=\"edblue\" matches the repeating structure mapping={a:r,b:edblue},text_index=7",
+        "remaining symbols a,b. Existing r and edblue match at 7 and 8 pattern_index=4,text_index=14; return true"
+      ],
+      "complexityCpp": {
+        "time": "O((n+1)^p·(n+p)) conservative bound",
+        "space": "O(n+p)",
+        "notes": "p is pattern byte length and n text byte length. Short-instance exponential backtracking stores copied assigned substrings, used-set copies and O(p) recursion; fixed byte alphabet limits distinct assignments."
+      },
+      "cppNotes": "p is pattern byte length and n text byte length. Short-instance exponential backtracking stores copied assigned substrings, used-set copies and O(p) recursion; fixed byte alphabet limits distinct assignments."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "input extracts one whitespace-delimited word per pattern symbol, rejecting if the text runs out first. symbol_to_word and word_to_symbol enforce both directions of the bijection.",
+    "Before storing a pair, reject an existing symbol assigned a different word or an existing word assigned a different symbol.",
+    "After every symbol is consumed, attempt one more extraction. An extra word rejects, so both sequences must have exactly the same length."
+  ],
+  "trace": {
+    "input": "pattern=\"abba\", s=\"dog cat cat dog\"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "symbol a,word dog",
+        "Create mappings a→dog and dog→a",
+        "Two maps contain one pair"
+      ],
+      [
+        "symbol b,word cat; then b,cat",
+        "Create b↔cat; repeated pair agrees",
+        "Both mappings remain consistent"
+      ],
+      [
+        "symbol a,word dog; final extraction",
+        "Repeated pair agrees; no extra word remains",
+        "return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(p+S) expected",
+    "space": "O(p+S)",
+    "notes": "p is pattern byte length, S text byte length. Hashing/comparing tokens accounts for their character lengths; istringstream stores an O(S) copy of text. Collision-heavy hashing can be slower."
+  },
+  "cppNotes": "p is pattern byte length, S text byte length. Hashing/comparing tokens accounts for their character lengths; istringstream stores an O(S) copy of text. Collision-heavy hashing can be slower."
+}

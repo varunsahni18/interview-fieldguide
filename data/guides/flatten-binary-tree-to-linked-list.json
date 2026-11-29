@@ -1,0 +1,176 @@
+{
+  "slug": "flatten-binary-tree-to-linked-list",
+  "pattern": "Preorder threading",
+  "summary": "Move the left subtree before the original right subtree, connecting its rightmost spine back to that right subtree.",
+  "intuition": [
+    "A preorder array gives the desired order but stores every node.",
+    "The rightmost node of the left subtree is a safe splice point: its right pointer is empty and the old right subtree belongs after all left-subtree nodes."
+  ],
+  "approaches": [
+    {
+      "name": "Collect preorder nodes",
+      "description": "Store a preorder traversal, then clear left links and connect each node to the next.",
+      "time": "O(n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "In-place predecessor splicing",
+      "description": "At each node with a left child, find that child subtree’s rightmost node, attach the old right subtree there, move left to right, and clear left.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "At root 1 of [1,2,5,3,4,null,6], the left subtree’s rightmost node is 4.",
+    "Attach 5 under 4, move 2 to 1.right, then repeat at 2; final right chain is 1,2,3,4,5,6."
+  ],
+  "correctness": "Splicing preserves preorder: visit the current node, then its entire former left subtree, then its former right subtree. Repeating this local rewrite eventually clears every left link, so the resulting right chain has precisely the original preorder sequence.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "Each original right-spine edge searched for a predecessor is charged to one left-subtree splice; the total scanning work is linear. Input nodes are mutated; flatten returns None per judge API."
+  },
+  "pitfalls": [
+    "Preserve the old right subtree before overwriting node.right.",
+    "Every node.left must be None in the final structure."
+  ],
+  "variations": [
+    {
+      "name": "Copy preorder into a new chain",
+      "description": "Return a fresh right-only tree chain in preorder, preserving the input. Uses original TreeNode.",
+      "intuition": "An explicit DFS stack emits nodes in the required order while new nodes form the output chain.",
+      "time": "O(n)",
+      "space": "O(n) output plus O(h) stack",
+      "code": "def flattened_copy(root: TreeNode | None) -> TreeNode | None:\n    \"\"\"Return a fresh right-only tree chain in preorder, preserving the input. Uses original TreeNode.\"\"\"\n    sentinel = tail = TreeNode()\n    pending = [root] if root else []\n    while pending:\n        node = pending.pop()\n        tail.right = TreeNode(node.val)\n        tail = tail.right\n        if node.right:\n            pending.append(node.right)\n        if node.left:\n            pending.append(node.left)\n    return sentinel.right\n",
+      "example": "[1,2,3] produces a separate 1→2→3 right chain.",
+      "codeCpp": "#include <vector>\n\nTreeNode* flattened_copy(TreeNode* root) {\n    TreeNode sentinel;\n    auto tail = &sentinel;\n    std::vector<TreeNode*> pending;\n    if (root)\n        pending.push_back(root);\n    while (!pending.empty()) {\n        auto node = pending.back();\n        pending.pop_back();\n        tail->right = new TreeNode(node->val);\n        tail = tail->right;\n        if (node->right)\n            pending.push_back(node->right);\n        if (node->left)\n            pending.push_back(node->left);\n    }\n    return sentinel.right;\n}\n",
+      "cppNotes": "n is node count,h height. Allocate n caller-owned output nodes and keep O(h) pending source pointers; the original tree remains intact.",
+      "codeExplanation": [
+        "sentinel/tail construct a fresh right-only chain. pending holds source nodes in preorder, pushing right before left so left is popped first.",
+        "For each visited source node, allocate a new TreeNode with its value and append it through tail->right. Default null left/right pointers keep every copied node’s left branch empty.",
+        "Return sentinel.right as caller-owned output. Only source values are read, so the original branching structure is preserved and can be used independently."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop source1",
+            "Allocate copy1 as sentinel.right; pending=[3,2]"
+          ],
+          [
+            "pop source2",
+            "Append copy2 through copy1.right"
+          ],
+          [
+            "pop source3",
+            "Append copy3; pending empty; copy3.right remains null"
+          ]
+        ],
+        "output": "Return new chain [1,2,3]; original remains tree [1,2,3]."
+      },
+      "walkthrough": [
+        "pop source1: Allocate copy1 as sentinel.right; pending=[3,2]",
+        "pop source2: Append copy2 through copy1.right",
+        "pop source3: Append copy3; pending empty; copy3.right remains null",
+        "Return new chain [1,2,3]; original remains tree [1,2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output plus O(h) stack",
+        "notes": "n is node count,h height. Allocate n caller-owned output nodes and keep O(h) pending source pointers; the original tree remains intact."
+      }
+    },
+    {
+      "name": "Flatten in inorder",
+      "description": "Relink existing tree nodes into an inorder right-only chain and return its new head. Uses original TreeNode.",
+      "intuition": "Save each popped node’s original right child before appending it; the stack preserves pending ancestors.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def flatten_inorder(root: TreeNode | None) -> TreeNode | None:\n    \"\"\"Relink existing tree nodes into an inorder right-only chain and return its new head. Uses original TreeNode.\"\"\"\n    sentinel = tail = TreeNode()\n    stack = []\n    current = root\n    while current or stack:\n        while current:\n            stack.append(current)\n            current = current.left\n        node = stack.pop()\n        following = node.right\n        node.left = None\n        tail.right = node\n        tail = node\n        current = following\n    tail.right = None\n    return sentinel.right\n",
+      "example": "[2,1,3] becomes 1→2→3.",
+      "codeCpp": "#include <vector>\n\nTreeNode* flatten_inorder(TreeNode* root) {\n    TreeNode sentinel;\n    auto tail = &sentinel;\n    std::vector<TreeNode*> stack;\n    auto current = root;\n    while (current || !stack.empty()) {\n        while (current) {\n            stack.push_back(current);\n            current = current->left;\n        }\n        auto node = stack.back();\n        stack.pop_back();\n        auto following = node->right;\n        node->left = nullptr;\n        tail->right = node;\n        tail = node;\n        current = following;\n    }\n    tail->right = nullptr;\n    return sentinel.right;\n}\n",
+      "cppNotes": "n is node count,h height. Inorder stack uses O(h), links are changed in place, and the returned head may differ from the original root.",
+      "codeExplanation": [
+        "stack/current implement iterative inorder. Descend left before popping the next node so flattening follows left-root-right rather than preorder.",
+        "Before assigning new chain links, save following=node->right, the original right subtree that still needs traversal. Clear node->left and append node after tail.",
+        "Set tail->right=null after traversal to remove any stale suffix link. Return sentinel.right, which can be a different node from the input root because the leftmost node becomes the chain head."
+      ],
+      "trace": {
+        "input": "tree=[2,1,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "descend from2",
+            "stack=[2,1], current=null"
+          ],
+          [
+            "pop1",
+            "following=null; sentinel.right=1, tail=1"
+          ],
+          [
+            "pop2",
+            "following=3; set1.right=2, clear2.left; current=3"
+          ],
+          [
+            "pop3",
+            "Set2.right=3, then terminate3.right=null"
+          ]
+        ],
+        "output": "Return original nodes as chain [1,2,3], headed by former left child1."
+      },
+      "walkthrough": [
+        "descend from2: stack=[2,1], current=null",
+        "pop1: following=null; sentinel.right=1, tail=1",
+        "pop2: following=3; set1.right=2, clear2.left; current=3",
+        "pop3: Set2.right=3, then terminate3.right=null",
+        "Return original nodes as chain [1,2,3], headed by former left child1."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count,h height. Inorder stack uses O(h), links are changed in place, and the returned head may differ from the original root."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Walk current along the evolving right chain. If current has a left subtree, find predecessor at the end of that subtree’s right spine.",
+    "Attach current’s old right subtree to predecessor->right, then move the left subtree to current->right and clear current->left. This splices the entire left preorder segment before the old right segment.",
+    "Continue along right until null. Existing nodes are reused; no recursion or explicit stack is needed, and predecessor scans can be charged across original subtree edges for total linear work."
+  ],
+  "trace": {
+    "input": "tree=[1,2,5,3,4,null,6]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "current1",
+        "predecessor=4; attach4.right=5; move subtree2 to1.right; clear1.left"
+      ],
+      [
+        "current2",
+        "predecessor=3; attach3.right=4; move3 to2.right; clear2.left"
+      ],
+      [
+        "current3,4,5,6",
+        "No left subtrees remain; advance through the chain"
+      ]
+    ],
+    "output": "Final right chain is [1,2,3,4,5,6], with every left pointer null."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is node count. Original right-spine edges examined during predecessor searches can be charged across disjoint splice work, so total time is linear. All links are changed in place with constant pointers."
+  },
+  "cppNotes": "n is node count. Original right-spine edges examined during predecessor searches can be charged across disjoint splice work, so total time is linear. All links are changed in place with constant pointers."
+}

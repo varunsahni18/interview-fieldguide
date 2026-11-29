@@ -1,0 +1,181 @@
+{
+  "slug": "summary-ranges",
+  "pattern": "Consecutive segment boundaries",
+  "summary": "Sorted unique values can be summarized by detecting where adjacent differences stop being one.",
+  "intuition": [
+    "A minimal covering range must contain only consecutive input values; including a gap would falsely claim missing integers.",
+    "Start at one value and extend while the next value equals the current value plus one. Emit a single number for a singleton run or start→end for a longer run, then continue after its boundary."
+  ],
+  "approaches": [
+    {
+      "name": "Extend candidate ranges repeatedly",
+      "description": "Try every possible endpoint for each start and rescan to verify consecutiveness. This needlessly rechecks values inside candidate ranges.",
+      "time": "O(n²) or worse with full rescans",
+      "space": "O(1) auxiliary plus output"
+    },
+    {
+      "name": "One scan over runs",
+      "description": "Advance one cursor through each maximal consecutive segment and format its two endpoints. The direct scan is already optimal in the number of input values read.",
+      "time": "O(n)",
+      "space": "O(n) output"
+    }
+  ],
+  "walkthrough": [
+    "For [0,1,2,4,5,7], the first run is 0,1,2, so emit \"0->2\".",
+    "The next run 4,5 emits \"4->5\" and the singleton 7 emits \"7\"."
+  ],
+  "correctness": "Each emitted range covers exactly one maximal consecutive input run, so it includes no absent values and every input value is covered once. Two adjacent emitted ranges are separated by a missing integer; merging them would include a value absent from the input. Therefore no valid exact summary can use fewer ranges.",
+  "complexity": {
+    "time": "O(n+B)",
+    "space": "O(B) output; O(1) auxiliary",
+    "notes": "n is input length and B is total output-character length. With fixed-width input integers, formatting is bounded per number and the conventional bound is O(n). Input is sorted and has no duplicates."
+  },
+  "pitfalls": [
+    "A singleton must be formatted as one value rather than x->x.",
+    "The original preconditions are sorted uniqueness; unsorted or duplicate inputs need normalization."
+  ],
+  "variations": [
+    {
+      "name": "Missing ranges inside inclusive bounds",
+      "description": "Given sorted unique values, return inclusive missing (start,end) intervals within lower..upper. Ignore values outside those bounds; lower>upper returns [].",
+      "intuition": "Track the next not-yet-accounted-for integer. Every in-bound value above it exposes one missing interval; after the scan, emit any remaining suffix.",
+      "time": "O(n)",
+      "space": "O(k) output",
+      "code": "def missing_ranges(nums: list[int], lower: int, upper: int) -> list[tuple[int, int]]:\n    \"\"\"Return gaps between sorted unique values inside inclusive bounds.\"\"\"\n    if lower > upper:\n        return []\n    next_missing = lower\n    gaps = []\n    for value in nums:\n        if value < lower:\n            continue\n        if value > upper:\n            break\n        if value > next_missing:\n            gaps.append((next_missing, value - 1))\n        next_missing = value + 1\n    if next_missing <= upper:\n        gaps.append((next_missing, upper))\n    return gaps\n",
+      "example": "[0,1,3], bounds 0..5 yields [(2,2),(4,5)].",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nstd::vector<std::pair<long long, long long>> missing_ranges(const std::vector<int>& nums, int lower,\n                                                            int upper) {\n    if (lower > upper)\n        return {};\n    long long next_missing = lower;\n    std::vector<std::pair<long long, long long>> gaps;\n    for (int value : nums) {\n        if (value < lower)\n            continue;\n        if (value > upper)\n            break;\n        if (value > next_missing)\n            gaps.emplace_back(next_missing, static_cast<long long>(value) - 1);\n        next_missing = static_cast<long long>(value) + 1;\n    }\n    if (next_missing <= upper)\n        gaps.emplace_back(next_missing, upper);\n    return gaps;\n}\n",
+      "codeExplanation": [
+        "next_missing is the first not-yet-accounted-for integer within the bounds; initialize it to lower and return empty for reversed bounds.",
+        "Skip values below lower and stop above upper. Any value>next_missing exposes the inclusive gap [next_missing,value-1].",
+        "Advance next_missing to value+1 after consuming a present value, widening first. After input ends, append the trailing gap if next_missing<=upper."
+      ],
+      "trace": {
+        "input": "nums=[0,1,3], lower=0,upper=5",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "values 0,1",
+            "Both equal next_missing; no gaps",
+            "next_missing=2,gaps=[]"
+          ],
+          [
+            "value=3",
+            "3>2 exposes gap (2,2)",
+            "gaps=[(2,2)],next_missing=4"
+          ],
+          [
+            "end of input",
+            "4<=upper: append trailing gap",
+            "gaps=[(2,2),(4,5)]"
+          ]
+        ],
+        "output": "[(2,2),(4,5)]"
+      },
+      "walkthrough": [
+        "values 0,1. Both equal next_missing; no gaps next_missing=2,gaps=[]",
+        "value=3. 3>2 exposes gap (2,2) gaps=[(2,2)],next_missing=4",
+        "end of input. 4<=upper: append trailing gap gaps=[(2,2),(4,5)]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(k) output; O(1) other auxiliary",
+        "notes": "n is sorted input length, k missing intervals. Inputs and bounds are ints; long long next_missing can represent INT_MAX+1."
+      },
+      "cppNotes": "n is sorted input length, k missing intervals. Inputs and bounds are ints; long long next_missing can represent INT_MAX+1."
+    },
+    {
+      "name": "Summary of arbitrary input",
+      "description": "Accept unsorted integers with duplicates and return the same exact-range summary after normalization. Uses the original Solution class.",
+      "intuition": "The scan requires sorted uniqueness. A set removes repeated values and sorting restores the order, after which the original proof applies.",
+      "time": "O(n log n+B) worst-case bound",
+      "space": "O(n+B)",
+      "code": "def summary_unsorted(nums: list[int]) -> list[str]:\n    \"\"\"Normalize arbitrary integer input before consecutive-range summary.\"\"\"\n    return Solution().summaryRanges(sorted(set(nums)))\n",
+      "example": "[3,1,2,2,8] gives [\"1->3\",\"8\"].",
+      "codeCpp": "#include <algorithm>\n#include <string>\n#include <vector>\n\nstd::vector<std::string> summary_unsorted(std::vector<int> nums) {\n    std::sort(nums.begin(), nums.end());\n    nums.erase(std::unique(nums.begin(), nums.end()), nums.end());\n    return Solution().summaryRanges(nums);\n}\n",
+      "codeExplanation": [
+        "summary_unsorted deliberately takes nums by value so sorting and duplicate removal do not modify caller data.",
+        "Sort first, then erase the suffix returned by std::unique. The remaining vector now satisfies the original sorted-unique precondition.",
+        "Pass that normalized vector to Solution.summaryRanges, reusing its safe run scan and formatting instead of duplicating it."
+      ],
+      "trace": {
+        "input": "nums=[3,1,2,2,8]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "sort copied input",
+            "Order all values",
+            "nums=[1,2,2,3,8]"
+          ],
+          [
+            "unique then erase",
+            "Remove repeated 2",
+            "nums=[1,2,3,8]"
+          ],
+          [
+            "original range scan",
+            "One run 1..3 followed by singleton 8",
+            "return [\"1->3\",\"8\"]"
+          ]
+        ],
+        "output": "[\"1->3\",\"8\"]"
+      },
+      "walkthrough": [
+        "sort copied input. Order all values nums=[1,2,2,3,8]",
+        "unique then erase. Remove repeated 2 nums=[1,2,3,8]",
+        "original range scan. One run 1..3 followed by singleton 8 return [\"1->3\",\"8\"]"
+      ],
+      "complexityCpp": {
+        "time": "O(n log(n+1)+B)",
+        "space": "O(n+B)",
+        "notes": "n is input length, B output characters. By-value normalization keeps an O(n) input copy, sorts/uniques it, then reuses Solution; sorting stack is O(log n)."
+      },
+      "cppNotes": "n is input length, B output characters. By-value normalization keeps an O(n) input copy, sorts/uniques it, then reuses Solution; sorting stack is O(log n)."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "index identifies the beginning of each sorted unique run and start preserves its first value.",
+    "Advance index while the next value equals current+1, widening before addition so INT_MAX cannot overflow.",
+    "end is the final run value. Append a singleton string when start==end, otherwise start->end, then advance to the next unprocessed value."
+  ],
+  "trace": {
+    "input": "nums=[0,1,2,4,5,7]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "index=0,start=0",
+        "Extend through 1,2; stop before 4",
+        "ranges=[\"0->2\"],index=3"
+      ],
+      [
+        "start=4",
+        "Extend through 5; stop before 7",
+        "ranges=[\"0->2\",\"4->5\"],index=5"
+      ],
+      [
+        "start=7",
+        "No successor; format singleton",
+        "ranges=[\"0->2\",\"4->5\",\"7\"]; finish"
+      ]
+    ],
+    "output": "[\"0->2\",\"4->5\",\"7\"]"
+  },
+  "complexityCpp": {
+    "time": "O(n+B)",
+    "space": "O(B) output; O(1) other auxiliary",
+    "notes": "n is input length, B output characters. With fixed-width int formatting B=O(n); consecutive comparison widens before adding one."
+  },
+  "cppNotes": "n is input length, B output characters. With fixed-width int formatting B=O(n); consecutive comparison widens before adding one."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "interleaving-string",
+  "pattern": "Two-source prefix DP",
+  "summary": "A state records how many characters were consumed from each source; their sum fixes the target position.",
+  "intuition": [
+    "At target position i+j-1, the last character came either from s1[i-1] or s2[j-1], preserving each source’s order.",
+    "Memoizing those two prefix lengths removes exponential revisiting. Rolling one dimension retains the above and left predecessor states."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive source choices",
+      "description": "At each target character, branch to each source whose next character matches. Repeated letters cause the same pair of source positions to recur exponentially.",
+      "time": "O(2^(m+n)) upper bound",
+      "space": "O(m+n) recursion"
+    },
+    {
+      "name": "One-row prefix feasibility",
+      "description": "Reject unequal total lengths. Use the shorter source as columns, initialize its prefix matches, and update each cell from its prior-row value and current-row left value.",
+      "time": "O(mn+m+n)",
+      "space": "O(min(m,n))"
+    }
+  ],
+  "walkthrough": [
+    "For s1=\"ab\", s2=\"cd\", target=\"acbd\", taking a marks state (1,0), then c marks (1,1).",
+    "Taking b and then d reaches (2,2). The source orders ab and cd remain intact."
+  ],
+  "correctness": "The DP state is true exactly when the first i+j target characters interleave the two consumed prefixes. Its last character must come from one matching source endpoint with a valid preceding state; either transition constructs a valid interleaving. The recurrence is therefore necessary and sufficient, and length equality makes the final state consume all characters.",
+  "complexity": {
+    "time": "O(mn+m+n)",
+    "space": "O(min(m,n))",
+    "notes": "m,n are source lengths. Empty prefixes are included, so linear initialization handles an empty source. Python strings are not sliced in the loops. The target position is i+j-1, not an independent third DP dimension."
+  },
+  "pitfalls": [
+    "Check combined length before indexing the target.",
+    "A target character matching both sources may require exploring both states; greedy source preference fails."
+  ],
+  "variations": [
+    {
+      "name": "Count source-choice interleavings",
+      "description": "Count the ways to produce the target by choosing source positions; equal characters from different sources create distinct choices.",
+      "intuition": "Replace Boolean OR with addition of matching predecessor counts.",
+      "time": "O(mn+m+n) arithmetic operations",
+      "space": "O(n) integer slots, with potentially exponential count magnitude",
+      "code": "from __future__ import annotations\n\ndef count_interleavings(first: str, second: str, target: str) -> int:\n    \"\"\"Count valid source-choice paths through the prefix grid.\"\"\"\n    if len(first) + len(second) != len(target):\n        return 0\n    ways = [0] * (len(second) + 1)\n    ways[0] = 1\n    for i in range(len(first) + 1):\n        for j in range(len(second) + 1):\n            if i == j == 0:\n                continue\n            character = target[i + j - 1]\n            above = ways[j] if i and first[i - 1] == character else 0\n            left = ways[j - 1] if j and second[j - 1] == character else 0\n            ways[j] = above + left\n    return ways[-1]\n",
+      "example": "\"a\", \"a\", target \"aa\" has two source-choice paths.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nstd::uint64_t count_interleavings(const std::string& first, const std::string& second,\n                                  const std::string& target) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n\n    const std::string& outer = first.size() >= second.size() ? first : second;\n    const std::string& inner = first.size() >= second.size() ? second : first;\n    if (outer.size() + inner.size() != target.size()) {\n        return 0;\n    }\n    std::vector<std::uint64_t> ways(inner.size() + 1, 0);\n    ways[0] = 1;\n    for (std::size_t i = 0; i <= outer.size(); ++i) {\n        for (std::size_t j = 0; j <= inner.size(); ++j) {\n            if (i == 0 && j == 0) {\n                continue;\n            }\n            const char character = target[i + j - 1];\n            const auto above = i > 0 && (character == outer[i - 1]) ? ways[j] : 0;\n            const auto left = j > 0 && (character == inner[j - 1]) ? ways[j - 1] : 0;\n            ways[j] = add(above, left);\n        }\n    }\n    return ways.back();\n}\n",
+      "codeExplanation": [
+        "ways is the count version of the same source-prefix grid, with the shorter source as inner.",
+        "Matching outer and inner characters contribute independent above and left counts, so equal characters from different source positions remain distinct choices.",
+        "add checks uint64_t capacity before combining counts. ways[0]=1 seeds one empty-choice path, and a target-length mismatch returns zero."
+      ],
+      "trace": {
+        "input": "first=\"aa\",second=\"a\",target=\"aaa\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "i0",
+            "Only inner choices: ways[0]=1,ways[1]=1",
+            "ways=[1,1]"
+          ],
+          [
+            "i1",
+            "j0 takes outer a; j1 adds above1+left1",
+            "ways=[1,2]"
+          ],
+          [
+            "i2",
+            "j0 remains1; j1 adds above2+left1",
+            "ways=[1,3]; return3"
+          ]
+        ],
+        "output": "3"
+      },
+      "walkthrough": [
+        "i0; Only inner choices: ways[0]=1,ways[1]=1; ways=[1,1].",
+        "i1; j0 takes outer a; j1 adds above1+left1; ways=[1,2].",
+        "i2; j0 remains1; j1 adds above2+left1; ways=[1,3]; return3."
+      ],
+      "complexityCpp": {
+        "time": "O(mn+m+n)",
+        "space": "O(min(m,n)+1)",
+        "notes": "m,n are source lengths. Counts of source-choice paths use checked uint64_t, including intermediate prefixes; source swapping keeps the shorter rolling dimension."
+      },
+      "cppNotes": "m,n are source lengths. Counts of source-choice paths use checked uint64_t, including intermediate prefixes; source swapping keeps the shorter rolling dimension."
+    },
+    {
+      "name": "Wildcard target characters",
+      "description": "A ? in the target matches any one source character; other characters must match exactly.",
+      "intuition": "Use the same prefix recurrence with a local match predicate that accepts either equality or ?.",
+      "time": "O(mn+m+n)",
+      "space": "O(n)",
+      "code": "from __future__ import annotations\n\ndef wildcard_interleaving(first: str, second: str, target: str) -> bool:\n    \"\"\"Permit single-character wildcards only in the target.\"\"\"\n    if len(first) + len(second) != len(target):\n        return False\n    possible = [False] * (len(second) + 1)\n    possible[0] = True\n    for i in range(len(first) + 1):\n        for j in range(len(second) + 1):\n            if i == j == 0:\n                continue\n            character = target[i + j - 1]\n            possible[j] = bool(i and possible[j] and (character in ('?', first[i - 1])) or (j and possible[j - 1] and (character in ('?', second[j - 1]))))\n    return possible[-1]\n",
+      "example": "\"ab\", \"cd\", target \"a?bd\" is possible.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n#include <vector>\n\nbool wildcard_interleaving(const std::string& first, const std::string& second,\n                           const std::string& target) {\n\n    const std::string& outer = first.size() >= second.size() ? first : second;\n    const std::string& inner = first.size() >= second.size() ? second : first;\n    if (outer.size() + inner.size() != target.size()) {\n        return 0;\n    }\n    std::vector<unsigned char> possible(inner.size() + 1, 0);\n    possible[0] = 1;\n    for (std::size_t i = 0; i <= outer.size(); ++i) {\n        for (std::size_t j = 0; j <= inner.size(); ++j) {\n            if (i == 0 && j == 0) {\n                continue;\n            }\n            const char character = target[i + j - 1];\n            const auto above =\n                i > 0 && (character == outer[i - 1] || character == '?') ? possible[j] : 0;\n            const auto left =\n                j > 0 && (character == inner[j - 1] || character == '?') ? possible[j - 1] : 0;\n            possible[j] = above || left;\n        }\n    }\n    return possible.back();\n}\n",
+      "codeExplanation": [
+        "The source-prefix reachability recurrence stays unchanged; only target matching expands to allow character==question-mark.",
+        "possible[j] reads the old above state and possible[j-1] the updated left state, permitting either matching source to supply that target position.",
+        "Length is still exact because each wildcard consumes one source character; swapping source roles keeps rolling space at the shorter length."
+      ],
+      "trace": {
+        "input": "first=\"ab\",second=\"cd\",target=\"a?bd\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "i0",
+            "Target first a cannot come from c",
+            "possible=[true,false,false]"
+          ],
+          [
+            "i1 (a)",
+            "j0 takes a; j1 wildcard takes c; j2 target b rejects d",
+            "possible=[true,true,false]"
+          ],
+          [
+            "i2 (b)",
+            "j0 wildcard takes b; j1 takes b above; j2 takes d left",
+            "possible=[true,true,true]; return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "i0; Target first a cannot come from c; possible=[true,false,false].",
+        "i1 (a); j0 takes a; j1 wildcard takes c; j2 target b rejects d; possible=[true,true,false].",
+        "i2 (b); j0 wildcard takes b; j1 takes b above; j2 takes d left; possible=[true,true,true]; return true."
+      ],
+      "complexityCpp": {
+        "time": "O(mn+m+n)",
+        "space": "O(min(m,n)+1)",
+        "notes": "m,n are source lengths. Target wildcard consumes exactly one character; boolean states use unsigned char."
+      },
+      "cppNotes": "m,n are source lengths. Target wildcard consumes exactly one character; boolean states use unsigned char."
+    }
+  ],
+  "testNotes": "Checks ambiguous matching, a failing arrangement, empty sources and one-source-only input; seeded strings are compared with memoized source-choice search. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "outer is the longer source and inner the shorter, so possible uses min(m,n)+1 entries without source copies.",
+    "A length mismatch returns false. For each prefix pair, target[i+j-1] must match either outer[i-1] from old possible[j] or inner[j-1] from updated possible[j-1].",
+    "Increasing j preserves the old above state until read and makes the left state current; the boolean OR merges both legal source choices."
+  ],
+  "trace": {
+    "input": "first=\"ab\",second=\"cd\",target=\"acbd\"",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "i0",
+        "Only second-source prefixes are possible; target starts a",
+        "possible=[true,false,false]"
+      ],
+      [
+        "i1 (outer a)",
+        "Match a from above, then c from left; d mismatches next b",
+        "possible=[true,true,false]"
+      ],
+      [
+        "i2 (outer b)",
+        "j0 fails; j1 takes b; j2 takes d",
+        "possible=[false,true,true]; return true"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(mn+m+n)",
+    "space": "O(min(m,n)+1)",
+    "notes": "m,n are source lengths. Sources are borrowed and role swapping uses references; target-length mismatch is constant-time."
+  },
+  "cppNotes": "m,n are source lengths. Sources are borrowed and role swapping uses references; target-length mismatch is constant-time."
+}

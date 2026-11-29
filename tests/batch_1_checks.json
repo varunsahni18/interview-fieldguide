@@ -1,0 +1,352 @@
+{
+  "merge-sorted-array": {
+    "original": "a=[1,2,3,0,0,0]; Solution().merge(a,3,[2,5,6],3); assert a==[1,2,2,3,5,6]\na=[0]; Solution().merge(a,0,[1],1); assert a==[1]\na=[-2,0]; Solution().merge(a,2,[],0); assert a==[-2,0]\n",
+    "variations": [
+      "assert merged_copy([1,3],[2,3])==[1,2,3,3]\nassert merged_copy([],[])==[]\n",
+      "assert merge_streams([[1,4],[],[1,3]])==[1,1,3,4]\nassert merge_streams([])==[]\n"
+    ]
+  },
+  "remove-element": {
+    "original": "a=[3,2,2,3]; k=Solution().removeElement(a,3); assert k==2 and a[:k]==[2,2]\na=[]; assert Solution().removeElement(a,0)==0\na=[1,1]; assert Solution().removeElement(a,1)==0\n",
+    "variations": [
+      "a=[3,2,2,3]; k=remove_unordered(a,3); assert k==2 and sorted(a[:k])==[2,2]\n",
+      "a=[-1,2,0,3]; k=retain_if(a,lambda x:x>0); assert k==2 and a[:k]==[2,3]\n"
+    ]
+  },
+  "remove-duplicates-from-sorted-array": {
+    "original": "a=[1,1,2]; k=Solution().removeDuplicates(a); assert k==2 and a[:k]==[1,2]\na=[]; assert Solution().removeDuplicates(a)==0\na=[-2,-2,-2]; k=Solution().removeDuplicates(a); assert k==1 and a[:k]==[-2]\n",
+    "variations": [
+      "assert run_lengths([1,1,2])==[(1,2),(2,1)]\nassert run_lengths([])==[]\n",
+      "a=[2,1,2,3,1]; k=unique_unsorted(a); assert k==3 and a[:k]==[2,1,3]\n"
+    ]
+  },
+  "remove-duplicates-from-sorted-array-ii": {
+    "original": "a=[1,1,1,2,2,3]; k=Solution().removeDuplicates(a); assert k==5 and a[:k]==[1,1,2,2,3]\na=[]; assert Solution().removeDuplicates(a)==0\na=[0,0,0,0]; k=Solution().removeDuplicates(a); assert k==2 and a[:k]==[0,0]\n",
+    "variations": [
+      "a=[1,1,1,2]; k=retain_at_most(a,1); assert k==2 and a[:k]==[1,2]\nassert retain_at_most([1],0)==0\n",
+      "a=[1,1,2,3,3,4]; k=retain_singletons(a); assert k==2 and a[:k]==[2,4]\n"
+    ]
+  },
+  "majority-element": {
+    "original": "assert Solution().majorityElement([3,2,3])==3\nassert Solution().majorityElement([2,2,1,1,1,2,2])==2\nassert Solution().majorityElement([-1])==-1\n",
+    "variations": [
+      "assert verified_majority([1,2,3]) is None\nassert verified_majority([1,1,2])==1\nassert verified_majority([]) is None\n",
+      "assert sorted(majority_thirds([1,1,1,2,2,2,3]))==[1,2]\nassert majority_thirds([])==[]\n"
+    ]
+  },
+  "rotate-array": {
+    "original": "a=[1,2,3,4,5,6,7]; Solution().rotate(a,3); assert a==[5,6,7,1,2,3,4]\na=[1,2]; Solution().rotate(a,4); assert a==[1,2]\na=[]; Solution().rotate(a,7); assert a==[]\n",
+    "variations": [
+      "a=[1,2,3,4]; rotate_signed(a,-1); assert a==[2,3,4,1]\n",
+      "v=RotatedView([1,2,3]); v.rotate(1); assert [v.get(i) for i in range(3)]==[3,1,2]\nv.rotate(-1); assert v.get(0)==1\n"
+    ]
+  },
+  "best-time-to-buy-and-sell-stock": {
+    "original": "assert Solution().maxProfit([7,1,5,3,6,4])==5\nassert Solution().maxProfit([7,6,4,3,1])==0\nassert Solution().maxProfit([1])==0\n",
+    "variations": [
+      "assert best_trade([7,1,5,3,6,4])==(5,1,4)\nassert best_trade([3,2])==(0,None,None)\n",
+      "assert profit_two_trades([3,3,5,0,0,3,1,4])==6\nassert profit_two_trades([])==0\n"
+    ]
+  },
+  "best-time-to-buy-and-sell-stock-ii": {
+    "original": "assert Solution().maxProfit([7,1,5,3,6,4])==7\nassert Solution().maxProfit([1,2,3,4,5])==4\nassert Solution().maxProfit([7,6,4,3,1])==0\n",
+    "variations": [
+      "assert profit_with_fee([1,3,2,8,4,9],2)==8\nassert profit_with_fee([],2)==0\n",
+      "assert profit_with_cooldown([1,2,3,0,2])==3\nassert profit_with_cooldown([])==0\n"
+    ]
+  },
+  "jump-game": {
+    "original": "assert Solution().canJump([2,3,1,1,4]) is True\nassert Solution().canJump([3,2,1,0,4]) is False\nassert Solution().canJump([0]) is True\n",
+    "variations": [
+      "assert shortest_jump_path([2,3,1,1,4])==[0,1,4]\nassert shortest_jump_path([0,1])==[]\nassert shortest_jump_path([0])==[0]\n",
+      "assert can_reach_zero([4,2,3,0,3,1,2],5)\nassert not can_reach_zero([3,0,2,1,2],2)\n"
+    ]
+  },
+  "jump-game-ii": {
+    "original": "assert Solution().jump([2,3,1,1,4])==2\nassert Solution().jump([0])==0\nassert Solution().jump([1,1,1,1])==3\nassert Solution().jump([0,1])==-1\n",
+    "variations": [
+      "assert minimum_landing_cost([2,1,1],[0,100,1])==1\nassert minimum_landing_cost([0,1],[0,1]) is None\n",
+      "assert count_shortest_jump_paths([2,2,1,0])==(2,2)\nassert count_shortest_jump_paths([0,1])==(-1,0)\n"
+    ]
+  },
+  "h-index": {
+    "original": "assert Solution().hIndex([3,0,6,1,5])==3\nassert Solution().hIndex([0,0])==0\nassert Solution().hIndex([100])==1\n",
+    "variations": [
+      "assert sorted_h_index([0,1,3,5,6])==3\nassert sorted_h_index([])==0\n",
+      "assert g_index([25,1,1,1,1])==5\nassert g_index([0,0])==0\n"
+    ]
+  },
+  "insert-delete-getrandom-o1": {
+    "original": "s=RandomizedSet(); assert s.insert(1); assert not s.insert(1); assert s.getRandom()==1\nassert not s.remove(2); assert s.insert(2); assert s.remove(1); assert s.getRandom()==2\nassert s.remove(2); assert s.insert(3); assert s.getRandom()==3\n",
+    "variations": [
+      "s=RandomizedCollection(); assert s.insert(1); assert not s.insert(1); assert s.insert(2); assert s.remove(1); assert sorted(s._values)==[1,2]; assert s.remove(1); assert s.getRandom()==2\ns=RandomizedCollection(); s.insert(1); s.insert(1); assert s.remove(1); assert s.getRandom()==1\n",
+      "s=RandomPopSet(); s.insert(4); s.insert(9); assert {s.pop_random(),s.pop_random()}=={4,9}\nassert not s.remove(4)\n"
+    ]
+  },
+  "product-of-array-except-self": {
+    "original": "assert Solution().productExceptSelf([1,2,3,4])==[24,12,8,6]\nassert Solution().productExceptSelf([-1,1,0,-3,3])==[0,0,9,0,0]\nassert Solution().productExceptSelf([0,0])==[0,0]\n",
+    "variations": [
+      "assert exclusion_products_mod([2,3,4],6)==[0,2,0]\nassert exclusion_products_mod([0,2],1)==[0,0]\n",
+      "assert products_outside_radius([1,2,3,4],1)==[12,4,1,2]\nassert products_outside_radius([2,3],10)==[1,1]\n"
+    ]
+  },
+  "gas-station": {
+    "original": "assert Solution().canCompleteCircuit([1,2,3,4,5],[3,4,5,1,2])==3\nassert Solution().canCompleteCircuit([2,3,4],[3,4,3])==-1\nassert Solution().canCompleteCircuit([1],[1])==0\n",
+    "variations": [
+      "assert initial_fuel_needed([1,2],[2,1],0)==1\nassert initial_fuel_needed([1,2],[2,1],1)==0\n",
+      "assert all_circuit_starts([2,2],[1,1])==[0,1]\nassert all_circuit_starts([1,2,3,4,5],[3,4,5,1,2])==[3]\nassert all_circuit_starts([0],[1])==[]\n"
+    ]
+  },
+  "candy": {
+    "original": "assert Solution().candy([1,0,2])==5\nassert Solution().candy([1,2,2])==4\nassert Solution().candy([1,2,3,2,1])==9\nassert Solution().candy([1,3,2,1,0])==11\n",
+    "variations": [
+      "assert candy_distribution([1,0,2])==[2,1,2]\nassert sum(candy_distribution([1,3,2,1,0]))==11\n",
+      "assert circular_candy([1,2,3])==6\nassert circular_candy([1,2,2])==5\nassert circular_candy([7])==1\n"
+    ]
+  },
+  "trapping-rain-water": {
+    "original": "assert Solution().trap([0,1,0,2,1,0,1,3,2,1,2,1])==6\nassert Solution().trap([4,2,0,3,2,5])==9\nassert Solution().trap([1,2,3])==0\nassert Solution().trap([])==0\n",
+    "variations": [
+      "assert trap_with_widths([3,0,3],[1,2,1])==6\nassert trap_with_widths([],[])==0\n",
+      "assert trap_on_map([[3,3,3],[3,0,3],[3,3,3]])==3\nassert trap_on_map([[1,4,3,1,3,2],[3,2,1,3,2,4],[2,3,3,2,3,1]])==4\n"
+    ]
+  },
+  "roman-to-integer": {
+    "original": "assert Solution().romanToInt('III')==3\nassert Solution().romanToInt('LVIII')==58\nassert Solution().romanToInt('MCMXCIV')==1994\n",
+    "variations": [
+      "assert parse_canonical_roman('XLIX')==49\ntry:\n    parse_canonical_roman('IC')\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('invalid numeral accepted')\n",
+      "assert add_roman('IV','VI')=='X'\nassert add_roman('XL','IX')=='XLIX'\n"
+    ]
+  },
+  "integer-to-roman": {
+    "original": "assert Solution().intToRoman(3749)=='MMMDCCXLIX'\nassert Solution().intToRoman(4)=='IV'\nassert Solution().intToRoman(1994)=='MCMXCIV'\nassert Solution().intToRoman(3999)=='MMMCMXCIX'\n",
+    "variations": [
+      "assert additive_roman(9)=='VIIII'\nassert additive_roman(44)=='XXXXIIII'\n",
+      "assert extended_roman(4009)=='(IV)IX'\nassert extended_roman(4000000)=='((IV))'\n"
+    ]
+  },
+  "length-of-last-word": {
+    "original": "assert Solution().lengthOfLastWord('Hello World')==5\nassert Solution().lengthOfLastWord('   fly me   to   the moon  ')==4\nassert Solution().lengthOfLastWord('a')==1\n",
+    "variations": [
+      "assert last_word_whitespace('one\\ttwo\\n')==3\nassert last_word_whitespace('\\u2003\\t')==0\n",
+      "assert streamed_last_word(iter('hello world  '))==5\nassert streamed_last_word(iter('   '))==0\n"
+    ]
+  },
+  "longest-common-prefix": {
+    "original": "assert Solution().longestCommonPrefix(['flower','flow','flight'])=='fl'\nassert Solution().longestCommonPrefix(['dog','racecar','car'])==''\nassert Solution().longestCommonPrefix(['','a'])==''\n",
+    "variations": [
+      "assert longest_common_suffix(['walking','talking','king'])=='king'\nassert longest_common_suffix(['x',''])==''\n",
+      "a=PrefixAccumulator(); assert a.get_prefix() is None; a.add('flower'); a.add('flow'); a.add('flight'); assert a.get_prefix()=='fl'\n"
+    ]
+  },
+  "reverse-words-in-a-string": {
+    "original": "assert Solution().reverseWords('the sky is blue')=='blue is sky the'\nassert Solution().reverseWords('  hello   world  ')=='world hello'\nassert Solution().reverseWords('a good   example')=='example good a'\n",
+    "variations": [
+      "a=list('  one  two '); original_length=len(a); length=reverse_words_buffer(a); assert ''.join(a[:length])=='two one' and len(a)==original_length\na=list('   '); assert reverse_words_buffer(a)==0 and len(a)==3\n",
+      "assert reverse_words_keep_separators('one  two\\tthree')=='three  two\\tone'\n"
+    ]
+  },
+  "zigzag-conversion": {
+    "original": "assert Solution().convert('PAYPALISHIRING',3)=='PAHNAPLSIIGYIR'\nassert Solution().convert('PAYPALISHIRING',4)=='PINALSIGYAHRPI'\nassert Solution().convert('A',1)=='A'\n",
+    "variations": [
+      "assert decode_zigzag('PAHNAPLSIIGYIR',3)=='PAYPALISHIRING'\nassert decode_zigzag('A',9)=='A'\n",
+      "assert convert_route('ABCDEF',3,[0,2,1])=='ADCFBE'\n"
+    ]
+  },
+  "find-the-index-of-the-first-occurrence-in-a-string": {
+    "original": "assert Solution().strStr('sadbutsad','sad')==0\nassert Solution().strStr('leetcode','leeto')==-1\nassert Solution().strStr('abababac','ababac')==2\nassert Solution().strStr('','')==0\n",
+    "variations": [
+      "assert all_occurrences('aaaa','aa')==[0,1,2]\nassert all_occurrences('ab','')==[0,1,2]\n",
+      "assert repeating_unit('ababab')=='ab'\nassert repeating_unit('ababa')=='ababa'\n"
+    ]
+  },
+  "text-justification": {
+    "original": "assert Solution().fullJustify(['This','is','an','example','of','text','justification.'],16)==['This    is    an','example  of text','justification.  ']\nassert Solution().fullJustify(['a'],3)==['a  ']\nassert Solution().fullJustify(['a','b','c'],3)==['a b','c  ']\n",
+    "variations": [
+      "assert wrap_left(['a','bb','c'],4)==['a bb','c   ']\n",
+      "assert minimum_ragged_wrap(['aaa','bb','cc','ddddd'],6)==['aaa','bb cc','ddddd']\nassert minimum_ragged_wrap([],6)==[]\n"
+    ]
+  },
+  "valid-palindrome": {
+    "original": "assert Solution().isPalindrome('A man, a plan, a canal: Panama')\nassert not Solution().isPalindrome('race a car')\nassert Solution().isPalindrome(' ,; ')\n",
+    "variations": [
+      "assert palindrome_after_one_deletion('abca')\nassert not palindrome_after_one_deletion('abc')\n",
+      "assert has_palindromic_permutation('carrace')\nassert not has_palindromic_permutation('daily')\n"
+    ]
+  },
+  "is-subsequence": {
+    "original": "assert Solution().isSubsequence('abc','ahbgdc')\nassert not Solution().isSubsequence('axc','ahbgdc')\nassert Solution().isSubsequence('','abc')\n",
+    "variations": [
+      "idx=SubsequenceIndex('ahbgdc'); assert idx.contains('abc'); assert not idx.contains('axc'); assert idx.contains('')\n",
+      "assert count_subsequences('rabbbit','rabbit')==3\nassert count_subsequences('abc','')==1\n"
+    ]
+  },
+  "two-sum-ii-input-array-is-sorted": {
+    "original": "assert Solution().twoSum([2,7,11,15],9)==[1,2]\nassert Solution().twoSum([2,3,4],6)==[1,3]\nassert Solution().twoSum([-1,0],-1)==[1,2]\n",
+    "variations": [
+      "assert distinct_sum_pairs([1,1,2,2,3,3],4)==[(1,3),(2,2)]\n",
+      "answer=closest_sorted_pair([1,4,7,10],12); assert answer[0]==11 and answer[1]<answer[2]\n"
+    ]
+  },
+  "container-with-most-water": {
+    "original": "assert Solution().maxArea([1,8,6,2,5,4,8,3,7])==49\nassert Solution().maxArea([1,1])==1\nassert Solution().maxArea([0,0,0])==0\n",
+    "variations": [
+      "assert max_area_coordinates([0,2,10],[3,9,3])==30\n",
+      "assert fixed_height_areas([3,1,3],[2,4,0])==[4,0,0]\n"
+    ]
+  },
+  "3sum": {
+    "original": "assert Solution().threeSum([-1,0,1,2,-1,-4])==[[-1,-1,2],[-1,0,1]]\nassert Solution().threeSum([0,0,0,0])==[[0,0,0]]\nassert Solution().threeSum([0,1,1])==[]\n",
+    "variations": [
+      "assert three_sum_closest([-1,2,1,-4],1)==2\n",
+      "assert count_three_sum_smaller([-2,0,1,3],2)==2\nassert count_three_sum_smaller([0,0,0,0],1)==4\n"
+    ]
+  },
+  "minimum-size-subarray-sum": {
+    "original": "assert Solution().minSubArrayLen(7,[2,3,1,2,4,3])==2\nassert Solution().minSubArrayLen(4,[1,4,4])==1\nassert Solution().minSubArrayLen(11,[1,1,1,1,1,1,1,1])==0\n",
+    "variations": [
+      "assert shortest_signed_subarray([2,-1,2],3)==3\nassert shortest_signed_subarray([84,-37,32,40,95],167)==3\n",
+      "assert count_threshold_subarrays([1,2,3],3)==4\n"
+    ]
+  },
+  "longest-substring-without-repeating-characters": {
+    "original": "assert Solution().lengthOfLongestSubstring('abcabcbb')==3\nassert Solution().lengthOfLongestSubstring('bbbbb')==1\nassert Solution().lengthOfLongestSubstring('abba')==2\nassert Solution().lengthOfLongestSubstring('')==0\n",
+    "variations": [
+      "assert longest_with_k_distinct('eceba',2)==3\nassert longest_with_k_distinct('abc',0)==0\n",
+      "assert longest_frequency_bounded('aabbaa',2)==4\nassert longest_frequency_bounded('abc',0)==0\n"
+    ]
+  },
+  "substring-with-concatenation-of-all-words": {
+    "original": "assert sorted(Solution().findSubstring('barfoothefoobarman',['foo','bar']))==[0,9]\nassert Solution().findSubstring('wordgoodgoodgoodbestword',['word','good','best','word'])==[]\nassert sorted(Solution().findSubstring('wordgoodgoodgoodbestword',['word','good','best','good']))==[8]\n",
+    "variations": [
+      "assert variable_word_concatenations('abcab',['ab','c'])==[0,2]\nassert variable_word_concatenations('aaa',['a','aa'])==[0]\n",
+      "assert ordered_phrase_starts('aaaa',['a','aa'])==[0,1]\n"
+    ]
+  },
+  "minimum-window-substring": {
+    "original": "assert Solution().minWindow('ADOBECODEBANC','ABC')=='BANC'\nassert Solution().minWindow('a','aa')==''\nassert Solution().minWindow('aa','aa')=='aa'\nassert Solution().minWindow('a','')==''\n",
+    "variations": [
+      "assert minimum_subsequence_window('abcdebdde','bde')=='bcde'\nassert minimum_subsequence_window('abc','dd')==''\n",
+      "assert anagram_window_starts('cbaebabacd','abc')==[0,6]\nassert anagram_window_starts('baa','aa')==[1]\n"
+    ]
+  },
+  "valid-sudoku": {
+    "original": "board=[list(row) for row in ['53..7....','6..195...','.98....6.','8...6...3','4..8.3..1','7...2...6','.6....28.','...419..5','....8..79']]; assert Solution().isValidSudoku(board)\nboard[0][1]='5'; assert not Solution().isValidSudoku(board)\nboard=[['.']*9 for _ in range(9)]; assert Solution().isValidSudoku(board)\nboard[0][0]='1'; board[1][1]='1'; assert not Solution().isValidSudoku(board)\n",
+    "variations": [
+      "assert valid_general_sudoku([[1,2,3,4],[3,4,1,2],[2,1,4,3],[4,3,2,1]])\nassert not valid_general_sudoku([[1,0,0,0],[0,1,0,0],[0,0,0,0],[0,0,0,0]])\n",
+      "b=[list(row) for row in ['53..7....','6..195...','.98....6.','8...6...3','4..8.3..1','7...2...6','.6....28.','...419..5','....8..79']]; assert solve_sudoku(b); assert Solution().isValidSudoku(b); assert all('.' not in row for row in b)\n"
+    ]
+  },
+  "spiral-matrix": {
+    "original": "assert Solution().spiralOrder([[1,2,3],[4,5,6],[7,8,9]])==[1,2,3,6,9,8,7,4,5]\nassert Solution().spiralOrder([[1,2,3,4]])==[1,2,3,4]\nassert Solution().spiralOrder([[1],[2],[3]])==[1,2,3]\n",
+    "variations": [
+      "assert generate_spiral(2,3)==[[1,2,3],[6,5,4]]\nassert generate_spiral(0,3)==[]\n",
+      "assert outward_spiral(1,4,0,0)==[(0,0),(0,1),(0,2),(0,3)]\na=outward_spiral(3,3,1,1); assert len(a)==9 and len(set(a))==9\n"
+    ]
+  },
+  "rotate-image": {
+    "original": "a=[[1,2],[3,4]]; Solution().rotate(a); assert a==[[3,1],[4,2]]\na=[[1]]; Solution().rotate(a); assert a==[[1]]\na=[[1,2,3],[4,5,6],[7,8,9]]; Solution().rotate(a); assert a==[[7,4,1],[8,5,2],[9,6,3]]\n",
+    "variations": [
+      "assert rotate_rectangle([[1,2,3],[4,5,6]])==[[4,1],[5,2],[6,3]]\n",
+      "a=[[1,2],[3,4]]; rotate_rings(a,1); assert a==[[3,1],[4,2]]\na=[[1,2,3]]; rotate_rings(a,1); assert a==[[3,1,2]]\n"
+    ]
+  },
+  "set-matrix-zeroes": {
+    "original": "a=[[1,1,1],[1,0,1],[1,1,1]]; Solution().setZeroes(a); assert a==[[1,0,1],[0,0,0],[1,0,1]]\na=[[0,1],[2,3]]; Solution().setZeroes(a); assert a==[[0,0],[0,3]]\na=[[1,2,3]]; Solution().setZeroes(a); assert a==[[1,2,3]]\n",
+    "variations": [
+      "a=[[1,-1],[2,3]]; replace_triggered(a,lambda value:value<0,9); assert a==[[9,9],[2,9]]\n",
+      "a=[[1,2,3],[4,0,6],[7,8,9]]; zero_diagonals(a); assert a==[[0,2,0],[4,0,6],[0,8,0]]\n"
+    ]
+  },
+  "game-of-life": {
+    "original": "a=[[0,1,0],[0,1,0],[0,1,0]]; Solution().gameOfLife(a); assert a==[[0,0,0],[1,1,1],[0,0,0]]\na=[[1,1],[1,1]]; Solution().gameOfLife(a); assert a==[[1,1],[1,1]]\na=[[1]]; Solution().gameOfLife(a); assert a==[[0]]\n",
+    "variations": [
+      "assert sparse_life({(-1,0),(0,0),(1,0)})=={(0,-1),(0,0),(0,1)}\nassert sparse_life(set())==set()\n",
+      "assert toroidal_life([[1,0,1],[0,0,0],[1,0,0]])==[[1,1,1],[1,1,1],[1,1,1]]\n"
+    ]
+  },
+  "ransom-note": {
+    "original": "assert not Solution().canConstruct('a','b')\nassert not Solution().canConstruct('aa','ab')\nassert Solution().canConstruct('aa','aab')\n",
+    "variations": [
+      "assert maximum_note_copies('ab','aaabbb')==3\nassert maximum_note_copies('aa','aaa')==1\n",
+      "assert construct_with_wildcards('aab','a??')\nassert not construct_with_wildcards('aaab','a??')\n"
+    ]
+  },
+  "isomorphic-strings": {
+    "original": "assert Solution().isIsomorphic('egg','add')\nassert not Solution().isIsomorphic('foo','bar')\nassert not Solution().isIsomorphic('ab','cc')\nassert Solution().isIsomorphic('paper','title')\n",
+    "variations": [
+      "assert group_isomorphic(['egg','add','foo','bar'])==[['egg','add','foo'],['bar']]\n",
+      "assert isomorphic_prefix_length('foo','bar')==2\nassert isomorphic_prefix_length('ab','cdx')==2\n"
+    ]
+  },
+  "word-pattern": {
+    "original": "assert Solution().wordPattern('abba','dog cat cat dog')\nassert not Solution().wordPattern('abba','dog cat cat fish')\nassert not Solution().wordPattern('ab','dog dog')\nassert not Solution().wordPattern('a','dog cat')\n",
+    "variations": [
+      "assert wildcard_word_pattern('a?a','dog cat dog')\nassert not wildcard_word_pattern('a?b','dog cat dog')\n",
+      "assert substring_word_pattern('abab','redblueredblue')\nassert not substring_word_pattern('ab','aa')\nassert substring_word_pattern('','')\n"
+    ]
+  },
+  "valid-anagram": {
+    "original": "assert Solution().isAnagram('anagram','nagaram')\nassert not Solution().isAnagram('rat','car')\nassert not Solution().isAnagram('aab','abb')\n",
+    "variations": [
+      "assert anagram_deletion_distance('cde','abc')==4\nassert anagram_deletion_distance('','aa')==2\n",
+      "assert normalized_anagrams('Tea!', '!eat')\nassert not normalized_anagrams('Tea!', 'eat')\nassert not normalized_anagrams('a b', 'ab')\ntry:\n    normalized_anagrams('\u00e9', 'e')\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('non-ASCII input must be rejected')\n"
+    ]
+  },
+  "group-anagrams": {
+    "original": "assert sorted(map(sorted,Solution().groupAnagrams(['eat','tea','tan','ate','nat','bat'])))==[['ate','eat','tea'],['bat'],['nat','tan']]\nassert Solution().groupAnagrams([''])==[['']]\nassert Solution().groupAnagrams(['a','a'])==[['a','a']]\n",
+    "variations": [
+      "assert group_shifted(['abc','bcd','az','ba','xyz'])==[['abc','bcd','xyz'],['az','ba']]\n",
+      "assert group_phrase_anagrams(['Dormitory','Dirty room','Tea!','!eat','tea']) == [['Dormitory','Dirty room'],['Tea!','!eat'],['tea']]\nassert group_phrase_anagrams(['A\\tB', 'ba']) == [['A\\tB','ba']]\ntry:\n    group_phrase_anagrams(['\u00e9'])\nexcept ValueError:\n    pass\nelse:\n    raise AssertionError('non-ASCII input must be rejected')\n"
+    ]
+  },
+  "two-sum": {
+    "original": "assert Solution().twoSum([2,7,11,15],9)==[0,1]\nassert Solution().twoSum([3,2,4],6)==[1,2]\nassert Solution().twoSum([3,3],6)==[0,1]\n",
+    "variations": [
+      "assert all_two_sum_indices([1,1,1],2)==[(0,1),(0,2),(1,2)]\n",
+      "s=TwoSumMultiset(); s.add(1); assert not s.find(2); s.add(1); assert s.find(2); s.add(4); assert s.find(5)\n"
+    ]
+  },
+  "happy-number": {
+    "original": "assert Solution().isHappy(19)\nassert not Solution().isHappy(2)\nassert Solution().isHappy(1)\n",
+    "variations": [
+      "assert generalized_happy(7,2,2)\nassert not generalized_happy(153,10,3)\n",
+      "assert happy_trajectory(19)==([19,82,68,100,1],1)\nassert happy_trajectory(2)[1]==4\n"
+    ]
+  },
+  "contains-duplicate-ii": {
+    "original": "assert Solution().containsNearbyDuplicate([1,2,3,1],3)\nassert Solution().containsNearbyDuplicate([1,0,1,1],1)\nassert not Solution().containsNearbyDuplicate([1,2,3,1,2,3],2)\nassert not Solution().containsNearbyDuplicate([1,1],0)\n",
+    "variations": [
+      "assert minimum_duplicate_distance([1,2,1,1])==1\nassert minimum_duplicate_distance([1,2]) is None\n",
+      "assert not nearby_almost_duplicate([1,5,9,1,5,9],2,3)\nassert nearby_almost_duplicate([-3,-1],1,2)\nassert nearby_almost_duplicate([1,1],1,0)\n"
+    ]
+  },
+  "longest-consecutive-sequence": {
+    "original": "assert Solution().longestConsecutive([100,4,200,1,3,2])==4\nassert Solution().longestConsecutive([0,3,7,2,5,8,4,6,0,1])==9\nassert Solution().longestConsecutive([])==0\n",
+    "variations": [
+      "assert longest_run_endpoints([8,9,1,2])==(1,2)\nassert longest_run_endpoints([]) is None\n",
+      "s=ConsecutiveStream(); assert [s.add(value) for value in [1,3,2,2]]==[1,1,3,3]\n"
+    ]
+  },
+  "summary-ranges": {
+    "original": "assert Solution().summaryRanges([0,1,2,4,5,7])==['0->2','4->5','7']\nassert Solution().summaryRanges([])==[]\nassert Solution().summaryRanges([-2,-1,1])==['-2->-1','1']\n",
+    "variations": [
+      "assert missing_ranges([0,1,3],0,5)==[(2,2),(4,5)]\nassert missing_ranges([],1,1)==[(1,1)]\n",
+      "assert summary_unsorted([3,1,2,2,8])==['1->3','8']\n"
+    ]
+  },
+  "merge-intervals": {
+    "original": "assert Solution().merge([[1,3],[2,6],[8,10],[15,18]])==[[1,6],[8,10],[15,18]]\nassert Solution().merge([[1,4],[4,5]])==[[1,5]]\na=[[1,10],[2,3]]; assert Solution().merge(a)==[[1,10]] and a==[[1,10],[2,3]]\n",
+    "variations": [
+      "assert covered_length([(1,4),(2,6),(8,10)])==7\nassert covered_length([(2,2)])==0\n",
+      "assert maximum_overlap([(1,3),(2,4),(3,5)])==2\nassert maximum_overlap([(1,2),(2,3)])==1\n"
+    ]
+  },
+  "insert-interval": {
+    "original": "assert Solution().insert([[1,3],[6,9]],[2,5])==[[1,5],[6,9]]\nassert Solution().insert([[1,2],[3,5],[6,7],[8,10],[12,16]],[4,8])==[[1,2],[3,10],[12,16]]\nassert Solution().insert([],[5,7])==[[5,7]]\n",
+    "variations": [
+      "assert insert_interval_batch([[1,2],[8,9]],[[2,5],[4,8]])==[[1,9]]\n",
+      "assert subtract_interval([[1,10]],3,7)==[[1,3],[7,10]]\nassert subtract_interval([[1,3],[5,8]],3,5)==[[1,3],[5,8]]\n"
+    ]
+  }
+}

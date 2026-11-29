@@ -1,0 +1,181 @@
+{
+  "slug": "gas-station",
+  "pattern": "Failed-prefix elimination",
+  "summary": "A failed segment disqualifies every starting point inside it.",
+  "intuition": [
+    "Let net[i]=gas[i]-cost[i]. A complete circuit needs nonnegative total net fuel; no choice of start can repair a negative total.",
+    "While testing a start, if the running tank first becomes negative at station i, every intermediate station is also an invalid start. Reset the candidate to i+1 instead of simulating each one."
+  ],
+  "approaches": [
+    {
+      "name": "Simulate each starting station",
+      "description": "For each start, traverse up to n stations and reject on the first fuel deficit.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Eliminate failed prefixes",
+      "description": "Accumulate both total net fuel and fuel since the current candidate. When the latter falls below zero, skip that entire candidate segment.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For gas=[1,2,3,4,5], cost=[3,4,5,1,2], the first three net values are -2, so candidates 0,1,2 each fail and start advances to 3.",
+    "From 3 the net gains +3,+3 cover the wraparound deficits. Total net is 0; return station 3."
+  ],
+  "correctness": "Suppose candidate s first fails at i. Its partial sums before i are nonnegative. For any t between s and i, the sum from t through i equals the negative sum from s through i minus a nonnegative prefix, so it is also negative. All such starts are impossible. After eliminating every failed segment, the remaining candidate succeeds when total net is nonnegative: it follows a minimum cumulative-sum boundary, so both the suffix and wraparound prefix stay nonnegative.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is number of stations and gas/cost have equal lengths. The problem guarantees uniqueness when a solution exists; the algorithm also returns one valid candidate when multiple starts work."
+  },
+  "pitfalls": [
+    "Use total fuel to distinguish an impossible route from a candidate reset near the end.",
+    "Reset on a strictly negative tank; zero fuel can still be a valid continuation."
+  ],
+  "variations": [
+    {
+      "name": "Minimum initial fuel from a fixed start",
+      "description": "Given a valid start and unlimited tank capacity, return the least fuel needed before collecting gas at the first station.",
+      "intuition": "The tank at each point is initial_fuel plus the cumulative net balance. Offset the most negative prefix exactly.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def initial_fuel_needed(gas: list[int], cost: list[int], start: int) -> int:\n    \"\"\"Return the smallest nonnegative initial tank for a chosen start.\"\"\"\n    if len(gas) != len(cost) or not 0 <= start < len(gas):\n        raise ValueError('matching nonempty arrays and a valid start are required')\n    balance = minimum_balance = 0\n    for step in range(len(gas)):\n        index = (start + step) % len(gas)\n        balance += gas[index] - cost[index]\n        minimum_balance = min(minimum_balance, balance)\n    return -minimum_balance\n",
+      "example": "gas=[1,2], cost=[2,1], start=0 needs 1 initial unit.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <cstdint>\n#include <stdexcept>\n#include <vector>\n\nstd::int64_t initial_fuel_needed(const std::vector<int>& gas, const std::vector<int>& cost,\n                                 std::size_t start) {\n    if (gas.size() != cost.size() || start >= gas.size())\n        throw std::invalid_argument(\"matching arrays and valid start required\");\n    std::int64_t balance = 0, minimum = 0;\n    std::size_t index = start;\n    for (std::size_t step = 0; step < gas.size(); ++step) {\n        balance += static_cast<std::int64_t>(gas[index]) - cost[index];\n        minimum = std::min(minimum, balance);\n        if (++index == gas.size())\n            index = 0;\n    }\n    return -minimum;\n}\n",
+      "codeExplanation": [
+        "Traverse exactly n stations starting at start, wrapping index to zero after the last station.",
+        "balance records net fuel change with no initial reserve; minimum tracks the most negative prefix balance, including the initial zero.",
+        "Any starting reserve must offset that lowest deficit, and -minimum offsets every deficit. It is therefore both necessary and sufficient with unlimited capacity."
+      ],
+      "trace": {
+        "input": "gas=[1,2], cost=[2,1], start=0",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "balance=0,minimum=0",
+            "Visit index 0: net -1",
+            "balance=-1,minimum=-1"
+          ],
+          [
+            "index=1",
+            "Net +1 restores balance",
+            "balance=0,minimum=-1"
+          ],
+          [
+            "two stations processed",
+            "Return the deficit magnitude",
+            "-minimum=1"
+          ]
+        ],
+        "output": "1"
+      },
+      "walkthrough": [
+        "balance=0,minimum=0. Visit index 0: net -1 balance=-1,minimum=-1",
+        "index=1. Net +1 restores balance balance=0,minimum=-1",
+        "two stations processed. Return the deficit magnitude -minimum=1"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is station count. Scan one wrapped cycle from a valid start; balances use int64_t."
+      },
+      "cppNotes": "n is station count. Scan one wrapped cycle from a valid start; balances use int64_t."
+    },
+    {
+      "name": "Find every feasible start",
+      "description": "Return all starts that complete a circuit with an initially empty tank; uniqueness is no longer assumed.",
+      "intuition": "Build prefix sums over two copies. Start s is feasible exactly when the minimum prefix in positions s+1 through s+n is at least prefix[s]. Maintain that window minimum with a monotone deque.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "from collections import deque\n\ndef all_circuit_starts(gas: list[int], cost: list[int]) -> list[int]:\n    \"\"\"Return every feasible station by sliding minimum prefix sums.\"\"\"\n    if len(gas) != len(cost):\n        raise ValueError('gas and cost must have matching lengths')\n    length = len(gas)\n    if length == 0:\n        return []\n    prefix = [0]\n    for index in range(2 * length):\n        prefix.append(prefix[-1] + gas[index % length] - cost[index % length])\n    minima: deque[int] = deque()\n    answer = []\n    for index in range(1, 2 * length):\n        while minima and prefix[minima[-1]] >= prefix[index]:\n            minima.pop()\n        minima.append(index)\n        start = index - length\n        if start >= 0:\n            while minima[0] <= start:\n                minima.popleft()\n            if prefix[minima[0]] >= prefix[start]:\n                answer.append(start)\n    return answer\n",
+      "example": "gas=[2,2], cost=[1,1] permits [0,1].",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <deque>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<std::size_t> all_circuit_starts(const std::vector<int>& gas,\n                                            const std::vector<int>& cost) {\n    if (gas.size() != cost.size())\n        throw std::invalid_argument(\"array lengths must match\");\n    const auto size = gas.size();\n    if (size == 0)\n        return {};\n    std::vector<std::int64_t> prefix(2 * size + 1, 0);\n    for (std::size_t index = 0; index < 2 * size; ++index)\n        prefix[index + 1] =\n            prefix[index] + static_cast<std::int64_t>(gas[index % size]) - cost[index % size];\n    std::deque<std::size_t> minima;\n    std::vector<std::size_t> answer;\n    for (std::size_t index = 1; index < 2 * size; ++index) {\n        while (!minima.empty() && prefix[minima.back()] >= prefix[index])\n            minima.pop_back();\n        minima.push_back(index);\n        if (index >= size) {\n            const auto start = index - size;\n            while (minima.front() <= start)\n                minima.pop_front();\n            if (prefix[minima.front()] >= prefix[start])\n                answer.push_back(start);\n        }\n    }\n    return answer;\n}\n",
+      "codeExplanation": [
+        "prefix over the doubled circuit lets start s use the following n stations without separate wrap logic. s works exactly when every prefix in (s,s+n] is at least prefix[s].",
+        "minima keeps increasing prefix values by index, removing larger or equal tails. Its front therefore gives the smallest fuel prefix for the current candidate window.",
+        "Once a full window exists, expire indices <=start and compare its minimum with prefix[start]. Test all n windows, allowing multiple feasible starts."
+      ],
+      "trace": {
+        "input": "gas=[2,2], cost=[1,1]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "prefix=[0,1,2,3,4]",
+            "index=1 seeds minima",
+            "minima=[1]"
+          ],
+          [
+            "index=2,start=0",
+            "Window indices 1..2 have minimum prefix[1]=1>=0",
+            "answer=[0]"
+          ],
+          [
+            "index=3,start=1",
+            "Expire 1; minimum prefix[2]=2>=prefix[1]=1",
+            "answer=[0,1]; stop"
+          ]
+        ],
+        "output": "[0,1]"
+      },
+      "walkthrough": [
+        "prefix=[0,1,2,3,4]. index=1 seeds minima minima=[1]",
+        "index=2,start=0. Window indices 1..2 have minimum prefix[1]=1>=0 answer=[0]",
+        "index=3,start=1. Expire 1; minimum prefix[2]=2>=prefix[1]=1 answer=[0,1]; stop"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is station count. Doubled prefix sums and a monotone deque use linear memory; every prefix enters and leaves the deque at most once."
+      },
+      "cppNotes": "n is station count. Doubled prefix sums and a monotone deque use linear memory; every prefix enters and leaves the deque at most once."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "difference=gas[index]-cost[index] is that station’s net contribution. total measures global feasibility and current measures fuel since candidate.",
+    "If current becomes negative, every start from candidate through index fails before or at index. Discard that entire block, set candidate=index+1, and reset current.",
+    "A negative total rejects all starts. With nonnegative total, the surviving candidate completes the cycle under the original guarantee; int64_t accumulators prevent int-sum overflow."
+  ],
+  "trace": {
+    "input": "gas=[1,2,3,4,5], cost=[3,4,5,1,2]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "indices 0,1,2",
+        "Each net -2 fails and resets candidate",
+        "candidate=3,current=0,total=-6"
+      ],
+      [
+        "index=3",
+        "Net +3",
+        "current=3,total=-3"
+      ],
+      [
+        "index=4",
+        "Net +3; total reaches 0",
+        "candidate=3,current=6; return 3"
+      ]
+    ],
+    "output": "3"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is station count. Net balances use int64_t and matching gas/cost arrays are required."
+  },
+  "cppNotes": "n is station count. Net balances use int64_t and matching gas/cost arrays are required."
+}

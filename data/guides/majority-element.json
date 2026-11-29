@@ -1,0 +1,187 @@
+{
+  "slug": "majority-element",
+  "pattern": "Boyer–Moore cancellation",
+  "summary": "Cancel unlike pairs; a strict majority cannot be completely cancelled.",
+  "intuition": [
+    "A strict majority occupies more than half the array. Removing one majority item together with one different item preserves that majority advantage.",
+    "Keep one candidate and a balance of uncancelled votes. A zero balance permits a new candidate. The original guarantee means the final candidate needs no verification pass."
+  ],
+  "approaches": [
+    {
+      "name": "Repeated counting",
+      "description": "For every value, scan the array and count its occurrences until a count exceeds n/2. Identical counting work may be repeated n times.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Frequency table",
+      "description": "Count occurrences once in a dictionary and return the value above n/2. This is straightforward but stores all distinct keys.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    },
+    {
+      "name": "Pair cancellation",
+      "description": "Increment the balance on the candidate and decrement it on a different value. Replace the candidate whenever the balance is zero.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [2,2,1,1,1,2,2], the first two 2s build balance 2; two 1s cancel that balance.",
+    "The next 1 becomes candidate, then a 2 cancels it. The final 2 becomes candidate and is the guaranteed majority."
+  ],
+  "correctness": "The scan partitions processed elements into unlike pairs and a residual block containing only the current candidate. Each unlike pair removes at most one copy of the true majority. Since that value originally outnumbers all others combined, cancellation cannot eliminate all its copies. Thus any nonempty residual block at the end has the true majority value.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n≥1 and a value appearing more than floor(n/2) times are original preconditions. Integer comparison is treated as constant time."
+  },
+  "pitfalls": [
+    "Without the existence guarantee, the candidate must be counted in a second pass.",
+    "A plurality is not a strict majority; the cancellation proof does not apply to the most frequent value below n/2."
+  ],
+  "variations": [
+    {
+      "name": "Majority may not exist",
+      "description": "Return the strict majority, or None when there is none; an empty list has no majority. Uses the displayed Solution class.",
+      "intuition": "Cancellation still produces the only possible candidate, but a second pass must certify its frequency.",
+      "time": "O(n)",
+      "space": "O(1)",
+      "code": "def verified_majority(nums: list[int]) -> int | None:\n    \"\"\"Return a certified majority when the original guarantee is absent.\"\"\"\n    if not nums:\n        return None\n    candidate = Solution().majorityElement(nums)\n    return candidate if nums.count(candidate) > len(nums) // 2 else None\n",
+      "example": "[1,2,3] returns None; [1,1,2] returns 1.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <optional>\n#include <vector>\n\n// Reuses the displayed Solution; a copy is unnecessary because it does not modify nums.\nstd::optional<int> verified_majority(std::vector<int>& nums) {\n    if (nums.empty())\n        return std::nullopt;\n    int candidate = Solution{}.majorityElement(nums);\n    return static_cast<std::size_t>(std::count(nums.begin(), nums.end(), candidate)) >\n                   nums.size() / 2\n               ? std::optional<int>{candidate}\n               : std::nullopt;\n}\n",
+      "codeExplanation": [
+        "An empty input returns nullopt because no strict majority can exist.",
+        "Solution.majorityElement performs cancellation to produce candidate; it need not be a majority under this changed contract.",
+        "std::count verifies candidate against nums.size()/2. A strict greater-than check rejects ties and returns optional<int> only for a true majority."
+      ],
+      "trace": {
+        "input": "nums=[1,2,3]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "vote scan: 1,2",
+            "Choose 1, then cancel it",
+            "balance=0"
+          ],
+          [
+            "vote scan: 3",
+            "Choose new candidate 3",
+            "candidate=3"
+          ],
+          [
+            "verification",
+            "count(3)=1 is not greater than 3/2=1",
+            "return nullopt"
+          ]
+        ],
+        "output": "No majority"
+      },
+      "walkthrough": [
+        "vote scan: 1,2. Choose 1, then cancel it balance=0",
+        "vote scan: 3. Choose new candidate 3 candidate=3",
+        "verification. count(3)=1 is not greater than 3/2=1 return nullopt"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is input length. One cancellation scan plus one counting scan; optional<int> uses constant storage."
+      },
+      "cppNotes": "n is input length. One cancellation scan plus one counting scan; optional<int> uses constant storage."
+    },
+    {
+      "name": "Elements above n/3",
+      "description": "Return every integer appearing more than floor(n/3) times, without assuming one exists.",
+      "intuition": "At most two values can exceed n/3. Keep two candidates and cancel triples of distinct values, then verify both survivors.",
+      "time": "O(n)",
+      "space": "O(1) auxiliary; at most two outputs",
+      "code": "def majority_thirds(nums: list[int]) -> list[int]:\n    \"\"\"Use two-candidate Misra–Gries cancellation and verification.\"\"\"\n    first = second = None\n    first_count = second_count = 0\n    for value in nums:\n        if value == first:\n            first_count += 1\n        elif value == second:\n            second_count += 1\n        elif first_count == 0:\n            first, first_count = (value, 1)\n        elif second_count == 0:\n            second, second_count = (value, 1)\n        else:\n            first_count -= 1\n            second_count -= 1\n    return [value for value in (first, second) if value is not None and nums.count(value) > len(nums) // 3]\n",
+      "example": "[1,1,1,2,2,2,3] returns [1,2] in either order.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <optional>\n#include <vector>\n\nstd::vector<int> majority_thirds(const std::vector<int>& nums) {\n    std::optional<int> first, second;\n    std::size_t first_count = 0, second_count = 0;\n    for (int value : nums) {\n        if (first && value == *first)\n            ++first_count;\n        else if (second && value == *second)\n            ++second_count;\n        else if (first_count == 0) {\n            first = value;\n            first_count = 1;\n        } else if (second_count == 0) {\n            second = value;\n            second_count = 1;\n        } else {\n            --first_count;\n            --second_count;\n        }\n    }\n    std::vector<int> result;\n    for (auto candidate : {first, second}) {\n        if (candidate && static_cast<std::size_t>(\n                             std::count(nums.begin(), nums.end(), *candidate)) > nums.size() / 3)\n            result.push_back(*candidate);\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "first and second are the only two possible survivors because at most two values can exceed n/3 occurrences.",
+        "Match an existing candidate before filling a vacant counter. When both counters are occupied and value is new, decrement both: this cancels a triple of distinct values.",
+        "Cancellation preserves any >n/3 value among the survivors but does not certify it. Recount both candidates and keep only strict threshold winners."
+      ],
+      "trace": {
+        "input": "nums=[1,1,1,2,2,2,3]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "first three 1s",
+            "Fill first and increment",
+            "first=1,first_count=3"
+          ],
+          [
+            "next three 2s",
+            "Fill second and increment",
+            "second=2,second_count=3"
+          ],
+          [
+            "value=3, then verify",
+            "Cancel one triple; actual counts are 3 and 3",
+            "3>7/3=2 for both; result=[1,2]"
+          ]
+        ],
+        "output": "[1,2]"
+      },
+      "walkthrough": [
+        "first three 1s. Fill first and increment first=1,first_count=3",
+        "next three 2s. Fill second and increment second=2,second_count=3",
+        "value=3, then verify. Cancel one triple; actual counts are 3 and 3 3>7/3=2 for both; result=[1,2]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1) auxiliary and output",
+        "notes": "n is input length. At most two candidates and two results exist, with two verification counts after cancellation."
+      },
+      "cppNotes": "n is input length. At most two candidates and two results exist, with two verification counts after cancellation."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "candidate names a possible majority and balance counts its unmatched votes after canceling unlike values.",
+    "When balance is zero, start a fresh candidate at value. A match increments balance and a mismatch cancels one vote.",
+    "Removing unlike pairs cannot remove a strict majority entirely. The official majority guarantee therefore makes the final candidate valid without a counting pass."
+  ],
+  "trace": {
+    "input": "nums=[2,2,1,1,1,2,2]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "2,2",
+        "Choose 2; both votes match",
+        "candidate=2,balance=2"
+      ],
+      [
+        "1,1,1",
+        "Two cancellations reach 0; next 1 becomes candidate",
+        "candidate=1,balance=1"
+      ],
+      [
+        "2,2",
+        "First 2 cancels 1; final 2 resets candidate",
+        "candidate=2,balance=1; return 2"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is input length. A strict majority is guaranteed for the original API; cancellation stores two ints."
+  },
+  "cppNotes": "n is input length. A strict majority is guaranteed for the original API; cancellation stores two ints."
+}

@@ -1,0 +1,187 @@
+{
+  "slug": "contains-duplicate-ii",
+  "pattern": "Bounded duplicate window",
+  "summary": "Only the preceding k values can form a qualifying duplicate with the current value.",
+  "intuition": [
+    "For the current index i, an equal value can qualify only at an earlier index from i-k through i-1. Older history is irrelevant and can be discarded.",
+    "Keep those candidate values in a sliding set. If a duplicate appears inside the candidate window, return immediately; otherwise its values are distinct, so removing the outgoing occurrence is safe."
+  ],
+  "approaches": [
+    {
+      "name": "Compare nearby index pairs",
+      "description": "For each i, compare it with the next k positions, bounded by array length.",
+      "time": "O(n·min(n,k))",
+      "space": "O(1)"
+    },
+    {
+      "name": "Latest-index map",
+      "description": "Store the most recent index per distinct value, returning True when its distance to the current index is at most k.",
+      "time": "O(n) expected",
+      "space": "O(d)"
+    },
+    {
+      "name": "Bounded sliding set",
+      "description": "Alternatively keep only the preceding k values in a set and test membership. This uses O(min(n,k)) space while retaining expected O(n) time.",
+      "time": "O(n) expected",
+      "space": "O(min(n,k))"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,1], k=3, the set before the final index contains {1,2,3}; membership detects the 1 at distance 3.",
+    "With k=2, each value is removed as it leaves the preceding-two-index window, so the final 1 has no equal candidate and returns False."
+  ],
+  "correctness": "Before processing index i, recent_values contains exactly the values at indices max(0,i-k) through i-1, unless a qualifying duplicate already caused an earlier return. Thus membership of nums[i] is exactly existence of an equal earlier value within distance k. If absent, adding the new value and removing the oldest index when necessary establishes the next window. A set suffices because any repeated value within this window would already have been detected when its second occurrence arrived.",
+  "complexity": {
+    "time": "O(n) expected",
+    "space": "O(min(n,k)) for k>0; O(1) when k=0",
+    "notes": "n is list length. Each value is added and removed at most once. Hash-set operations have expected constant time; the transient window contains at most k+1 entries before its outgoing removal. Nonpositive k returns immediately."
+  },
+  "pitfalls": [
+    "Distinct indices require a positive distance; with k=0 no pair can qualify.",
+    "Check membership before inserting the current value, and remove an outgoing index only after its last eligible comparison."
+  ],
+  "variations": [
+    {
+      "name": "Minimum duplicate distance",
+      "description": "Return the smallest positive index distance between equal values, or None if all values are distinct.",
+      "intuition": "The closest equal partner of each new value is its latest occurrence. Minimize these distances across the scan.",
+      "time": "O(n) expected",
+      "space": "O(d)",
+      "code": "def minimum_duplicate_distance(nums: list[int]) -> int | None:\n    \"\"\"Return the nearest equal pair's separation, if one exists.\"\"\"\n    latest: dict[int, int] = {}\n    best: int | None = None\n    for index, value in enumerate(nums):\n        if value in latest:\n            distance = index - latest[value]\n            best = distance if best is None else min(best, distance)\n        latest[value] = index\n    return best\n",
+      "example": "[1,2,1,1] gives 1; [1,2] gives None.",
+      "codeCpp": "#include <cstddef>\n#include <optional>\n#include <unordered_map>\n#include <vector>\n\nstd::optional<std::size_t> minimum_duplicate_distance(const std::vector<int>& nums) {\n    std::unordered_map<int, std::size_t> latest;\n    std::optional<std::size_t> best;\n    for (std::size_t index = 0; index < nums.size(); ++index) {\n        auto previous = latest.find(nums[index]);\n        if (previous != latest.end()) {\n            std::size_t distance = index - previous->second;\n            if (!best || distance < *best)\n                best = distance;\n        }\n        latest[nums[index]] = index;\n    }\n    return best;\n}\n",
+      "codeExplanation": [
+        "latest stores the most recent index for each value; best is absent until a duplicate is seen.",
+        "For a repeated value, index-latest[value] is its smallest possible separation from any preceding equal value. Compare that distance with best.",
+        "Always overwrite latest afterward, making future distances use the closest preceding occurrence. Return nullopt when no duplicate pair exists."
+      ],
+      "trace": {
+        "input": "nums=[1,2,1,1]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "indices 0,1",
+            "Save first occurrences",
+            "latest={1:0,2:1},best absent"
+          ],
+          [
+            "index=2,value=1",
+            "Distance 2-0=2; then update latest[1]",
+            "best=2,latest[1]=2"
+          ],
+          [
+            "index=3,value=1",
+            "Distance 3-2=1 improves best",
+            "best=1; return"
+          ]
+        ],
+        "output": "1"
+      },
+      "walkthrough": [
+        "indices 0,1. Save first occurrences latest={1:0,2:1},best absent",
+        "index=2,value=1. Distance 2-0=2; then update latest[1] best=2,latest[1]=2",
+        "index=3,value=1. Distance 3-2=1 improves best best=1; return"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected; O(n²) worst case",
+        "space": "O(d)",
+        "notes": "n is vector length, d distinct values. latest retains one size_t index per value; optional best distinguishes no duplicate."
+      },
+      "cppNotes": "n is vector length, d distinct values. latest retains one size_t index per value; optional best distinguishes no duplicate."
+    },
+    {
+      "name": "Nearby values with tolerance",
+      "description": "Return whether distinct indices differ by at most index_limit and values differ by at most value_limit; both limits must be nonnegative.",
+      "intuition": "Bucket values into width value_limit+1. Values in one bucket always qualify; only adjacent buckets need explicit distance checks. Remove indices leaving the allowed window. Python floor division correctly handles negative values.",
+      "time": "O(n) expected",
+      "space": "O(min(n,index_limit))",
+      "code": "def nearby_almost_duplicate(nums: list[int], index_limit: int, value_limit: int) -> bool:\n    \"\"\"Check index and value proximity with a sliding bucket map.\"\"\"\n    if index_limit < 0 or value_limit < 0:\n        raise ValueError('limits must be nonnegative')\n    if index_limit == 0:\n        return False\n    width = value_limit + 1\n    buckets: dict[int, int] = {}\n    for index, value in enumerate(nums):\n        bucket = value // width\n        if bucket in buckets:\n            return True\n        if bucket - 1 in buckets and value - buckets[bucket - 1] <= value_limit:\n            return True\n        if bucket + 1 in buckets and buckets[bucket + 1] - value <= value_limit:\n            return True\n        buckets[bucket] = value\n        if index >= index_limit:\n            del buckets[nums[index - index_limit] // width]\n    return False\n",
+      "example": "[1,5,9,1,5,9], index_limit=2,value_limit=3 gives False.",
+      "codeCpp": "#include <cstddef>\n#include <stdexcept>\n#include <unordered_map>\n#include <vector>\n\nbool nearby_almost_duplicate(const std::vector<int>& nums, int index_limit, int value_limit) {\n    if (index_limit < 0 || value_limit < 0)\n        throw std::invalid_argument(\"limits must be nonnegative\");\n    if (index_limit == 0)\n        return false;\n    const long long width = static_cast<long long>(value_limit) + 1;\n    auto bucket_for = [width](long long value) {\n        return value >= 0 ? value / width : (value + 1) / width - 1;\n    };\n    std::unordered_map<long long, long long> buckets;\n    for (std::size_t index = 0; index < nums.size(); ++index) {\n        long long value = nums[index], bucket = bucket_for(value);\n        if (buckets.count(bucket))\n            return true;\n        auto lower = buckets.find(bucket - 1), upper = buckets.find(bucket + 1);\n        if (lower != buckets.end() && value - lower->second <= value_limit)\n            return true;\n        if (upper != buckets.end() && upper->second - value <= value_limit)\n            return true;\n        buckets[bucket] = value;\n        if (index >= static_cast<std::size_t>(index_limit))\n            buckets.erase(bucket_for(nums[index - index_limit]));\n    }\n    return false;\n}\n",
+      "codeExplanation": [
+        "width=value_limit+1 groups integer values into buckets where any two values differ by at most value_limit. bucket_for explicitly floors negative division, unlike C++ truncation.",
+        "A matching bucket succeeds immediately. Neighboring buckets may also contain close values, so check their actual differences; farther buckets cannot qualify.",
+        "Keep only the prior index_limit values, testing before eviction to include the boundary. Widen arithmetic to long long for int extremes and value_limit+1."
+      ],
+      "trace": {
+        "input": "nums=[-3,-1], index_limit=1,value_limit=2",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "width=3,index=0,value=-3",
+            "Floor bucket is -1; no earlier candidate",
+            "buckets={-1:-3}"
+          ],
+          [
+            "index=1,value=-1",
+            "Floor bucket is also -1",
+            "Existing bucket guarantees difference at most 2"
+          ],
+          [
+            "successful termination",
+            "Indices differ by 1; values differ by 2",
+            "return true before eviction"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "width=3,index=0,value=-3. Floor bucket is -1; no earlier candidate buckets={-1:-3}",
+        "index=1,value=-1. Floor bucket is also -1 Existing bucket guarantees difference at most 2",
+        "successful termination. Indices differ by 1; values differ by 2 return true before eviction"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected; O(n²) worst case",
+        "space": "O(min(n,index_limit+1))",
+        "notes": "n is input length. Test against up to index_limit prior entries before eviction. int limits are nonnegative; long long arithmetic supports int-extreme values and floor buckets."
+      },
+      "cppNotes": "n is input length. Test against up to index_limit prior entries before eviction. int limits are nonnegative; long long arithmetic supports int-extreme values and floor buckets."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "recent_values stores the preceding at most k values before each membership test. k<=0 cannot permit distinct nearby indices.",
+    "If nums[index] is already present, it belongs to an earlier position within distance k and succeeds immediately.",
+    "Otherwise insert current, then erase nums[index-k] once index>=k. Erasing after the test includes the exact-distance-k boundary while preparing the next window."
+  ],
+  "trace": {
+    "input": "nums=[1,2,3,1], k=3",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "indices 0,1",
+        "No duplicates; insert 1,2",
+        "recent_values={1,2}"
+      ],
+      [
+        "index=2",
+        "Insert 3; index<k so no expiration",
+        "recent_values={1,2,3}"
+      ],
+      [
+        "index=3,value=1",
+        "Membership test succeeds before oldest 1 would expire",
+        "return true; distance=3"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(n) expected; O(n²) worst case",
+    "space": "O(min(n,k+1)) for k>0; O(1) otherwise",
+    "notes": "n is vector length. The set briefly contains k+1 entries before eviction; duplicate testing includes exactly distance k."
+  },
+  "cppNotes": "n is vector length. The set briefly contains k+1 entries before eviction; duplicate testing includes exactly distance k."
+}

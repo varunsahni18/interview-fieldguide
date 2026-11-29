@@ -1,0 +1,181 @@
+{
+  "slug": "single-number",
+  "pattern": "XOR cancellation",
+  "summary": "Paired equal values cancel under XOR, leaving the only unpaired value without counting or sorting.",
+  "intuition": [
+    "XOR is associative and commutative, and x XOR x is zero.",
+    "Because every other value appears exactly twice, folding XOR over all positions cancels every pair regardless of order."
+  ],
+  "approaches": [
+    {
+      "name": "Frequency table",
+      "description": "Count every value and find the one with count one. This works under broader multiplicity contracts but needs storage for distinct keys.",
+      "time": "O(n) expected",
+      "space": "O(n)"
+    },
+    {
+      "name": "XOR fold",
+      "description": "Start at zero and XOR every value. This uses the exact twice-except-once promise to remove the need for a map.",
+      "time": "O(n)",
+      "space": "O(1) integer slots"
+    }
+  ],
+  "walkthrough": [
+    "For [4,1,2,1,2], reorder algebraically as 4 XOR (1 XOR 1) XOR (2 XOR 2).",
+    "Both pairs vanish, leaving 4. No actual sorting or reordering is performed."
+  ],
+  "correctness": "Associativity and commutativity permit grouping each repeated value with its equal partner. Each group contributes zero, and XOR with zero preserves the sole value occurring once; the fold therefore equals that value.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1) integer slots",
+    "notes": "This assumes fixed-width integer operations. Python XOR also handles signed inputs correctly, but arbitrarily large integers require bit-length-dependent work. The promise about multiplicities is essential."
+  },
+  "pitfalls": [
+    "A set-based sum identity allocates linear memory and depends on arithmetic range.",
+    "XOR does not identify a unique singleton when other values may have odd counts."
+  ],
+  "variations": [
+    {
+      "name": "Two singleton values",
+      "description": "Every value appears twice except two distinct singletons; return those two in any order.",
+      "intuition": "Their total XOR has a set bit where the singletons differ. Partition by that bit and cancel pairs independently.",
+      "time": "O(n)",
+      "space": "O(1) word slots",
+      "code": "from __future__ import annotations\n\ndef two_singletons(nums: list[int]) -> list[int]:\n    \"\"\"Split pair cancellation by one distinguishing bit.\"\"\"\n    difference = 0\n    for value in nums:\n        difference ^= value\n    bit = difference & -difference\n    first = second = 0\n    for value in nums:\n        if value & bit:\n            first ^= value\n        else:\n            second ^= value\n    return [first, second]\n",
+      "example": "[1,2,1,3,2,5] gives 3 and 5.",
+      "codeCpp": "#include <cstdint>\n#include <vector>\n\nstd::vector<int> two_singletons(const std::vector<int>& nums) {\n    std::uint32_t difference = 0;\n    for (int value : nums) {\n        difference ^= static_cast<std::uint32_t>(value);\n    }\n    const std::uint32_t bit = difference & (0U - difference);\n    int first = 0;\n    int second = 0;\n    for (int value : nums) {\n        if ((static_cast<std::uint32_t>(value) & bit) != 0) {\n            first ^= value;\n        } else {\n            second ^= value;\n        }\n    }\n    return {first, second};\n}\n",
+      "codeExplanation": [
+        "difference XORs all input values, leaving the XOR of the two singletons. Unsigned conversion makes low-bit isolation safe even for INT_MIN.",
+        "bit selects one differing position, ensuring the singletons fall into separate groups.",
+        "Each complete duplicate pair stays in one group and cancels there; first and second therefore recover the two values in arbitrary order."
+      ],
+      "trace": {
+        "input": "nums=[1,2,1,3,2,5]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "XOR all values",
+            "Pairs cancel: difference=3^5=6",
+            "bit=difference&(-difference)=2 using unsigned arithmetic"
+          ],
+          [
+            "Group by bit2 value",
+            "Bit-set group [2,3,2]; other group [1,1,5]",
+            "first=3,second=5 after group XORs"
+          ],
+          [
+            "Input exhausted",
+            "Each group retains one singleton",
+            "Return [3,5]"
+          ]
+        ],
+        "output": "[3,5]"
+      },
+      "walkthrough": [
+        "XOR all values; Pairs cancel: difference=3^5=6; bit=difference&(-difference)=2 using unsigned arithmetic.",
+        "Group by bit2 value; Bit-set group [2,3,2]; other group [1,1,5]; first=3,second=5 after group XORs.",
+        "Input exhausted; Each group retains one singleton; Return [3,5]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is signed-32-bit vector length. Two scans and unsigned low-bit isolation avoid negating INT_MIN; returns two fixed-size values."
+      },
+      "cppNotes": "n is signed-32-bit vector length. Two scans and unsigned low-bit isolation avoid negating INT_MIN; returns two fixed-size values."
+    },
+    {
+      "name": "Missing value from zero through n",
+      "description": "The input contains n distinct values from 0..n; return the missing one.",
+      "intuition": "XOR all expected indices and all observed values so present values cancel.",
+      "time": "O(n)",
+      "space": "O(1) word slots",
+      "code": "from __future__ import annotations\n\ndef missing_number(nums: list[int]) -> int:\n    \"\"\"Cancel the observed values against the complete expected range.\"\"\"\n    missing = len(nums)\n    for index, value in enumerate(nums):\n        missing ^= index ^ value\n    return missing\n",
+      "example": "[3,0,1] is missing 2.",
+      "codeCpp": "#include <vector>\n\nint missing_number(const std::vector<int>& nums) {\n    int missing = static_cast<int>(nums.size());\n    for (int index = 0; index < static_cast<int>(nums.size()); ++index) {\n        missing ^= index ^ nums[index];\n    }\n    return missing;\n}\n",
+      "codeExplanation": [
+        "missing starts at n so the expected set 0..n includes its final endpoint.",
+        "Each iteration XORs both the expected index and observed nums[index].",
+        "Every present number appears once on each side and cancels; the one expected but absent number remains, including n for an otherwise complete prefix."
+      ],
+      "trace": {
+        "input": "nums=[3,0,1]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize missing=3,index=0",
+            "3^0^3",
+            "missing=0"
+          ],
+          [
+            "index=1,value=0",
+            "0^1^0",
+            "missing=1"
+          ],
+          [
+            "index=2,value=1",
+            "1^2^1",
+            "missing=2; return"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "Initialize missing=3,index=0; 3^0^3; missing=0.",
+        "index=1,value=0; 0^1^0; missing=1.",
+        "index=2,value=1; 1^2^1; missing=2; return."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1)",
+        "notes": "n is vector length, with n distinct entries from0..n and n fitting int. XOR includes all expected indices and endpoint n."
+      },
+      "cppNotes": "n is vector length, with n distinct entries from0..n and n fitting int. XOR includes all expected indices and endpoint n."
+    }
+  ],
+  "testNotes": "Checks varied positions and negative singletons; seeded shuffled paired arrays verify XOR cancellation. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "unique begins at zero, the identity for XOR.",
+    "XOR is associative and x^x=0, so each promised duplicate pair cancels regardless of encounter order.",
+    "After all values are consumed only the singleton remains; the multiplicity promise is required because arbitrary repeated counts would not cancel."
+  ],
+  "trace": {
+    "input": "nums=[2,2,1]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "Read2",
+        "unique=0^2",
+        "unique=2"
+      ],
+      [
+        "Read2",
+        "unique=2^2",
+        "unique=0"
+      ],
+      [
+        "Read1",
+        "unique=0^1",
+        "Return 1"
+      ]
+    ],
+    "output": "1"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is signed-int vector length. Every paired value cancels under XOR."
+  },
+  "cppNotes": "n is signed-int vector length. Every paired value cancels under XOR."
+}

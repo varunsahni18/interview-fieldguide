@@ -1,0 +1,171 @@
+{
+  "slug": "clone-graph",
+  "pattern": "Identity-to-clone discovery map",
+  "summary": "Allocate a clone when first discovering an original so cycles can point to an already known destination.",
+  "intuition": [
+    "Copying each neighbor recursively without a memo loops on cycles and duplicates shared nodes.",
+    "The old-to-new dictionary doubles as the visited set and guarantees one clone per reachable identity."
+  ],
+  "approaches": [
+    {
+      "name": "Per-edge recursive copying",
+      "description": "Copy a node and recursively copy every neighbor without remembering originals; cycles do not terminate and shared subgraphs are duplicated. A visited mapping is essential, not optional.",
+      "time": "Unbounded on cyclic input",
+      "space": "Unbounded on cyclic input"
+    },
+    {
+      "name": "Iterative graph cloning",
+      "description": "Create the root clone, traverse originals with a worklist, allocate unseen neighbors once, and append mapped neighbors in original adjacency order.",
+      "time": "O(V+E) expected",
+      "space": "O(V+E) output and O(V) auxiliary"
+    }
+  ],
+  "walkthrough": [
+    "For 1↔2, allocate clone 1 and then clone 2 while visiting node 1.",
+    "When visiting node 2, clone 1 already exists, so connect back to it rather than recursing forever."
+  ],
+  "correctness": "Every discovered original has exactly one dictionary entry holding a fresh clone. Processing an outgoing adjacency entry appends exactly its mapped clone, so after all originals are processed values, multiplicity, self-loops and edge order match without sharing original nodes.",
+  "complexity": {
+    "time": "O(V+E) expected",
+    "space": "O(V+E) output and O(V) auxiliary",
+    "notes": "V,E count reachable nodes and adjacency entries. Hash keys are node identities. The input graph is not changed; iteration avoids deep-recursion failure."
+  },
+  "pitfalls": [
+    "Map by identity rather than value in the generalized contract.",
+    "Create a neighbor’s clone before scheduling its traversal."
+  ],
+  "variations": [
+    {
+      "name": "Clone multiple graph roots together",
+      "description": "Return clones for all supplied roots, preserving shared reachable nodes across roots. Uses original Node.",
+      "intuition": "Use one mapping for the whole root set rather than independently cloning overlapping components.",
+      "time": "O(V+E) expected",
+      "space": "O(V+E) output and O(V) auxiliary",
+      "code": "def clone_roots(roots: list[Node | None]) -> list[Node | None]:\n    \"\"\"Return clones for all supplied roots, preserving shared reachable nodes across roots. Uses original Node.\"\"\"\n    clones = {}\n    pending = []\n    for root in roots:\n        if root is not None and root not in clones:\n            clones[root] = Node(root.val)\n            pending.append(root)\n    while pending:\n        original = pending.pop()\n        for neighbor in original.neighbors:\n            if neighbor not in clones:\n                clones[neighbor] = Node(neighbor.val)\n                pending.append(neighbor)\n            clones[original].neighbors.append(clones[neighbor])\n    return [clones.get(root) for root in roots]\n",
+      "example": "Roots A and B with A→B return clones where clone(A).neighbor is clone(B).",
+      "codeCpp": "#include <unordered_map>\n#include <vector>\n\nstd::vector<Node*> clone_roots(const std::vector<Node*>& roots) {\n    std::unordered_map<Node*, Node*> clones;\n    std::vector<Node*> pending;\n    for (auto root : roots) {\n        if (root && !clones.count(root)) {\n            clones[root] = new Node(root->val);\n            pending.push_back(root);\n        }\n    }\n    while (!pending.empty()) {\n        auto original = pending.back();\n        pending.pop_back();\n        for (auto neighbor : original->neighbors) {\n            if (!clones.count(neighbor)) {\n                clones[neighbor] = new Node(neighbor->val);\n                pending.push_back(neighbor);\n            }\n            clones[original]->neighbors.push_back(clones[neighbor]);\n        }\n    }\n    std::vector<Node*> result;\n    for (auto root : roots)\n        result.push_back(root ? clones[root] : nullptr);\n    return result;\n}\n",
+      "cppNotes": "R is supplied root slots; V,E cover their union of reachable graph identities and adjacency entries. One map preserves sharing across roots, including duplicate root slots.",
+      "codeExplanation": [
+        "Initialize a single clones map across all supplied roots so shared reachable nodes remain shared in output, rather than cloning each root independently.",
+        "Seed each distinct nonnull root once, then process adjacency entries exactly as the original graph clone. Already seeded root nodes are reused when encountered through another root.",
+        "Build result in original root order, mapping null roots to null and duplicate roots to the same clone pointer. Ownership is shared across result roots, so reclaim the union of reachable clone identities once."
+      ],
+      "trace": {
+        "input": "roots=[A,B,null], A.neighbors=[B], B.neighbors=[]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "seed roots A,B,null",
+            "clones={A:A',B:B'}, pending=[A,B]"
+          ],
+          [
+            "process B then A",
+            "B' stays leaf; A edge reuses seeded B'"
+          ],
+          [
+            "assemble output",
+            "result=[A',B',null] with A'.neighbors[0]==result[1]"
+          ]
+        ],
+        "output": "Return three root slots preserving their shared B clone."
+      },
+      "walkthrough": [
+        "seed roots A,B,null: clones={A:A',B:B'}, pending=[A,B]",
+        "process B then A: B' stays leaf; A edge reuses seeded B'",
+        "assemble output: result=[A',B',null] with A'.neighbors[0]==result[1]",
+        "Return three root slots preserving their shared B clone."
+      ],
+      "complexityCpp": {
+        "time": "O(R+V+E) expected",
+        "space": "O(V) auxiliary plus O(R+V+E) output",
+        "notes": "R is supplied root slots; V,E cover their union of reachable graph identities and adjacency entries. One map preserves sharing across roots, including duplicate root slots."
+      }
+    },
+    {
+      "name": "Clone an induced allowed-node subgraph",
+      "description": "Keep only nodes reachable through allowed identities, dropping edges to disallowed nodes. Uses original Node.",
+      "intuition": "Apply the allowed predicate before discovery, so traversal cannot pass through removed nodes.",
+      "time": "O(V+E) expected over explored allowed nodes",
+      "space": "O(V+E) output",
+      "code": "def clone_allowed(root: Node | None, allowed: set[Node]) -> Node | None:\n    \"\"\"Keep only nodes reachable through allowed identities, dropping edges to disallowed nodes. Uses original Node.\"\"\"\n    if root is None or root not in allowed:\n        return None\n    clones = {root: Node(root.val)}\n    pending = [root]\n    while pending:\n        original = pending.pop()\n        for neighbor in original.neighbors:\n            if neighbor not in allowed:\n                continue\n            if neighbor not in clones:\n                clones[neighbor] = Node(neighbor.val)\n                pending.append(neighbor)\n            clones[original].neighbors.append(clones[neighbor])\n    return clones[root]\n",
+      "example": "A↔B with allowed={A} produces an isolated clone A.",
+      "codeCpp": "#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nNode* clone_allowed(Node* root, const std::unordered_set<Node*>& allowed) {\n    if (!root || !allowed.count(root))\n        return nullptr;\n    std::unordered_map<Node*, Node*> clones{{root, new Node(root->val)}};\n    std::vector<Node*> pending{root};\n    while (!pending.empty()) {\n        auto original = pending.back();\n        pending.pop_back();\n        for (auto neighbor : original->neighbors) {\n            if (!allowed.count(neighbor))\n                continue;\n            if (!clones.count(neighbor)) {\n                clones[neighbor] = new Node(neighbor->val);\n                pending.push_back(neighbor);\n            }\n            clones[original]->neighbors.push_back(clones[neighbor]);\n        }\n    }\n    return clones[root];\n}\n",
+      "cppNotes": "V counts allowed nodes reached through allowed paths and E their inspected adjacency entries, including edges discarded at the boundary. Output omits disallowed identities and is caller-owned.",
+      "codeExplanation": [
+        "Reject a null or disallowed root before allocating. Membership uses original identities, so equal-valued disallowed nodes are still excluded.",
+        "For each adjacency entry, check allowed before discovery or edge emission. Dropping disallowed edges also prevents traversing through a forbidden node to an otherwise allowed descendant.",
+        "Use one clones map for the reachable allowed portion and preserve surviving adjacency order. The output is the allowed induced graph restricted to nodes reachable from this root through allowed nodes."
+      ],
+      "trace": {
+        "input": "root=A, allowed={A}, A.neighbors=[B]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "root A is allowed",
+            "Allocate A'; pending=[A]"
+          ],
+          [
+            "process edge A->B",
+            "B absent from allowed; skip allocation and edge"
+          ],
+          [
+            "pending empty",
+            "A'.neighbors=[]; return A'"
+          ]
+        ],
+        "output": "Return an isolated A clone; root=B with the same allowed set would return null."
+      },
+      "walkthrough": [
+        "root A is allowed: Allocate A'; pending=[A]",
+        "process edge A->B: B absent from allowed; skip allocation and edge",
+        "pending empty: A'.neighbors=[]; return A'",
+        "Return an isolated A clone; root=B with the same allowed set would return null."
+      ],
+      "complexityCpp": {
+        "time": "O(V+E) expected",
+        "space": "O(V) auxiliary plus O(V+E) output",
+        "notes": "V counts allowed nodes reached through allowed paths and E their inspected adjacency entries, including edges discarded at the boundary. Output omits disallowed identities and is caller-owned."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "clones maps original pointers to new Node pointers, never labels. Create the root copy before traversing edges so cycles can refer back to it.",
+    "pending contains originals whose adjacency lists still need copying. Allocate a neighbor only on its first discovery, then append the mapped clone for every adjacency entry.",
+    "A known neighbor still appends its edge, preserving cycles, repeated adjacency entries, and order. The input graph is unchanged; the caller owns every returned reachable clone and must reclaim distinct nodes once."
+  ],
+  "trace": {
+    "input": "graph: A(val1) neighbors=[B]; B(val2) neighbors=[A]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "discover A",
+        "clones[A]=A'; pending=[A]"
+      ],
+      [
+        "process A adjacency B",
+        "Allocate B'; append A'.neighbors=[B']; pending=[B]"
+      ],
+      [
+        "process B adjacency A",
+        "Reuse A'; append B'.neighbors=[A']; pending empty"
+      ]
+    ],
+    "output": "Return A', an independent two-node cycle."
+  },
+  "complexityCpp": {
+    "time": "O(V+E) expected",
+    "space": "O(V+E) output and O(V) auxiliary",
+    "notes": "V,E count reachable original nodes and adjacency entries. Pointer-key hashing gives expected O(V+E) time; the map/worklist use O(V), and newly allocated caller-owned output stores O(V+E). The source is unchanged."
+  },
+  "cppNotes": "V,E count reachable original nodes and adjacency entries. Pointer-key hashing gives expected O(V+E) time; the map/worklist use O(V), and newly allocated caller-owned output stores O(V+E). The source is unchanged."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "generate-parentheses",
+  "pattern": "Prefix-valid backtracking",
+  "summary": "Prune invalid prefixes instead of generating all binary strings, and recognize the Catalan-sized output.",
+  "intuition": [
+    "A valid prefix never contains more closing parentheses than opening ones.",
+    "Once n opens have been used, only closes remain; before then, branch only when each prefix stays valid."
+  ],
+  "approaches": [
+    {
+      "name": "Generate every string",
+      "description": "Generate all 2^(2n) strings of parentheses and scan each for balanced prefixes and total balance zero.",
+      "time": "O(n · 4^n)",
+      "space": "O(n), excluding output"
+    },
+    {
+      "name": "Constrained prefix search",
+      "description": "Track open and close counts. Add an open below n; add a close only below the open count. At length 2n, join the path.",
+      "time": "O(n · Cₙ)",
+      "space": "O(n) auxiliary; O(n · Cₙ) output"
+    }
+  ],
+  "walkthrough": [
+    "For n=2, the first branch opens twice, then must close twice: (()).",
+    "After the prefix (), an open is allowed and the final close produces ()(). A prefix beginning with ) is never explored."
+  ],
+  "correctness": "The count guards maintain closes≤opens≤n, so every length-2n leaf is balanced. Every valid string satisfies those guards at every prefix; the corresponding branch remains available and is generated exactly once.",
+  "complexity": {
+    "time": "O(n · Cₙ)",
+    "space": "O(n) auxiliary; O(n · Cₙ) output",
+    "notes": "Cₙ is the nth Catalan number, approximately 4^n/(n^(3/2)√π). Joining each completed path costs O(n). Recursion depth 2n is small for the original n≤8."
+  },
+  "pitfalls": [
+    "Checking only equal final counts admits invalid prefixes such as )( .",
+    "The close guard compares closes with opens, not with n alone."
+  ],
+  "variations": [
+    {
+      "name": "Bound the nesting depth",
+      "description": "Return balanced strings using n pairs whose maximum nesting depth is at most limit. Uses the original Solution class in scope.",
+      "intuition": "Filter generated strings by their running balance; for large output one would instead add the bound during recursion.",
+      "time": "O(n · Cₙ)",
+      "space": "O(n · Cₙ) including generated strings",
+      "code": "from __future__ import annotations\n\ndef bounded_parentheses(n: int, limit: int) -> list[str]:\n    \"\"\"Retain strings whose stack height stays within limit.\"\"\"\n    results: list[str] = []\n    for text in Solution().generateParenthesis(n):\n        balance = 0\n        for character in text:\n            balance += 1 if character == '(' else -1\n            if balance > limit:\n                break\n        else:\n            results.append(text)\n    return results\n",
+      "example": "n=3, limit=1 gives only ()()().",
+      "codeCpp": "#include <string>\n#include <vector>\n\nstd::vector<std::string> bounded_parentheses(int n, int limit) {\n    std::vector<std::string> result;\n    for (const auto& text : Solution{}.generateParenthesis(n)) {\n        int balance = 0;\n        bool allowed = true;\n        for (char character : text) {\n            balance += character == '(' ? 1 : -1;\n            if (balance > limit) {\n                allowed = false;\n                break;\n            }\n        }\n        if (allowed)\n            result.push_back(text);\n    }\n    return result;\n}\n",
+      "cppNotes": "n is pair count and C_n nth Catalan number. The original generator materializes every balanced string before depth filtering.",
+      "codeExplanation": [
+        "bounded_parentheses calls the original generator, whose results are already balanced, then filters only their maximum depth.",
+        "balance adds one for an opening and subtracts one for a closing; exceeding limit rejects the string immediately.",
+        "allowed strings are copied into result. The filter avoids new correctness conditions for balance but still pays to generate every original string."
+      ],
+      "trace": {
+        "input": "n=3,limit=1",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "text=\"((()))\"",
+            "balance goes 1 then 2>1",
+            "Reject; likewise reject \"(()())\" and \"(())()\""
+          ],
+          [
+            "text=\"()(())\"",
+            "balance follows 1,0,1,2>1",
+            "Reject"
+          ],
+          [
+            "text=\"()()()\"",
+            "balance follows 1,0,1,0,1,0",
+            "Accept; return only \"()()()\""
+          ]
+        ],
+        "output": "[\"()()()\"]"
+      },
+      "walkthrough": [
+        "text=\"((()))\"; balance goes 1 then 2>1; Reject; likewise reject \"(()())\" and \"(())()\".",
+        "text=\"()(())\"; balance follows 1,0,1,2>1; Reject.",
+        "text=\"()()()\"; balance follows 1,0,1,0,1,0; Accept; return only \"()()()\"."
+      ],
+      "complexityCpp": {
+        "time": "O(n C_n)",
+        "space": "O(n C_n)",
+        "notes": "n is pair count and C_n nth Catalan number. The original generator materializes every balanced string before depth filtering."
+      }
+    },
+    {
+      "name": "Count without listing",
+      "description": "Return the number of balanced strings for n pairs.",
+      "intuition": "Use C₀=1 and Cᵢ=Σ CⱼCᵢ₋₁₋ⱼ by splitting at the close matching the first open.",
+      "time": "O(n²) integer arithmetic operations",
+      "space": "O(n) integers, with growing bit lengths",
+      "code": "from __future__ import annotations\n\ndef count_parentheses(n: int) -> int:\n    \"\"\"Compute the Catalan recurrence exactly.\"\"\"\n    counts = [0] * (n + 1)\n    counts[0] = 1\n    for size in range(1, n + 1):\n        counts[size] = sum((counts[left] * counts[size - 1 - left] for left in range(size)))\n    return counts[n]\n",
+      "example": "n=3 gives 5.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t count_parentheses(int n) {\n    std::vector<std::uint64_t> counts(static_cast<std::size_t>(n) + 1, 0);\n    counts[0] = 1;\n    for (int size = 1; size <= n; ++size)\n        for (int left = 0; left < size; ++left) {\n            const auto a = counts[left], b = counts[size - 1 - left];\n            if (b && a > std::numeric_limits<std::uint64_t>::max() / b)\n                throw std::overflow_error(\"Catalan count exceeds uint64_t\");\n            const auto term = a * b;\n            if (counts[size] > std::numeric_limits<std::uint64_t>::max() - term)\n                throw std::overflow_error(\"Catalan count exceeds uint64_t\");\n            counts[size] += term;\n        }\n    return counts.back();\n}\n",
+      "cppNotes": "n is pair count. The Catalan recurrence stores n+1 checked uint64_t totals and checks each product before addition.",
+      "codeExplanation": [
+        "counts[0]=1 counts the empty balanced string. A nonempty string uniquely splits as (left-part) followed by a right-part.",
+        "For each size and left, counts[left]*counts[size-1-left] counts that split, and summing all left sizes gives the Catalan number.",
+        "Both multiplication and addition are checked before execution; counts stores exact uint64_t values until the declared capacity is exceeded."
+      ],
+      "trace": {
+        "input": "n=3",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "size=1",
+            "left=0 gives counts[0]*counts[0]",
+            "counts[1]=1"
+          ],
+          [
+            "size=2",
+            "Splits contribute 1+1",
+            "counts[2]=2"
+          ],
+          [
+            "size=3",
+            "Splits contribute 1*2+1*1+2*1",
+            "counts[3]=5; return"
+          ]
+        ],
+        "output": "5"
+      },
+      "walkthrough": [
+        "size=1; left=0 gives counts[0]*counts[0]; counts[1]=1.",
+        "size=2; Splits contribute 1+1; counts[2]=2.",
+        "size=3; Splits contribute 1*2+1*1+2*1; counts[3]=5; return."
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n)",
+        "notes": "n is pair count. The Catalan recurrence stores n+1 checked uint64_t totals and checks each product before addition."
+      }
+    }
+  ],
+  "testNotes": "Checks exact outputs for one/two pairs and the Catalan count for three; variants exercise a depth-one limit and count-only output. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is pair count and C_n nth Catalan number. Copies of completed length-2n strings dominate; recursion depth is 2n.",
+  "codeExplanation": [
+    "opened and closed count parentheses already in path, preserving 0<=closed<=opened<=n.",
+    "An opening is allowed only while opened<n; a closing only while closed<opened, so an invalid prefix is never explored.",
+    "closed==n implies both counts are n and path is balanced. result copies it, while pop_back restores the parent prefix."
+  ],
+  "trace": {
+    "input": "n=2",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "path=\"(\"",
+        "opened=1,closed=0; choose another opening",
+        "path=\"((\""
+      ],
+      [
+        "path=\"((\"",
+        "Only closings are legal",
+        "Emit \"(())\""
+      ],
+      [
+        "Backtrack to \"(\"",
+        "Choose closing, then another pair",
+        "Emit \"()()\"; return two strings"
+      ]
+    ],
+    "output": "[\"(())\",\"()()\"]"
+  },
+  "complexityCpp": {
+    "time": "O(n C_n)",
+    "space": "O(n) auxiliary plus O(n C_n) output",
+    "notes": "n is pair count and C_n nth Catalan number. Copies of completed length-2n strings dominate; recursion depth is 2n."
+  }
+}

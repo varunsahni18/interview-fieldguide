@@ -1,0 +1,180 @@
+{
+  "slug": "min-stack",
+  "pattern": "Augmented stack state",
+  "summary": "Store the minimum of each stack prefix so removing the top also restores its previous minimum.",
+  "intuition": [
+    "A single current-minimum variable loses information when the minimum is popped.",
+    "Associate every value with the minimum including that value; both histories then move together."
+  ],
+  "approaches": [
+    {
+      "name": "Scan for each minimum",
+      "description": "Store values normally; implement getMin with a full min scan. Push, pop and top remain constant time.",
+      "time": "O(n) per getMin",
+      "space": "O(n)"
+    },
+    {
+      "name": "Prefix minima",
+      "description": "Store pairs (value, minimum_so_far). Every supported operation touches only the final pair.",
+      "time": "O(1) amortized per update; O(1) top/getMin",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "Push -2, 0, -3: prefix minima are -2, -2, -3.",
+    "Pop -3; the top pair already contains minimum -2, so no scan is needed."
+  ],
+  "correctness": "For each stored position its second field equals the minimum of all values through that position. Push extends this invariant using min(previous_min, value); pop exposes the invariant for the previous prefix.",
+  "complexity": {
+    "time": "O(1) amortized per update; O(1) top/getMin",
+    "space": "O(n)",
+    "notes": "n is the current stack size. getMin, top and pop require a nonempty stack per the judge contract; this implementation raises IndexError otherwise. Python list resizing makes push/pop amortized constant time rather than a strict worst-case allocation guarantee."
+  },
+  "pitfalls": [
+    "Duplicate minima must be retained through multiple pops.",
+    "Keep values and their minimum history synchronized."
+  ],
+  "variations": [
+    {
+      "name": "Track maximum too",
+      "description": "Support push, pop, minimum and maximum; nonempty queries are required.",
+      "intuition": "Extend each prefix aggregate to retain both extrema.",
+      "time": "O(1) amortized updates; O(1) queries",
+      "space": "O(n)",
+      "code": "class MinMaxStack:\n    \"\"\"Support push, pop, minimum and maximum; nonempty queries are required.\"\"\"\n\n    def __init__(self) -> None:\n        self.entries = []\n\n    def push(self, value: int) -> None:\n        low = min(value, self.entries[-1][1]) if self.entries else value\n        high = max(value, self.entries[-1][2]) if self.entries else value\n        self.entries.append((value, low, high))\n\n    def pop(self) -> int:\n        return self.entries.pop()[0]\n\n    def minimum(self) -> int:\n        return self.entries[-1][1]\n\n    def maximum(self) -> int:\n        return self.entries[-1][2]\n",
+      "example": "Pushing 3,1,5 gives minimum 1 and maximum 5.",
+      "codeCpp": "#include <algorithm>\n#include <array>\n#include <stdexcept>\n#include <vector>\n\nclass MinMaxStack {\n    std::vector<std::array<int, 3>> entries_;\n\n  public:\n    void push(int value) {\n        int low = entries_.empty() ? value : std::min(value, entries_.back()[1]);\n        int high = entries_.empty() ? value : std::max(value, entries_.back()[2]);\n        entries_.push_back({value, low, high});\n    }\n    int pop() {\n        if (entries_.empty())\n            throw std::out_of_range(\"stack is empty\");\n        int value = entries_.back()[0];\n        entries_.pop_back();\n        return value;\n    }\n    int minimum() const {\n        if (entries_.empty())\n            throw std::out_of_range(\"stack is empty\");\n        return entries_.back()[1];\n    }\n    int maximum() const {\n        if (entries_.empty())\n            throw std::out_of_range(\"stack is empty\");\n        return entries_.back()[2];\n    }\n};\n",
+      "cppNotes": "n is maximum stack size reached; vector capacity may remain after pops. Vector push is amortized constant; pop and cached extrema queries are constant. Empty operations throw.",
+      "codeExplanation": [
+        "Each entries_ element stores value, prefix minimum, and prefix maximum in that order. The first entry seeds both extrema directly.",
+        "push combines the new value with entries_.back()[1] and [2]. Keeping extrema per prefix handles duplicate maxima/minima without special frequency counters.",
+        "minimum and maximum read the cached fields, while pop returns the removed value and reveals the previous prefix’s extrema. Empty operations throw before accessing the vector."
+      ],
+      "trace": {
+        "input": "push(3), push(1), push(5), minimum(), maximum(), pop()",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "push(3), push(1)",
+            "entries_=[(3,3,3),(1,1,3)]"
+          ],
+          [
+            "push(5)",
+            "Append (5,1,5); minimum=1, maximum=5"
+          ],
+          [
+            "pop()",
+            "Return 5; remaining extrema are minimum=1, maximum=3"
+          ]
+        ],
+        "output": "Before the pop the extrema are 1 and 5; afterward they are 1 and 3."
+      },
+      "walkthrough": [
+        "push(3), push(1): entries_=[(3,3,3),(1,1,3)]",
+        "push(5): Append (5,1,5); minimum=1, maximum=5",
+        "pop(): Return 5; remaining extrema are minimum=1, maximum=3",
+        "Before the pop the extrema are 1 and 5; afterward they are 1 and 3."
+      ],
+      "complexityCpp": {
+        "time": "O(1) amortized updates; O(1) queries",
+        "space": "O(n)",
+        "notes": "n is maximum stack size reached; vector capacity may remain after pops. Vector push is amortized constant; pop and cached extrema queries are constant. Empty operations throw."
+      }
+    },
+    {
+      "name": "Minimum queue",
+      "description": "Provide enqueue, dequeue and minimum for a FIFO queue, with nonempty removal/queries.",
+      "intuition": "Two min-stacks divide the queue; transfer only when the outgoing stack is empty. Each value transfers once.",
+      "time": "O(1) amortized per operation; O(n) worst-case transfer",
+      "space": "O(n)",
+      "code": "class MinQueue:\n    \"\"\"Provide enqueue, dequeue and minimum for a FIFO queue, with nonempty removal/queries.\"\"\"\n\n    def __init__(self) -> None:\n        self.incoming = []\n        self.outgoing = []\n\n    @staticmethod\n    def _push(stack, value):\n        stack.append((value, min(value, stack[-1][1]) if stack else value))\n\n    def enqueue(self, value: int) -> None:\n        self._push(self.incoming, value)\n\n    def dequeue(self) -> int:\n        if not self.outgoing:\n            while self.incoming:\n                self._push(self.outgoing, self.incoming.pop()[0])\n        return self.outgoing.pop()[0]\n\n    def minimum(self) -> int:\n        return min((stack[-1][1] for stack in (self.incoming, self.outgoing) if stack))\n",
+      "example": "Enqueue 3,1,2 then dequeue 3: minimum remains 1.",
+      "codeCpp": "#include <algorithm>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nclass MinQueue {\n    std::vector<std::pair<int, int>> incoming_, outgoing_;\n    static void push_entry(std::vector<std::pair<int, int>>& stack, int value) {\n        stack.emplace_back(value, stack.empty() ? value : std::min(value, stack.back().second));\n    }\n\n  public:\n    void enqueue(int value) {\n        push_entry(incoming_, value);\n    }\n    int dequeue() {\n        if (outgoing_.empty()) {\n            while (!incoming_.empty()) {\n                int value = incoming_.back().first;\n                incoming_.pop_back();\n                push_entry(outgoing_, value);\n            }\n        }\n        if (outgoing_.empty())\n            throw std::out_of_range(\"queue is empty\");\n        int value = outgoing_.back().first;\n        outgoing_.pop_back();\n        return value;\n    }\n    int minimum() const {\n        if (incoming_.empty() && outgoing_.empty())\n            throw std::out_of_range(\"queue is empty\");\n        if (incoming_.empty())\n            return outgoing_.back().second;\n        if (outgoing_.empty())\n            return incoming_.back().second;\n        return std::min(incoming_.back().second, outgoing_.back().second);\n    }\n};\n",
+      "cppNotes": "n is maximum queued element count reached; both vector capacities may remain after dequeues. Each element is pushed into incoming, transferred at most once, and popped from outgoing once. dequeue can take O(n) for one transfer, but total sequence cost is linear.",
+      "codeExplanation": [
+        "incoming_ receives new values; outgoing_ serves removals in reverse stack order. push_entry caches a prefix minimum on either stack.",
+        "When outgoing_ is empty, transfer every incoming_ entry. Reversal places the oldest queued value on top, and recomputing minima makes them valid for the new stack order.",
+        "minimum takes the smaller cached minimum of the two nonempty stacks. Each value transfers at most once, so an expensive dequeue is paid for by earlier enqueues."
+      ],
+      "trace": {
+        "input": "enqueue(3), enqueue(1), enqueue(2), dequeue(), minimum()",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "enqueue 3,1,2",
+            "incoming_=[(3,3),(1,1),(2,1)]; outgoing_=[]"
+          ],
+          [
+            "dequeue requests an empty outgoing_",
+            "Transfer 2,1,3; outgoing_=[(2,2),(1,1),(3,1)]"
+          ],
+          [
+            "remove top 3",
+            "outgoing_=[(2,2),(1,1)]; dequeue returns 3"
+          ],
+          [
+            "minimum()",
+            "incoming_ empty; outgoing_.back().second=1"
+          ]
+        ],
+        "output": "Return 3 from dequeue and 1 from minimum."
+      },
+      "walkthrough": [
+        "enqueue 3,1,2: incoming_=[(3,3),(1,1),(2,1)]; outgoing_=[]",
+        "dequeue requests an empty outgoing_: Transfer 2,1,3; outgoing_=[(2,2),(1,1),(3,1)]",
+        "remove top 3: outgoing_=[(2,2),(1,1)]; dequeue returns 3",
+        "minimum(): incoming_ empty; outgoing_.back().second=1",
+        "Return 3 from dequeue and 1 from minimum."
+      ],
+      "complexityCpp": {
+        "time": "O(1) amortized per operation; O(n) worst-case transfer",
+        "space": "O(n)",
+        "notes": "n is maximum queued element count reached; both vector capacities may remain after dequeues. Each element is pushed into incoming, transferred at most once, and popped from outgoing once. dequeue can take O(n) for one transfer, but total sequence cost is linear."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "entries_ pairs each value with the minimum of the stack prefix ending at that entry. push computes its second field from the previous minimum and the new value.",
+    "pop removes the value and its cached prefix minimum together. Older prefix minima remain intact, including when equal minimum values occur more than once.",
+    "require_value rejects empty queries before back() is read. top returns the first field and getMin returns the second field of the last pair, so neither scans the stack."
+  ],
+  "trace": {
+    "input": "push(-2), push(0), push(-3), getMin(), pop(), top(), getMin()",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "push(-2), push(0)",
+        "entries_=[(-2,-2),(0,-2)]"
+      ],
+      [
+        "push(-3), getMin()",
+        "Append (-3,-3); getMin returns -3"
+      ],
+      [
+        "pop()",
+        "Remove (-3,-3); entries_=[(-2,-2),(0,-2)]"
+      ],
+      [
+        "top(), getMin()",
+        "Return 0 and -2 from the remaining last pair"
+      ]
+    ],
+    "output": "The minimum is restored to -2 after popping -3."
+  },
+  "complexityCpp": {
+    "time": "O(1) amortized per update; O(1) top/getMin",
+    "space": "O(n)",
+    "notes": "n is the maximum stack size reached over this object’s lifetime: vector capacity may remain after pops. Push is amortized O(1) and can reallocate in O(n); pop/top/getMin are O(1). Empty queries throw std::out_of_range."
+  },
+  "cppNotes": "n is the maximum stack size reached over this object’s lifetime: vector capacity may remain after pops. Push is amortized O(1) and can reallocate in O(n); pop/top/getMin are O(1). Empty queries throw std::out_of_range."
+}

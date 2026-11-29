@@ -1,0 +1,171 @@
+{
+  "slug": "same-tree",
+  "pattern": "Paired traversal",
+  "summary": "Compare node presence and value at corresponding positions, not merely traversal value sequences.",
+  "intuition": [
+    "Identical preorder values can describe different shapes when missing children are ignored.",
+    "Traverse pairs of corresponding nodes and reject any presence or value mismatch immediately."
+  ],
+  "approaches": [
+    {
+      "name": "Null-marked serialization",
+      "description": "Serialize both trees including null child markers and compare the resulting lists.",
+      "time": "O(n+m)",
+      "space": "O(n+m)"
+    },
+    {
+      "name": "Iterative paired DFS",
+      "description": "Pop corresponding nodes. Skip paired nulls, reject one-sided nulls or unequal values, and push corresponding child pairs.",
+      "time": "O(n+m) worst case",
+      "space": "O(h₁+h₂)"
+    }
+  ],
+  "walkthrough": [
+    "[1,2,3] and [1,2,3] match at root 1 and child pair 2,2.",
+    "The child pair 3,3 and all null pairs also match, so the answer is true."
+  ],
+  "correctness": "Every tree position appears in one compared pair. The algorithm accepts exactly when each pair agrees on node existence and, where present, on value, which is precisely structural equality.",
+  "complexity": {
+    "time": "O(n+m) worst case",
+    "space": "O(h₁+h₂)",
+    "notes": "n,m are tree sizes. Mismatch can end traversal early; when trees match their sizes are equal. Iterative traversal avoids recursion overflow."
+  },
+  "pitfalls": [
+    "Duplicate values do not imply structural equality.",
+    "Both empty trees are equal."
+  ],
+  "variations": [
+    {
+      "name": "Compare shape only",
+      "description": "Ignore values and return whether two binary trees have identical child structure. Uses original TreeNode.",
+      "intuition": "Remove only the value comparison; positional null checks remain essential.",
+      "time": "O(n+m)",
+      "space": "O(h₁+h₂)",
+      "code": "def same_shape(first: TreeNode | None, second: TreeNode | None) -> bool:\n    \"\"\"Ignore values and return whether two binary trees have identical child structure. Uses original TreeNode.\"\"\"\n    pending = [(first, second)]\n    while pending:\n        left, right = pending.pop()\n        if left is None or right is None:\n            if left is not right:\n                return False\n        else:\n            pending.extend([(left.left, right.left), (left.right, right.right)])\n    return True\n",
+      "example": "[1,2] and [9,8] have the same shape.",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nbool same_shape(TreeNode* first, TreeNode* second) {\n    std::vector<std::pair<TreeNode*, TreeNode*>> pending{{first, second}};\n    while (!pending.empty()) {\n        auto [left, right] = pending.back();\n        pending.pop_back();\n        if (!left || !right) {\n            if (left != right)\n                return false;\n        } else {\n            pending.emplace_back(left->left, right->left);\n            pending.emplace_back(left->right, right->right);\n        }\n    }\n    return true;\n}\n",
+      "cppNotes": "n,m and h1,h2 are tree sizes/heights. Paired DFS checks only existence, storing O(h1+h2) pointers.",
+      "codeExplanation": [
+        "Use the same paired structural traversal as isSameTree, but deliberately omit val comparison because the changed contract concerns shape alone.",
+        "Two null pointers represent a matching missing branch. Exactly one null pointer immediately returns false; no node value can repair that structural difference.",
+        "When both nodes exist, append their corresponding children to pending. Successful exhaustion means every branch exists in the same position despite different labels."
+      ],
+      "trace": {
+        "input": "first=[1,2], second=[9,8]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pair roots1,9",
+            "Both exist; ignore different values and push child pairs"
+          ],
+          [
+            "pair right children null,null",
+            "Accept empty branches"
+          ],
+          [
+            "pair left children2,8",
+            "Both exist; accept their paired null children and finish"
+          ]
+        ],
+        "output": "Return true; both trees have one left child."
+      },
+      "walkthrough": [
+        "pair roots1,9: Both exist; ignore different values and push child pairs",
+        "pair right children null,null: Accept empty branches",
+        "pair left children2,8: Both exist; accept their paired null children and finish",
+        "Return true; both trees have one left child."
+      ],
+      "complexityCpp": {
+        "time": "O(n+m)",
+        "space": "O(h₁+h₂)",
+        "notes": "n,m and h1,h2 are tree sizes/heights. Paired DFS checks only existence, storing O(h1+h2) pointers."
+      }
+    },
+    {
+      "name": "Check whether a subtree occurs",
+      "description": "Return whether target is structurally equal to a subtree of root; an empty target counts as present. Uses original TreeNode and Solution.",
+      "intuition": "Try equality only at matching root values, while iteratively visiting candidate roots.",
+      "time": "O(nm) worst case",
+      "space": "O(h₁+h₂)",
+      "code": "def contains_subtree(root: TreeNode | None, target: TreeNode | None) -> bool:\n    \"\"\"Return whether target is structurally equal to a subtree of root; an empty target counts as present. Uses original TreeNode and Solution.\"\"\"\n    if target is None:\n        return True\n    pending = [root] if root else []\n    while pending:\n        node = pending.pop()\n        if node.val == target.val and Solution().isSameTree(node, target):\n            return True\n        if node.left:\n            pending.append(node.left)\n        if node.right:\n            pending.append(node.right)\n    return False\n",
+      "example": "[3,4,5,1,2] contains subtree [4,1,2].",
+      "codeCpp": "#include <vector>\n\nbool contains_subtree(TreeNode* root, TreeNode* target) {\n    if (!target)\n        return true;\n    std::vector<TreeNode*> pending;\n    if (root)\n        pending.push_back(root);\n    while (!pending.empty()) {\n        auto node = pending.back();\n        pending.pop_back();\n        if (node->val == target->val && Solution().isSameTree(node, target))\n            return true;\n        if (node->left)\n            pending.push_back(node->left);\n        if (node->right)\n            pending.push_back(node->right);\n    }\n    return false;\n}\n",
+      "cppNotes": "n,m are main and target tree sizes, h1,h2 their heights. Up to n candidates may each trigger an O(m) same-tree comparison; DFS frontiers use O(h1+h2).",
+      "codeExplanation": [
+        "An empty target is a subtree of every tree. Otherwise pending enumerates possible target-root positions in the larger tree.",
+        "Only a candidate with the same root value calls Solution().isSameTree. That full comparison checks both descendant shape and labels, rather than merely checking a matching preorder prefix.",
+        "Return true on the first complete match; if all candidates fail, return false. Repeated equal candidate labels can require many repeated comparisons, giving the stated O(nm) worst case."
+      ],
+      "trace": {
+        "input": "root=[3,4,5,1,2], target=[4,1,2]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "candidate3",
+            "Value differs from target4; push its children4,5"
+          ],
+          [
+            "candidate5",
+            "Value differs; no children"
+          ],
+          [
+            "candidate4",
+            "Root value matches; isSameTree checks children1,2 and their null branches"
+          ]
+        ],
+        "output": "Return true at the original node4."
+      },
+      "walkthrough": [
+        "candidate3: Value differs from target4; push its children4,5",
+        "candidate5: Value differs; no children",
+        "candidate4: Root value matches; isSameTree checks children1,2 and their null branches",
+        "Return true at the original node4."
+      ],
+      "complexityCpp": {
+        "time": "O(nm) worst case",
+        "space": "O(h₁+h₂)",
+        "notes": "n,m are main and target tree sizes, h1,h2 their heights. Up to n candidates may each trigger an O(m) same-tree comparison; DFS frontiers use O(h1+h2)."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: A reconstructed 4,000-node chain is compared structurally without recursion. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "pending stores pairs that must represent the same structural position. If either pointer is null, equality of pointers distinguishes two empty subtrees from a shape mismatch.",
+    "For two real nodes, compare val before scheduling children. Any unequal value immediately disproves equality.",
+    "Push corresponding left children and corresponding right children. Exhausting every pair without a mismatch proves both shape and values agree; pointer identities across the two trees need not match."
+  ],
+  "trace": {
+    "input": "first=[1,2,3], second=[1,2,3]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop root pair(1,1)",
+        "Values match; push child pairs(2,2),(3,3)"
+      ],
+      [
+        "pop(3,3)",
+        "Values match; its paired null children are accepted"
+      ],
+      [
+        "pop(2,2)",
+        "Values match; its paired null children are accepted; worklist empties"
+      ]
+    ],
+    "output": "Return true."
+  },
+  "complexityCpp": {
+    "time": "O(n+m) worst case",
+    "space": "O(h₁+h₂)",
+    "notes": "n,m are tree sizes and h1,h2 their heights. The paired DFS can terminate at the first value/shape mismatch; its frontier uses O(h1+h2) pointers."
+  },
+  "cppNotes": "n,m are tree sizes and h1,h2 their heights. The paired DFS can terminate at the first value/shape mismatch; its frontier uses O(h1+h2) pointers."
+}

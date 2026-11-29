@@ -1,0 +1,181 @@
+{
+  "slug": "insert-delete-getrandom-o1",
+  "pattern": "Dense array plus index map",
+  "summary": "A hash table finds values while an array supports uniform random indexing.",
+  "intuition": [
+    "A set alone supports expected constant-time membership updates but does not offer constant-time uniform random selection. An array supplies random indexing, yet deleting from its middle normally shifts many values.",
+    "Map each value to its array index. On deletion, move the last array value into the removed slot and repair only that one map entry. Array order is irrelevant to the contract."
+  ],
+  "approaches": [
+    {
+      "name": "Plain list",
+      "description": "Search the list on every insertion/deletion to reject duplicates or locate the value, then delete by shifting. Random indexing is easy but updates are linear.",
+      "time": "O(n) insert/remove; O(1) random",
+      "space": "O(n)"
+    },
+    {
+      "name": "Array and dictionary",
+      "description": "Store unique values densely and map value to index. Swap the last element into any deleted slot, pop the tail, and choose a uniformly random index.",
+      "time": "O(1) expected/amortized per operation",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "Insert 10 and 20: values=[10,20], positions={10:0,20:1}.",
+    "Remove 10: move 20 to slot 0, update its map entry, and pop the tail. getRandom must now return 20."
+  ],
+  "correctness": "The representation invariant is positions[values[i]]=i with one array occurrence per stored value. Inserting appends a new unique value and its inverse mapping. Removing repairs the single moved value’s mapping before deleting the target mapping; this also works when target is already last. A uniform integer index selects each of the n unique values with probability 1/n.",
+  "complexity": {
+    "time": "O(1) expected/amortized per operation",
+    "space": "O(n)",
+    "notes": "Hash-table operations are expected O(1), array append/pop are amortized O(1), and random indexing is O(1). Hash collisions and resizing prevent a strict worst-case O(1) claim. Empty getRandom raises IndexError; the original judge guarantees nonempty calls."
+  },
+  "pitfalls": [
+    "Update the moved value’s index even when removing the last element, then delete the removed key.",
+    "Do not choose a random dictionary key by converting all keys to a list each time."
+  ],
+  "variations": [
+    {
+      "name": "Allow duplicate values",
+      "description": "Insert/remove one occurrence at a time; sampling is proportional to multiplicity. insert returns whether the value was previously absent.",
+      "intuition": "A value maps to a set of its occupied indices. Swap-delete must repair both index sets, including the case when the moved and deleted values are equal.",
+      "time": "O(1) expected/amortized per operation",
+      "space": "O(n) total occurrences",
+      "code": "import random\n\nclass RandomizedCollection:\n    \"\"\"Dense multiset; each stored occurrence is equally likely to be sampled.\"\"\"\n\n    def __init__(self) -> None:\n        self._values: list[int] = []\n        self._positions: dict[int, set[int]] = {}\n\n    def insert(self, value: int) -> bool:\n        absent = value not in self._positions\n        self._positions.setdefault(value, set()).add(len(self._values))\n        self._values.append(value)\n        return absent\n\n    def remove(self, value: int) -> bool:\n        if value not in self._positions:\n            return False\n        removed_index = self._positions[value].pop()\n        last_index = len(self._values) - 1\n        last_value = self._values[-1]\n        if removed_index != last_index:\n            self._values[removed_index] = last_value\n            self._positions[last_value].remove(last_index)\n            self._positions[last_value].add(removed_index)\n        self._values.pop()\n        if not self._positions[value]:\n            del self._positions[value]\n        return True\n\n    def getRandom(self) -> int:\n        if not self._values:\n            raise IndexError('cannot sample an empty collection')\n        return random.choice(self._values)\n",
+      "example": "After inserting 1 twice and 2 once, 1 has probability 2/3. Removing 1 leaves one occurrence.",
+      "codeCpp": "#include <cstddef>\n#include <random>\n#include <stdexcept>\n#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nclass RandomizedCollection {\n    std::vector<int> values_;\n    std::unordered_map<int, std::unordered_set<std::size_t>> positions_;\n    std::mt19937 generator_{std::random_device{}()};\n\n  public:\n    bool insert(int value) {\n        bool absent = positions_.count(value) == 0;\n        positions_[value].insert(values_.size());\n        values_.push_back(value);\n        return absent;\n    }\n    bool remove(int value) {\n        auto found = positions_.find(value);\n        if (found == positions_.end())\n            return false;\n        const std::size_t removed = *found->second.begin(), last = values_.size() - 1;\n        found->second.erase(removed);\n        const int moved = values_.back();\n        if (removed != last) {\n            values_[removed] = moved;\n            positions_[moved].erase(last);\n            positions_[moved].insert(removed);\n        }\n        values_.pop_back();\n        if (positions_[value].empty())\n            positions_.erase(value);\n        return true;\n    }\n    int getRandom() {\n        if (values_.empty())\n            throw std::out_of_range(\"cannot sample an empty collection\");\n        std::uniform_int_distribution<std::size_t> distribution(0, values_.size() - 1);\n        return values_[distribution(generator_)];\n    }\n};\n",
+      "codeExplanation": [
+        "positions_[value] stores every slot containing that value; values_ retains one slot per occurrence. insert returns whether the value previously had no slots.",
+        "remove picks any occurrence from its index set, removes its index, and fills the hole with the last occurrence, updating that moved value’s set even when it equals the removed value.",
+        "Sampling a uniform vector slot makes probability proportional to multiplicity. Empty index sets are erased so future insert correctly reports absence."
+      ],
+      "trace": {
+        "input": "insert(1), insert(1), insert(2), remove(1)",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "after inserts",
+            "Two slots represent 1, one represents 2",
+            "values_=[1,1,2]; positions_[1]={0,1}"
+          ],
+          [
+            "remove(1), possible removed slot=0",
+            "Move 2 from slot 2 into slot 0",
+            "values_=[2,1]; positions_[1]={1},positions_[2]={0}"
+          ],
+          [
+            "getRandom()",
+            "Each of two slots is equally likely",
+            "1 and 2 each have probability 1/2"
+          ]
+        ],
+        "output": "One occurrence of 1 remains; selected removal slot is a valid possible execution"
+      },
+      "walkthrough": [
+        "after inserts. Two slots represent 1, one represents 2 values_=[1,1,2]; positions_[1]={0,1}",
+        "remove(1), possible removed slot=0. Move 2 from slot 2 into slot 0 values_=[2,1]; positions_[1]={1},positions_[2]={0}",
+        "getRandom(). Each of two slots is equally likely 1 and 2 each have probability 1/2"
+      ],
+      "complexityCpp": {
+        "time": "O(1) expected/amortized per operation",
+        "space": "O(n)",
+        "notes": "n counts occurrences, including duplicates. Index sets contain exactly n total indices. Collision-heavy hashing has O(n) worst-case operations."
+      },
+      "cppNotes": "n counts occurrences, including duplicates. Index sets contain exactly n total indices. Collision-heavy hashing has O(n) worst-case operations."
+    },
+    {
+      "name": "Remove a uniformly random value",
+      "description": "Add pop_random, which removes and returns one uniformly selected value; sampling an empty set raises IndexError. Uses RandomizedSet from the original implementation.",
+      "intuition": "Select with the original uniform sampler, then reuse its swap-delete operation. Composition preserves the same expected operation costs.",
+      "time": "O(1) expected/amortized",
+      "space": "O(n) stored values",
+      "code": "class RandomPopSet(RandomizedSet):\n    \"\"\"Extend the displayed RandomizedSet with destructive random sampling.\"\"\"\n\n    def pop_random(self) -> int:\n        value = self.getRandom()\n        self.remove(value)\n        return value\n",
+      "example": "With {4,9}, two pop_random calls return 4 and 9 in either order.",
+      "codeCpp": "\n// Extends the displayed RandomizedSet.\nclass RandomPopSet : public RandomizedSet {\n  public:\n    int pop_random() {\n        int value = getRandom();\n        remove(value);\n        return value;\n    }\n};\n",
+      "codeExplanation": [
+        "RandomPopSet inherits the original dense-vector and map implementation instead of duplicating its invariants.",
+        "pop_random first calls getRandom, so its chosen value is uniform among current members and the original empty-set guard still applies.",
+        "remove then erases exactly that chosen member and repairs the dense representation. Returning the saved value reports what was removed."
+      ],
+      "trace": {
+        "input": "insert(4), insert(9), pop_random(), pop_random()",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "set={4,9}",
+            "Possible first uniform sample is 9",
+            "value=9"
+          ],
+          [
+            "remove(9)",
+            "Repair vector/map through original remove",
+            "set={4}; return 9"
+          ],
+          [
+            "next pop_random()",
+            "Only 4 can be sampled; remove it",
+            "return 4; set empty"
+          ]
+        ],
+        "output": "A possible output sequence is [9,4]"
+      },
+      "walkthrough": [
+        "set={4,9}. Possible first uniform sample is 9 value=9",
+        "remove(9). Repair vector/map through original remove set={4}; return 9",
+        "next pop_random(). Only 4 can be sampled; remove it return 4; set empty"
+      ],
+      "complexityCpp": {
+        "time": "O(1) expected/amortized per operation",
+        "space": "O(n)",
+        "notes": "n is stored values in the inherited RandomizedSet. pop_random does one sample plus one expected-constant deletion; empty sampling throws out_of_range."
+      },
+      "cppNotes": "n is stored values in the inherited RandomizedSet. pop_random does one sample plus one expected-constant deletion; empty sampling throws out_of_range."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "values_ is a dense vector for uniform index sampling; positions_ maps each present value to its vector slot. insert rejects duplicates before appending.",
+    "remove fills the removed slot with values_.back(), updates that moved value’s position, and pops the tail. Erasing val also handles removal of the tail itself.",
+    "getRandom draws a uniform integer in [0,size-1], so each stored value has one equally likely slot. The empty guard prevents an invalid distribution."
+  ],
+  "trace": {
+    "input": "insert(10), insert(20), insert(30), remove(20), getRandom()",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "after inserts",
+        "Append each new value and store its slot",
+        "values_=[10,20,30], positions_={10:0,20:1,30:2}"
+      ],
+      [
+        "remove(20)",
+        "Move tail 30 into slot 1; pop and erase 20",
+        "values_=[10,30], positions_={10:0,30:1}"
+      ],
+      [
+        "getRandom()",
+        "A possible sampled index is 1",
+        "return 30; indices 0 and 1 are equally likely"
+      ]
+    ],
+    "output": "Possible sample 30; remaining set {10,30}"
+  },
+  "complexityCpp": {
+    "time": "O(1) expected/amortized per operation",
+    "space": "O(n)",
+    "notes": "n is stored distinct values. Hash lookup is expected O(1), vector growth amortized O(1), and mt19937 state is constant size. Sampling uses an unbiased uniform integer distribution; empty sampling throws out_of_range."
+  },
+  "cppNotes": "n is stored distinct values. Hash lookup is expected O(1), vector growth amortized O(1), and mt19937 state is constant size. Sampling uses an unbiased uniform integer distribution; empty sampling throws out_of_range."
+}

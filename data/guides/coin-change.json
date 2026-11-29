@@ -1,0 +1,181 @@
+{
+  "slug": "coin-change",
+  "pattern": "Unbounded minimum-cost amount DP",
+  "summary": "Summarize each amount by its minimum number of coins, avoiding repeated searches over the same remaining balances.",
+  "intuition": [
+    "Every solution for amount a ends with some coin c and an optimal solution for a-c.",
+    "Positive denominations make those predecessor amounts smaller, so increasing amount order is a valid dependency order."
+  ],
+  "approaches": [
+    {
+      "name": "Recursive coin sequences",
+      "description": "Try every denomination recursively until the remaining amount reaches zero or becomes negative, taking the fewest coins. The same balances recur under many sequences.",
+      "time": "O(c^(A/m)) loose upper bound",
+      "space": "O(A/m) recursion depth"
+    },
+    {
+      "name": "Bottom-up amount minima",
+      "description": "Set dp[0]=0 and all other entries to an impossible sentinel A+1. For each amount try each coin not exceeding it and minimize dp[a-c]+1.",
+      "time": "O(cA), pseudopolynomial",
+      "space": "O(A)"
+    }
+  ],
+  "walkthrough": [
+    "With coins [1,2,5], amount 11, dp[5]=1 and dp[6]=2.",
+    "For amount 11, taking coin 5 after the best amount 6 yields 3 coins, achieved by 5+5+1."
+  ],
+  "correctness": "Assume all smaller amounts have correct minima. Any solution for a can remove its final coin c and must use at least dp[a-c]+1 coins. Conversely, each finite candidate constructs a solution by appending c. Taking the minimum over all c therefore gives exactly the optimum, or leaves the sentinel if unreachable.",
+  "complexity": {
+    "time": "O(cA), pseudopolynomial",
+    "space": "O(A)",
+    "notes": "c is denomination count, A the numeric amount and m its smallest coin. Runtime depends on A itself rather than its input bit length. All coins must be positive; A=0 needs zero coins. The sentinel is valid because any feasible positive-coin solution uses at most A coins."
+  },
+  "pitfalls": [
+    "A greedy largest-coin-first rule fails for [1,3,4], amount 6.",
+    "Unreachable predecessor states must never be mistaken for a cheap path; use a consistent sentinel."
+  ],
+  "variations": [
+    {
+      "name": "Return one minimum coin selection",
+      "description": "Return a list of denominations achieving the minimum count, or None if impossible.",
+      "intuition": "Store the final coin whenever a DP amount improves, then subtract chosen coins to reconstruct a witness.",
+      "time": "O(cA), pseudopolynomial",
+      "space": "O(A) DP plus O(A/m) output",
+      "code": "from __future__ import annotations\n\ndef minimum_coins(coins: list[int], amount: int) -> list[int] | None:\n    \"\"\"Attach predecessor coins to minimum-count DP.\"\"\"\n    best = [0] + [amount + 1] * amount\n    chosen = [0] * (amount + 1)\n    for subtotal in range(1, amount + 1):\n        for coin in coins:\n            if coin <= subtotal and best[subtotal - coin] + 1 < best[subtotal]:\n                best[subtotal] = best[subtotal - coin] + 1\n                chosen[subtotal] = coin\n    if best[amount] > amount:\n        return None\n    result: list[int] = []\n    while amount:\n        result.append(chosen[amount])\n        amount -= chosen[amount]\n    return result\n",
+      "example": "[1,3,4], amount 6 returns [3,3].",
+      "codeCpp": "#include <cstddef>\n#include <optional>\n#include <vector>\n\nstd::optional<std::vector<int>> minimum_coins(const std::vector<int>& coins, int amount) {\n    std::vector<int> best(static_cast<std::size_t>(amount) + 1, amount + 1);\n    std::vector<int> chosen(best.size(), 0);\n    best[0] = 0;\n    for (int subtotal = 1; subtotal <= amount; ++subtotal) {\n        for (int coin : coins) {\n            if (coin <= subtotal && best[subtotal - coin] + 1 < best[subtotal]) {\n                best[subtotal] = best[subtotal - coin] + 1;\n                chosen[subtotal] = coin;\n            }\n        }\n    }\n    if (best[amount] > amount) {\n        return std::nullopt;\n    }\n    std::vector<int> result;\n    while (amount > 0) {\n        result.push_back(chosen[amount]);\n        amount -= chosen[amount];\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "best keeps minimum counts and chosen[subtotal] records the coin that achieves a strict improvement.",
+        "A predecessor is stored only when a reachable better count is found; impossible amount returns nullopt before reconstruction.",
+        "Repeatedly appending chosen[amount] and subtracting it follows optimal predecessor subtotals to zero, producing one minimum-count coin multiset."
+      ],
+      "trace": {
+        "input": "coins=[1,3,4],amount=6",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Fill DP through6",
+            "Coin3 gives best6=best3+1=2",
+            "chosen[6]=3,chosen[3]=3"
+          ],
+          [
+            "Reconstruct amount6",
+            "Append chosen6=3 and subtract3",
+            "result=[3],amount=3"
+          ],
+          [
+            "Reconstruct amount3",
+            "Append3 and subtract3",
+            "result=[3,3],amount=0; return"
+          ]
+        ],
+        "output": "[3,3]"
+      },
+      "walkthrough": [
+        "Fill DP through6; Coin3 gives best6=best3+1=2; chosen[6]=3,chosen[3]=3.",
+        "Reconstruct amount6; Append chosen6=3 and subtract3; result=[3],amount=3.",
+        "Reconstruct amount3; Append3 and subtract3; result=[3,3],amount=0; return."
+      ],
+      "complexityCpp": {
+        "time": "O(cA + A/m)",
+        "space": "O(A) DP plus O(A/m) output",
+        "notes": "c is coin count, A amount, m smallest denomination. chosen reconstructs a minimum multiset; impossible targets return nullopt."
+      },
+      "cppNotes": "c is coin count, A amount, m smallest denomination. chosen reconstructs a minimum multiset; impossible targets return nullopt."
+    },
+    {
+      "name": "Count unordered ways",
+      "description": "Return the number of denomination multisets summing to amount, using distinct positive coins with unlimited supply.",
+      "intuition": "Move coins to the outer loop so different orderings of the same multiset are not counted separately.",
+      "time": "O(cA), pseudopolynomial",
+      "space": "O(A) integers, potentially large counts",
+      "code": "from __future__ import annotations\n\ndef coin_combinations(coins: list[int], amount: int) -> int:\n    \"\"\"Count unordered unlimited-supply coin combinations.\"\"\"\n    ways = [0] * (amount + 1)\n    ways[0] = 1\n    for coin in coins:\n        for subtotal in range(coin, amount + 1):\n            ways[subtotal] += ways[subtotal - coin]\n    return ways[amount]\n",
+      "example": "[1,2,5], amount 5 has four multisets.",
+      "codeCpp": "#include <cstddef>\n#include <cstdint>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nstd::uint64_t coin_combinations(const std::vector<int>& coins, int amount) {\n    auto add = [](std::uint64_t a, std::uint64_t b) {\n        if (a > std::numeric_limits<std::uint64_t>::max() - b) {\n            throw std::overflow_error(\"Count exceeds uint64_t\");\n        }\n        return a + b;\n    };\n    std::vector<std::uint64_t> ways(static_cast<std::size_t>(amount) + 1, 0);\n    ways[0] = 1;\n    for (int coin : coins) {\n        for (int subtotal = coin; subtotal <= amount; ++subtotal) {\n            ways[subtotal] = add(ways[subtotal], ways[subtotal - coin]);\n        }\n    }\n    return ways[amount];\n}\n",
+      "codeExplanation": [
+        "ways[0]=1 seeds the empty multiset and all positive totals start at zero.",
+        "The outer coin loop counts unordered multisets; the increasing subtotal loop allows reuse of the current coin.",
+        "Each ways[subtotal-coin] is added with an overflow check, maintaining exact uint64_t counts rather than silently wrapping."
+      ],
+      "trace": {
+        "input": "coins=[1,2,5],amount=5",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "coin1",
+            "Fill all totals using ones",
+            "ways=[1,1,1,1,1,1]"
+          ],
+          [
+            "coin2",
+            "Update totals2..5 in increasing order",
+            "ways=[1,1,2,2,3,3]"
+          ],
+          [
+            "coin5",
+            "Add ways[0] to ways[5]",
+            "ways[5]=4; return"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "coin1; Fill all totals using ones; ways=[1,1,1,1,1,1].",
+        "coin2; Update totals2..5 in increasing order; ways=[1,1,2,2,3,3].",
+        "coin5; Add ways[0] to ways[5]; ways[5]=4; return."
+      ],
+      "complexityCpp": {
+        "time": "O(cA)",
+        "space": "O(A)",
+        "notes": "c is distinct positive denomination count and A amount. Checked uint64_t ways; outer coin order counts multisets, not sequences."
+      },
+      "cppNotes": "c is distinct positive denomination count and A amount. Checked uint64_t ways; outer coin order counts multisets, not sequences."
+    }
+  ],
+  "testNotes": "Checks ordinary optimum, unreachable/zero amounts and a greedy counterexample; seeded denominations/amounts are compared with breadth-first reachable sums. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "best[0]=0 and amount+1 marks unreachable sums, since any positive-coin solution uses at most amount coins.",
+    "For each subtotal and fitting coin, best[subtotal-coin]+1 tests the solution whose last coin is that denomination.",
+    "Increasing subtotals ensure all predecessors are finalized. The sentinel remains above amount for impossible targets, which return -1."
+  ],
+  "trace": {
+    "input": "coins=[1,3,4],amount=6",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "subtotals1..3",
+        "Compute1,2,then one3 coin",
+        "best prefix=[0,1,2,1]"
+      ],
+      [
+        "subtotals4 and5",
+        "Use4 once, then4+1",
+        "best[4]=1,best[5]=2"
+      ],
+      [
+        "subtotal6",
+        "Coin3 gives best[3]+1=2",
+        "best[6]=2; return"
+      ]
+    ],
+    "output": "2"
+  },
+  "complexityCpp": {
+    "time": "O(cA)",
+    "space": "O(A)",
+    "notes": "c is denomination count and A amount; numeric amount dependence is pseudopolynomial. Sentinel A+1 represents unreachable; official amount bounds make int arithmetic safe."
+  },
+  "cppNotes": "c is denomination count and A amount; numeric amount dependence is pseudopolynomial. Sentinel A+1 represents unreachable; official amount bounds make int arithmetic safe."
+}

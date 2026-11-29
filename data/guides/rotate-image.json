@@ -1,0 +1,181 @@
+{
+  "slug": "rotate-image",
+  "pattern": "Transpose and reverse",
+  "summary": "Clockwise rotation maps (row,column) to (column,n-1-row).",
+  "intuition": [
+    "A square matrix rotated clockwise swaps row and column roles and reverses the new column coordinate. That coordinate transformation factors into a transpose followed by reversing each row.",
+    "Only transpose positions above the main diagonal so every pair is swapped once. Then reverse rows in place; no output matrix is necessary."
+  ],
+  "approaches": [
+    {
+      "name": "Copy into a rotated matrix",
+      "description": "Allocate a second n×n matrix and assign output[column][n-1-row]=input[row][column], then copy it back.",
+      "time": "O(n²)",
+      "space": "O(n²)"
+    },
+    {
+      "name": "Transpose then reverse rows",
+      "description": "Swap above-diagonal pairs, then reverse each row with in-place swaps.",
+      "time": "O(n²)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,2],[3,4]], transposing gives [[1,3],[2,4]].",
+    "Reverse each row to obtain [[3,1],[4,2]], a 90-degree clockwise rotation."
+  ],
+  "correctness": "Transposition sends an original cell (r,c) to (c,r). Reversing row c sends its column r to n-1-r, so the final position is (c,n-1-r), exactly the clockwise rotation mapping. Both operations are bijections implemented by swaps, preserving every value exactly once.",
+  "complexity": {
+    "time": "O(n²)",
+    "space": "O(1)",
+    "notes": "n is side length. The input is square and mutable. Row.reverse performs in-place swaps; it does not allocate a reversed copy."
+  },
+  "pitfalls": [
+    "Transpose each off-diagonal pair once; visiting the entire square would swap it back.",
+    "A rectangular rotation changes dimensions and cannot use this same square in-place contract."
+  ],
+  "variations": [
+    {
+      "name": "Rotate a rectangle into new storage",
+      "description": "Return a 90-degree clockwise rotation of an R×C matrix as a new C×R matrix; preserve the input.",
+      "intuition": "The coordinate mapping uses the original row count, while output dimensions swap. A second buffer is now part of the returned result.",
+      "time": "O(RC)",
+      "space": "O(RC) output",
+      "code": "def rotate_rectangle(matrix: list[list[int]]) -> list[list[int]]:\n    \"\"\"Return a clockwise rotation for a rectangular matrix.\"\"\"\n    if not matrix or not matrix[0]:\n        return []\n    rows, columns = (len(matrix), len(matrix[0]))\n    rotated = [[0] * rows for _ in range(columns)]\n    for row in range(rows):\n        for column in range(columns):\n            rotated[column][rows - 1 - row] = matrix[row][column]\n    return rotated\n",
+      "example": "[[1,2,3],[4,5,6]] becomes [[4,1],[5,2],[6,3]].",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nstd::vector<std::vector<int>> rotate_rectangle(const std::vector<std::vector<int>>& matrix) {\n    if (matrix.empty() || matrix.front().empty())\n        return {};\n    const std::size_t rows = matrix.size(), columns = matrix.front().size();\n    std::vector<std::vector<int>> rotated(columns, std::vector<int>(rows));\n    for (std::size_t row = 0; row < rows; ++row)\n        for (std::size_t column = 0; column < columns; ++column)\n            rotated[column][rows - 1 - row] = matrix[row][column];\n    return rotated;\n}\n",
+      "codeExplanation": [
+        "A rectangular rotation changes dimensions, so allocate rotated with columns rows and rows columns; no in-place transpose assumption is used.",
+        "Copy matrix[row][column] to rotated[column][rows-1-row], the clockwise coordinate mapping.",
+        "Every input cell has a unique destination in the new rectangle. Empty input returns empty output and the source remains unchanged."
+      ],
+      "trace": {
+        "input": "matrix=[[1,2,3],[4,5,6]]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "rows=2,columns=3",
+            "Allocate 3×2 output",
+            "rotated=[[0,0],[0,0],[0,0]]"
+          ],
+          [
+            "input row 0",
+            "Map 1,2,3 into output column 1",
+            "rotated=[[0,1],[0,2],[0,3]]"
+          ],
+          [
+            "input row 1",
+            "Map 4,5,6 into output column 0",
+            "rotated=[[4,1],[5,2],[6,3]]"
+          ]
+        ],
+        "output": "[[4,1],[5,2],[6,3]]"
+      },
+      "walkthrough": [
+        "rows=2,columns=3. Allocate 3×2 output rotated=[[0,0],[0,0],[0,0]]",
+        "input row 0. Map 1,2,3 into output column 1 rotated=[[0,1],[0,2],[0,3]]",
+        "input row 1. Map 4,5,6 into output column 0 rotated=[[4,1],[5,2],[6,3]]"
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(RC) output; O(1) other auxiliary",
+        "notes": "R,C are original dimensions. The new C×R matrix owns every returned value; input is unchanged."
+      },
+      "cppNotes": "R,C are original dimensions. The new C×R matrix owns every returned value; input is unchanged."
+    },
+    {
+      "name": "Rotate each rectangular ring by k steps",
+      "description": "In place, shift values k positions clockwise around every perimeter ring of a rectangular matrix. A remaining single center row or column is also treated as a ring in its listed order. Negative k reverses direction.",
+      "intuition": "A 90-degree rotation is a special geometric movement; arbitrary ring shifts instead enumerate each ring’s cyclic coordinate order and perform a modular shift. Buffering one ring keeps memory below a full matrix copy.",
+      "time": "O(RC)",
+      "space": "O(R+C) auxiliary",
+      "code": "def rotate_rings(matrix: list[list[int]], shift: int) -> None:\n    \"\"\"Shift each clockwise-listed perimeter ring cyclically in place.\"\"\"\n    if not matrix or not matrix[0]:\n        return\n    top, bottom, left, right = (0, len(matrix) - 1, 0, len(matrix[0]) - 1)\n    while top <= bottom and left <= right:\n        coordinates = [(top, column) for column in range(left, right + 1)]\n        coordinates += [(row, right) for row in range(top + 1, bottom + 1)]\n        if bottom > top:\n            coordinates += [(bottom, column) for column in range(right - 1, left - 1, -1)]\n        if right > left:\n            coordinates += [(row, left) for row in range(bottom - 1, top, -1)]\n        values = [matrix[row][column] for row, column in coordinates]\n        offset = shift % len(coordinates)\n        for index, (row, column) in enumerate(coordinates):\n            matrix[row][column] = values[(index - offset) % len(values)]\n        top += 1\n        bottom -= 1\n        left += 1\n        right -= 1\n",
+      "example": "[[1,2],[3,4]] shifted clockwise one ring step becomes [[3,1],[4,2]].",
+      "codeCpp": "#include <cstddef>\n#include <utility>\n#include <vector>\n\nvoid rotate_rings(std::vector<std::vector<int>>& matrix, long long shift) {\n    if (matrix.empty() || matrix.front().empty())\n        return;\n    int top = 0, bottom = static_cast<int>(matrix.size()) - 1, left = 0,\n        right = static_cast<int>(matrix.front().size()) - 1;\n    while (top <= bottom && left <= right) {\n        std::vector<std::pair<int, int>> coordinates;\n        for (int column = left; column <= right; ++column)\n            coordinates.emplace_back(top, column);\n        for (int row = top + 1; row <= bottom; ++row)\n            coordinates.emplace_back(row, right);\n        if (bottom > top)\n            for (int column = right - 1; column >= left; --column)\n                coordinates.emplace_back(bottom, column);\n        if (right > left)\n            for (int row = bottom - 1; row > top; --row)\n                coordinates.emplace_back(row, left);\n        std::vector<int> values;\n        for (auto [row, column] : coordinates)\n            values.push_back(matrix[row][column]);\n        const long long length = static_cast<long long>(values.size());\n        const long long offset = (shift % length + length) % length;\n        for (long long index = 0; index < length; ++index) {\n            auto [row, column] = coordinates[static_cast<std::size_t>(index)];\n            matrix[row][column] =\n                values[static_cast<std::size_t>((index - offset + length) % length)];\n        }\n        ++top;\n        --bottom;\n        ++left;\n        --right;\n    }\n}\n",
+      "codeExplanation": [
+        "coordinates lists one perimeter clockwise: top, right, bottom backward, left upward, guarding thin rings so each cell appears once.",
+        "values snapshots that ring before mutation. Normalize signed shift modulo its length, then each destination index reads values[(index-offset+length)%length].",
+        "Shrink all four bounds and repeat for inner rings, including a final row or column. Using a snapshot prevents earlier writes from corrupting later reads."
+      ],
+      "trace": {
+        "input": "matrix=[[1,2],[3,4]], shift=1",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "list outer ring",
+            "coordinates=[(0,0),(0,1),(1,1),(1,0)]",
+            "values=[1,2,4,3],offset=1"
+          ],
+          [
+            "indices 0,1",
+            "Read old indices 3,0",
+            "matrix first row=[3,1]"
+          ],
+          [
+            "indices 2,3",
+            "Read old indices 1,2; shrink bounds to empty",
+            "matrix=[[3,1],[4,2]]"
+          ]
+        ],
+        "output": "[[3,1],[4,2]]"
+      },
+      "walkthrough": [
+        "list outer ring. coordinates=[(0,0),(0,1),(1,1),(1,0)] values=[1,2,4,3],offset=1",
+        "indices 0,1. Read old indices 3,0 matrix first row=[3,1]",
+        "indices 2,3. Read old indices 1,2; shrink bounds to empty matrix=[[3,1],[4,2]]"
+      ],
+      "complexityCpp": {
+        "time": "O(RC)",
+        "space": "O(R+C) auxiliary",
+        "notes": "R,C are matrix dimensions. At most one ring’s coordinates and values are retained at a time; its perimeter is O(R+C). Signed long long shift is normalized per ring."
+      },
+      "cppNotes": "R,C are matrix dimensions. At most one ring’s coordinates and values are retained at a time; its perimeter is O(R+C). Signed long long shift is normalized per ring."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "For a square matrix, swapping matrix[row][column] with matrix[column][row] transposes coordinates. Visit only column>row so each mirrored pair is swapped once.",
+    "Reverse each transposed row in place. A value originally at (r,c) moves first to (c,r), then to (c,n-1-r).",
+    "That final coordinate is exactly a clockwise quarter-turn. Diagonal cells need no transpose swap, and all operations use the original storage."
+  ],
+  "trace": {
+    "input": "matrix=[[1,2,3],[4,5,6],[7,8,9]]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "transpose row=0",
+        "Swap (0,1)/(1,0) and (0,2)/(2,0)",
+        "[[1,4,7],[2,5,6],[3,8,9]]"
+      ],
+      [
+        "transpose row=1",
+        "Swap (1,2)/(2,1)",
+        "[[1,4,7],[2,5,8],[3,6,9]]"
+      ],
+      [
+        "reverse every row",
+        "Change column r to n-1-r",
+        "[[7,4,1],[8,5,2],[9,6,3]]"
+      ]
+    ],
+    "output": "[[7,4,1],[8,5,2],[9,6,3]]"
+  },
+  "complexityCpp": {
+    "time": "O(n²)",
+    "space": "O(1)",
+    "notes": "n is side length. Transpose swaps each off-diagonal pair once and row reversal swaps in place."
+  },
+  "cppNotes": "n is side length. Transpose swaps each off-diagonal pair once and row reversal swaps in place."
+}

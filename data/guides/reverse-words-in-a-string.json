@@ -1,0 +1,181 @@
+{
+  "slug": "reverse-words-in-a-string",
+  "pattern": "Token reversal",
+  "summary": "Word order changes while whitespace is normalized into single separators.",
+  "intuition": [
+    "The contract discards leading/trailing spaces and collapses repeated internal spaces. Word tokens, rather than individual characters, are the natural unit to reverse.",
+    "Python strings are immutable, so a returned string already requires storage proportional to its size. Splitting into words, reversing the iteration order, and joining once gives a clear linear-time solution."
+  ],
+  "approaches": [
+    {
+      "name": "Prepend each word",
+      "description": "Scan words left to right and repeatedly prepend the next word to the growing result. Immutable string copies repeatedly move the existing prefix.",
+      "time": "O(n²)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Split, reverse, join",
+      "description": "Split on whitespace to collect tokens, iterate them in reverse order, and join with one space. Under the original ASCII-space input this matches the required normalization.",
+      "time": "O(n)",
+      "space": "O(n)"
+    }
+  ],
+  "walkthrough": [
+    "For \"  hello   world  \", splitting produces [\"hello\",\"world\"] and removes redundant spaces.",
+    "Reading tokens in reverse and joining once produces \"world hello\"."
+  ],
+  "correctness": "Splitting partitions the original non-space characters into exactly the words required by the contract, in their original order. Reversing that token sequence gives the required word order without changing any word’s characters. Joining inserts exactly one separator between adjacent tokens and no outer separators, satisfying all spacing rules.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(n)",
+    "notes": "n is input length. Split tokens and the output both occupy linear total storage. An O(1)-auxiliary in-place follow-up requires a mutable character buffer rather than a Python str."
+  },
+  "pitfalls": [
+    "Reversing the entire string alone also reverses characters inside words.",
+    "Repeated concatenation in a loop can be quadratic; join constructs the result once."
+  ],
+  "variations": [
+    {
+      "name": "Mutable fixed-buffer follow-up",
+      "description": "Given a mutable character list with ASCII-space separators, normalize spacing and reverse words inside the same fixed buffer. Return the logical prefix length; the remaining suffix is unspecified and the list is not resized.",
+      "intuition": "Compact words with a write pointer, reverse the active prefix, then reverse each word. Returning a logical length avoids token arrays and also avoids CPython slice-deletion storage.",
+      "time": "O(n)",
+      "space": "O(1) auxiliary",
+      "code": "def reverse_words_buffer(characters: list[str]) -> int:\n    \"\"\"Return the length of the normalized, word-reversed prefix.\"\"\"\n    write = read = 0\n    length = len(characters)\n    while read < length:\n        while read < length and characters[read] == ' ':\n            read += 1\n        if read == length:\n            break\n        if write:\n            characters[write] = ' '\n            write += 1\n        while read < length and characters[read] != ' ':\n            characters[write] = characters[read]\n            write += 1\n            read += 1\n\n    def reverse(left: int, right: int) -> None:\n        while left < right:\n            characters[left], characters[right] = (characters[right], characters[left])\n            left += 1\n            right -= 1\n    reverse(0, write - 1)\n    start = 0\n    for end in range(write + 1):\n        if end == write or characters[end] == ' ':\n            reverse(start, end - 1)\n            start = end + 1\n    return write\n",
+      "example": "A buffer containing \"  one  two \" returns logical length 7, with prefix \"two one\". Ignore the suffix.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <vector>\n\nstd::size_t reverse_words_buffer(std::vector<char>& characters) {\n    std::size_t read = 0, write = 0;\n    while (read < characters.size()) {\n        while (read < characters.size() && characters[read] == ' ')\n            ++read;\n        if (read == characters.size())\n            break;\n        if (write)\n            characters[write++] = ' ';\n        while (read < characters.size() && characters[read] != ' ')\n            characters[write++] = characters[read++];\n    }\n    auto active_end = characters.begin() + static_cast<std::ptrdiff_t>(write);\n    std::reverse(characters.begin(), active_end);\n    std::size_t start = 0;\n    for (std::size_t end = 0; end <= write; ++end) {\n        if (end == write || characters[end] == ' ') {\n            std::reverse(characters.begin() + static_cast<std::ptrdiff_t>(start),\n                         characters.begin() + static_cast<std::ptrdiff_t>(end));\n            start = end + 1;\n        }\n    }\n    return write;\n}\n",
+      "codeExplanation": [
+        "read scans the fixed buffer while write compacts words with exactly one intervening space. write never exceeds read, so unread characters survive.",
+        "Reverse only the logical prefix ending at active_end, leaving any suffix unspecified and the vector size unchanged.",
+        "Scan the reversed prefix to its spaces or end and reverse each word. Whole-prefix reversal changes word order, while per-word reversal restores spelling; return write."
+      ],
+      "trace": {
+        "input": "characters contains \"  one  two \"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "read/write compaction",
+            "Skip outer spaces and normalize inner gap",
+            "logical prefix=\"one two\"; write=7"
+          ],
+          [
+            "active_end=begin+7",
+            "Reverse the logical prefix",
+            "prefix=\"owt eno\""
+          ],
+          [
+            "word boundaries 3 and 7",
+            "Reverse owt and eno",
+            "prefix=\"two one\"; return 7; buffer size remains 11"
+          ]
+        ],
+        "output": "7; prefix \"two one\""
+      },
+      "walkthrough": [
+        "read/write compaction. Skip outer spaces and normalize inner gap logical prefix=\"one two\"; write=7",
+        "active_end=begin+7. Reverse the logical prefix prefix=\"owt eno\"",
+        "word boundaries 3 and 7. Reverse owt and eno prefix=\"two one\"; return 7; buffer size remains 11"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(1) auxiliary",
+        "notes": "n is buffer size. Only a logical prefix is compacted/reversed; no resize or auxiliary word list occurs."
+      },
+      "cppNotes": "n is buffer size. Only a logical prefix is compacted/reversed; no resize or auxiliary word list occurs."
+    },
+    {
+      "name": "Preserve separator positions",
+      "description": "Reverse the sequence of non-whitespace words while preserving every whitespace run exactly where it appears between token slots. A changed word length can move later absolute character offsets.",
+      "intuition": "Tokenize whitespace and non-whitespace runs separately. Replace only word slots from a reversed word iterator; leave each separator run untouched.",
+      "time": "O(n)",
+      "space": "O(n)",
+      "code": "import re\n\ndef reverse_words_keep_separators(text: str) -> str:\n    \"\"\"Reverse word tokens without normalizing whitespace-run contents.\"\"\"\n    tokens = re.findall('\\\\s+|\\\\S+', text)\n    words = iter(reversed([token for token in tokens if not token.isspace()]))\n    return ''.join((token if token.isspace() else next(words) for token in tokens))\n",
+      "example": "\"one  two\tthree\" becomes \"three  two\tone\".",
+      "codeCpp": "#include <cctype>\n#include <cstddef>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::string reverse_words_keep_separators(const std::string& text) {\n    auto whitespace = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };\n    std::vector<std::pair<std::string, bool>> tokens;\n    std::vector<std::string> words;\n    for (std::size_t start = 0; start < text.size();) {\n        std::size_t end = start + 1;\n        bool separator = whitespace(text[start]);\n        while (end < text.size() && whitespace(text[end]) == separator)\n            ++end;\n        std::string token = text.substr(start, end - start);\n        tokens.emplace_back(token, separator);\n        if (!separator)\n            words.push_back(token);\n        start = end;\n    }\n    std::string result;\n    result.reserve(text.size());\n    std::size_t remaining = words.size();\n    for (const auto& token : tokens)\n        result += token.second ? token.first : words[--remaining];\n    return result;\n}\n",
+      "codeExplanation": [
+        "Tokenize into alternating whitespace/nonwhitespace runs, recording each token and whether it is a separator. words stores only the nonseparator tokens.",
+        "remaining starts at words.size(); a word slot consumes words[--remaining], whereas a separator slot copies its original token.",
+        "Separator runs therefore stay in the same token positions while word lengths may change absolute offsets. C++ classifies byte whitespace safely using unsigned char."
+      ],
+      "trace": {
+        "input": " text=\"one  two\\tthree\"",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "tokenization",
+            "Identify word, two spaces, word, tab, word",
+            "words=[\"one\",\"two\",\"three\"]"
+          ],
+          [
+            "first three token slots",
+            "Use three, preserve two spaces, use two",
+            "result=\"three  two\"; remaining=1"
+          ],
+          [
+            "last two slots",
+            "Preserve tab, then use one",
+            "result=\"three  two\\tone\""
+          ]
+        ],
+        "output": "three  two\tone"
+      },
+      "walkthrough": [
+        "tokenization. Identify word, two spaces, word, tab, word words=[\"one\",\"two\",\"three\"]",
+        "first three token slots. Use three, preserve two spaces, use two result=\"three  two\"; remaining=1",
+        "last two slots. Preserve tab, then use one result=\"three  two\\tone\""
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n)",
+        "notes": "n is input length. Tokens, word copies and result are all linear. C++ byte separators follow the C-locale whitespace classification; use decoded Unicode for other separator semantics."
+      },
+      "cppNotes": "n is input length. Tokens, word copies and result are all linear. C++ byte separators follow the C-locale whitespace classification; use decoded Unicode for other separator semantics."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "cppNotes": "n is input length. Word substrings collectively store O(n) characters, then result stores normalized output. Input is passed by const reference.",
+  "codeExplanation": [
+    "start skips ASCII spaces and end finds the next word boundary. Store only nonempty substrings in words, so leading/trailing/repeated separators never become words.",
+    "Iterate words with reverse iterators to reverse their sequence without reversing individual characters.",
+    "Append a separator only when result is nonempty. This produces exactly one space between words and no outer spaces; reserve bounds repeated result growth."
+  ],
+  "trace": {
+    "input": "s=\"  hello   world  \"",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "start=0",
+        "Skip two spaces; scan hello",
+        "words=[\"hello\"]; start=7"
+      ],
+      [
+        "start=7",
+        "Skip three spaces; scan world; skip final spaces",
+        "words=[\"hello\",\"world\"]"
+      ],
+      [
+        "reverse iteration",
+        "Append world, one space, hello",
+        "result=\"world hello\""
+      ]
+    ],
+    "output": "world hello"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(n) auxiliary and output",
+    "notes": "n is input length. Word substrings collectively store O(n) characters, then result stores normalized output. Input is passed by const reference."
+  }
+}

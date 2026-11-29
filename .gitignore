@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.DS_Store
+.taste-skill/screenshots/
+*.tar.gz
+*.log
+
+# Local authoring and hosting setup; not part of the GitHub Pages source.
+/.openai/
+/.taste-skill/
+/docs/

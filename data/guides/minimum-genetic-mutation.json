@@ -1,0 +1,171 @@
+{
+  "slug": "minimum-genetic-mutation",
+  "pattern": "Implicit-state BFS",
+  "summary": "Generate legal one-character neighbors rather than comparing every pair of bank genes.",
+  "intuition": [
+    "The bank defines allowed intermediate states; a mutation changes exactly one of eight positions.",
+    "A hash set supports constant-time membership and removal, so each allowed state is expanded at most once."
+  ],
+  "approaches": [
+    {
+      "name": "Explicit all-pairs graph",
+      "description": "Compare every pair of bank genes, connect Hamming-distance-one pairs, then BFS.",
+      "time": "O(B²L)",
+      "space": "O(B²) edges"
+    },
+    {
+      "name": "Generate mutations on demand",
+      "description": "BFS from start; at each position try A,C,G,T, enqueue unseen bank genes, and stop at end.",
+      "time": "O(BL²·|Σ|)",
+      "space": "O(BL)"
+    }
+  ],
+  "walkthrough": [
+    "For AACCGGTT→AAACGGTA with bank AACCGGTA,AAACGGTA, first change the final T to A.",
+    "The next mutation changes the third C to A and reaches the target in two steps."
+  ],
+  "correctness": "Every generated bank neighbor differs in exactly one position, so explored edges are exactly legal mutations. BFS’s first visit to a gene minimizes its mutation count, making the first target visit optimal.",
+  "complexity": {
+    "time": "O(BL²·|Σ|)",
+    "space": "O(BL)",
+    "notes": "B is bank size, L gene length and |Σ|=4. Joining each candidate string costs O(L); L=8 is fixed in the original, so this is O(B) there. Start may be outside the bank."
+  },
+  "pitfalls": [
+    "An unchanged character is not a mutation.",
+    "If start=end, zero mutations are sufficient even without a bank entry."
+  ],
+  "variations": [
+    {
+      "name": "Return a shortest mutation sequence",
+      "description": "Return the actual gene sequence, including start/end, or [] when impossible.",
+      "intuition": "First-discovery parents reconstruct one shortest BFS witness.",
+      "time": "O(BL²·|Σ|)",
+      "space": "O(BL)",
+      "code": "from collections import deque\n\ndef mutation_sequence(start: str, end: str, bank: list[str]) -> list[str]:\n    \"\"\"Return the actual gene sequence, including start/end, or [] when impossible.\"\"\"\n    if start == end:\n        return [start]\n    unseen = set(bank)\n    if end not in unseen:\n        return []\n    unseen.discard(start)\n    parents = {start: None}\n    queue = deque([start])\n    while queue:\n        gene = queue.popleft()\n        for index in range(len(gene)):\n            for base in 'ACGT':\n                candidate = gene[:index] + base + gene[index + 1:]\n                if candidate not in unseen:\n                    continue\n                unseen.remove(candidate)\n                parents[candidate] = gene\n                if candidate == end:\n                    path = []\n                    while candidate is not None:\n                        path.append(candidate)\n                        candidate = parents[candidate]\n                    return path[::-1]\n                queue.append(candidate)\n    return []\n",
+      "example": "AACCGGTT→AACCGGTA returns those two genes.",
+      "codeCpp": "#include <algorithm>\n#include <cstddef>\n#include <queue>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <vector>\n\nstd::vector<std::string> mutation_sequence(const std::string& start, const std::string& end,\n                                           const std::vector<std::string>& bank) {\n    if (start == end)\n        return {start};\n    std::unordered_set<std::string> unseen(bank.begin(), bank.end());\n    if (!unseen.count(end))\n        return {};\n    unseen.erase(start);\n    std::unordered_map<std::string, std::string> parents{{start, \"\"}};\n    std::queue<std::string> pending;\n    pending.push(start);\n    while (!pending.empty()) {\n        auto gene = pending.front();\n        pending.pop();\n        for (std::size_t index = 0; index < gene.size(); ++index) {\n            for (char base : std::string(\"ACGT\")) {\n                auto candidate = gene;\n                candidate[index] = base;\n                if (!unseen.erase(candidate))\n                    continue;\n                parents[candidate] = gene;\n                if (candidate == end) {\n                    std::vector<std::string> path;\n                    for (auto current = end; !current.empty(); current = parents[current])\n                        path.push_back(current);\n                    std::reverse(path.begin(), path.end());\n                    return path;\n                }\n                pending.push(candidate);\n            }\n        }\n    }\n    return {};\n}\n",
+      "cppNotes": "B is bank size,L gene length,A=4. Each generated copied/hashed string costs O(L), so expected O(BL^2 A) time; unseen, parents, queue and path strings use O(BL).",
+      "codeExplanation": [
+        "unseen filters legal bank genes and marks discovery by erasing. parents records which gene first produced each newly reached candidate.",
+        "FIFO processes all distance-d genes before distance-(d+1) genes. A first-discovery parent therefore belongs to a shortest path, even if another path of the same length exists.",
+        "When candidate==end, backtrack through parents to the empty-string start sentinel and reverse path. A start=end guard returns the singleton start immediately."
+      ],
+      "trace": {
+        "input": "start=\"AAA\", end=\"ACC\", bank=[\"AAC\",\"ACC\"]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop AAA",
+            "Generate AAC; erase it and set parents[AAC]=AAA"
+          ],
+          [
+            "pop AAC",
+            "Generate ACC; set parents[ACC]=AAC; end found"
+          ],
+          [
+            "backtrack ACC->AAC->AAA->empty",
+            "Reverse collected genes"
+          ]
+        ],
+        "output": "Return [\"AAA\",\"AAC\",\"ACC\"]."
+      },
+      "walkthrough": [
+        "pop AAA: Generate AAC; erase it and set parents[AAC]=AAA",
+        "pop AAC: Generate ACC; set parents[ACC]=AAC; end found",
+        "backtrack ACC->AAC->AAA->empty: Reverse collected genes",
+        "Return [\"AAA\",\"AAC\",\"ACC\"]."
+      ],
+      "complexityCpp": {
+        "time": "O(BL²·|Σ|)",
+        "space": "O(BL)",
+        "notes": "B is bank size,L gene length,A=4. Each generated copied/hashed string costs O(L), so expected O(BL^2 A) time; unseen, parents, queue and path strings use O(BL)."
+      }
+    },
+    {
+      "name": "Weighted nucleotide changes",
+      "description": "Each ordered base replacement has a positive integer cost supplied by a (old_base,new_base) dictionary. Return minimum total cost through bank genes, or -1 if unreachable.",
+      "intuition": "Different edge costs invalidate ordinary BFS. Dijkstra settles the cheapest gene first and relaxes all legal single-base mutations.",
+      "time": "O(BL²·|Σ| log(BL·|Σ|)) worst case with Python string costs",
+      "space": "O(BL²·|Σ|) worst-case heap strings; O(BL) dictionary strings",
+      "code": "from heapq import heappop, heappush\n\ndef minimum_mutation_cost(start: str, end: str, bank: list[str], costs: dict[tuple[str, str], int]) -> int:\n    \"\"\"Find minimum positive-cost bank-constrained mutation cost.\"\"\"\n    if start == end:\n        return 0\n    allowed = set(bank)\n    if end not in allowed:\n        return -1\n    best = {start: 0}\n    pending = [(0, start)]\n    while pending:\n        total, gene = heappop(pending)\n        if total != best[gene]:\n            continue\n        if gene == end:\n            return total\n        for index, old_base in enumerate(gene):\n            for new_base in 'ACGT':\n                if new_base == old_base:\n                    continue\n                candidate = gene[:index] + new_base + gene[index + 1:]\n                if candidate not in allowed:\n                    continue\n                cost = costs[old_base, new_base]\n                if cost <= 0:\n                    raise ValueError('mutation costs must be positive')\n                following = total + cost\n                if following < best.get(candidate, float('inf')):\n                    best[candidate] = following\n                    heappush(pending, (following, candidate))\n    return -1\n",
+      "example": "A→C costs 10, while A→G and G→C each cost 1. With bank [C,G], start A reaches C for cost 2 via G, despite using more mutations.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <map>\n#include <queue>\n#include <stdexcept>\n#include <string>\n#include <unordered_map>\n#include <unordered_set>\n#include <utility>\n#include <vector>\n\nlong long minimum_mutation_cost(const std::string& start, const std::string& end,\n                                const std::vector<std::string>& bank,\n                                const std::map<std::pair<char, char>, int>& costs) {\n    if (start == end)\n        return 0;\n    std::unordered_set<std::string> allowed(bank.begin(), bank.end());\n    if (!allowed.count(end))\n        return -1;\n    std::unordered_map<std::string, long long> best{{start, 0}};\n    using State = std::pair<long long, std::string>;\n    std::priority_queue<State, std::vector<State>, std::greater<State>> pending;\n    pending.emplace(0, start);\n    while (!pending.empty()) {\n        auto [total, gene] = pending.top();\n        pending.pop();\n        if (total != best[gene])\n            continue;\n        if (gene == end)\n            return total;\n        for (std::size_t index = 0; index < gene.size(); ++index) {\n            for (char base : std::string(\"ACGT\")) {\n                if (base == gene[index])\n                    continue;\n                auto candidate = gene;\n                candidate[index] = base;\n                if (!allowed.count(candidate))\n                    continue;\n                int cost = costs.at({gene[index], base});\n                if (cost <= 0)\n                    throw std::invalid_argument(\"costs must be positive\");\n                long long following = total + cost;\n                if (!best.count(candidate) || following < best[candidate]) {\n                    best[candidate] = following;\n                    pending.emplace(following, candidate);\n                }\n            }\n        }\n    }\n    return -1;\n}\n",
+      "cppNotes": "B is bank size, L gene length, A=4. Up to O(BLA) heap entries hold length-L strings, including stale relaxations. Hashing/copying costs O(L), and equal heap costs may compare strings in O(L). Positive ordered replacement costs and totals fitting long long are required.",
+      "codeExplanation": [
+        "best stores the least known cost per gene and pending is a min-heap of (total,gene). Unequal positive mutation costs require Dijkstra rather than ordinary mutation-count BFS.",
+        "Ignore a popped entry when total!=best[gene], because a cheaper route has superseded it. A settled end gene gives the minimum cost because all edge costs are positive.",
+        "For each legal single-base candidate, look up the ordered replacement cost and relax only an improved following total. Costs depend on direction; the contract requires every relevant ordered pair and sums fitting long long."
+      ],
+      "trace": {
+        "input": "start=\"A\", end=\"C\", bank=[\"G\",\"C\"]; all changes cost1 except A->C costs5",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop A,total0",
+            "Relax C to5 and G to1; heap contains(1,G),(5,C)"
+          ],
+          [
+            "pop G,total1",
+            "Change G->C costs1; improve best[C] to2; push(2,C)"
+          ],
+          [
+            "pop C,total2",
+            "Current best matches; end settled, return2"
+          ]
+        ],
+        "output": "Return 2 via A->G->C, cheaper than the direct cost5 mutation."
+      },
+      "walkthrough": [
+        "pop A,total0: Relax C to5 and G to1; heap contains(1,G),(5,C)",
+        "pop G,total1: Change G->C costs1; improve best[C] to2; push(2,C)",
+        "pop C,total2: Current best matches; end settled, return2",
+        "Return 2 via A->G->C, cheaper than the direct cost5 mutation."
+      ],
+      "complexityCpp": {
+        "time": "O(BL^2 A log(BLA)) expected worst-case upper bound",
+        "space": "O(BL^2 A)",
+        "notes": "B is bank size, L gene length, A=4. Up to O(BLA) heap entries hold length-L strings, including stale relaxations. Hashing/copying costs O(L), and equal heap costs may compare strings in O(L). Positive ordered replacement costs and totals fitting long long are required."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "Return zero if startGene already equals endGene. Otherwise require endGene in unseen, a copied hash set of bank genes, and remove the starting gene from it.",
+    "pending holds gene/distance BFS states. Generate each one-position replacement over ACGT, skipping the unchanged base, so every edge is one mutation.",
+    "A generated endGene is legal because of the initial bank check. Other candidates enqueue only if erased from unseen, guaranteeing one discovery per bank gene and shortest mutation distance."
+  ],
+  "trace": {
+    "input": "startGene=\"AACCGGTT\", endGene=\"AAACGGTA\", bank=[\"AACCGGTA\",\"AACCGCTA\",\"AAACGGTA\"]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop AACCGGTT,distance0",
+        "Discover AACCGGTA at distance1"
+      ],
+      [
+        "pop AACCGGTA,distance1",
+        "Skip unchanged bases; at index2, C->A generates AAACGGTA"
+      ],
+      [
+        "candidate equals endGene",
+        "Return distance+1=2 before further expansion"
+      ]
+    ],
+    "output": "Return 2 mutations; the changed position in the second step is index2."
+  },
+  "complexityCpp": {
+    "time": "O(BL²·|Σ|)",
+    "space": "O(BL)",
+    "notes": "B is bank size, L gene length and A=4. Constructing/hashing each of O(BLA) candidates costs O(L), so time is expected O(BL^2 A). Gene strings in the hash set and queue use O(BL); L=8 in the official problem."
+  },
+  "cppNotes": "B is bank size, L gene length and A=4. Constructing/hashing each of O(BLA) candidates costs O(L), so time is expected O(BL^2 A). Gene strings in the hash set and queue use O(BL); L=8 in the official problem."
+}

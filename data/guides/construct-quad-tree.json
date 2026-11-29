@@ -1,0 +1,181 @@
+{
+  "slug": "construct-quad-tree",
+  "pattern": "Bottom-up region compression",
+  "summary": "Build pixel leaves once and collapse four equal child leaves, avoiding repeated uniformity scans.",
+  "intuition": [
+    "A region is uniform exactly when all four quadrants are uniform with the same value.",
+    "Compute that fact bottom-up. Repeatedly scanning a whole region at every level is unnecessary because children already summarize it."
+  ],
+  "approaches": [
+    {
+      "name": "Scan every recursive region",
+      "description": "For each region scan its cells for uniformity; if mixed, subdivide. A checkerboard forces full scans at every tree depth.",
+      "time": "O(n² log n)",
+      "space": "O(log n) auxiliary plus O(n²) output"
+    },
+    {
+      "name": "Build and merge equal leaves",
+      "description": "Recurse to individual cells. After constructing four children, merge them into one leaf if all are equal leaves; otherwise return an internal node.",
+      "time": "O(n²)",
+      "space": "O(log n) recursion, plus O(n²) retained/transient nodes"
+    }
+  ],
+  "walkthrough": [
+    "For [[1,1],[1,1]], four pixel leaves all have value 1, so the parent collapses to one leaf.",
+    "For [[1,0],[0,1]], the child values differ, so one internal node retains all four leaves."
+  ],
+  "correctness": "Pixel regions are represented exactly by their leaves. Inductively, each child represents its quadrant correctly. Four equal leaves imply every cell of the parent has that value and can be compressed; otherwise retaining the four children represents the complete mixed region without loss.",
+  "complexity": {
+    "time": "O(n²)",
+    "space": "O(log n) recursion, plus O(n²) retained/transient nodes",
+    "notes": "n is the power-of-two grid side. The complete subdivision has a geometric number of nodes, O(n²), even if some are later collapsed. The algorithm chooses linear time without an O(n²) prefix-sum table. Node allocation peaks can be output-sized even when the final root collapses."
+  },
+  "pitfalls": [
+    "Quadrants are top-left, top-right, bottom-left, bottom-right; swapping them changes the image.",
+    "A non-leaf child must never be collapsed merely because its val field happens to match others."
+  ],
+  "variations": [
+    {
+      "name": "Decode a quad tree",
+      "description": "Given a valid original Node root and its side length n, return the binary grid. Uses original Node.",
+      "intuition": "Fill the square covered by each leaf; recursively partition only internal regions.",
+      "time": "O(n²)",
+      "space": "O(n²) output plus O(log n) stack",
+      "code": "from __future__ import annotations\n\ndef decode_quad(root: Node, n: int) -> list[list[int]]:\n    \"\"\"Expand a compressed quadtree into pixels.\"\"\"\n    grid = [[0] * n for _ in range(n)]\n\n    def fill(node: Node, row: int, col: int, size: int) -> None:\n        if node.isLeaf:\n            for r in range(row, row + size):\n                for c in range(col, col + size):\n                    grid[r][c] = int(node.val)\n            return\n        half = size // 2\n        for child, dr, dc in ((node.topLeft, 0, 0), (node.topRight, 0, half), (node.bottomLeft, half, 0), (node.bottomRight, half, half)):\n            fill(child, row + dr, col + dc, half)\n    fill(root, 0, 0, n)\n    return grid\n",
+      "example": "A true leaf with n=2 decodes to four ones.",
+      "codeCpp": "#include <functional>\n#include <vector>\n\nstd::vector<std::vector<int>> decode_quad(const Node* root, int n) {\n    std::vector<std::vector<int>> grid(n, std::vector<int>(n, 0));\n    std::function<void(const Node*, int, int, int)> fill = [&](const Node* node, int row, int col,\n                                                               int size) {\n        if (node->isLeaf) {\n            for (int r = row; r < row + size; ++r)\n                for (int c = col; c < col + size; ++c)\n                    grid[r][c] = node->val ? 1 : 0;\n            return;\n        }\n        const int half = size / 2;\n        fill(node->topLeft, row, col, half);\n        fill(node->topRight, row, col + half, half);\n        fill(node->bottomLeft, row + half, col, half);\n        fill(node->bottomRight, row + half, col + half, half);\n    };\n    fill(root, 0, 0, n);\n    return grid;\n}\n",
+      "cppNotes": "n is decoded grid side. Each pixel is assigned once in its covering leaf region.",
+      "codeExplanation": [
+        "decode_quad allocates an n-by-n output grid, and fill carries each node region by its top-left corner and size.",
+        "A leaf fills its entire region with node->val because every pixel represented by that leaf is identical.",
+        "A nonleaf delegates four disjoint half-size quadrants; their union covers the parent region exactly, with no gaps or overlapping writes."
+      ],
+      "trace": {
+        "input": "root has four leaf children [1,0,0,1],n=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "fill(root,0,0,2)",
+            "Split at half=1",
+            "Visit four one-cell regions"
+          ],
+          [
+            "Top children",
+            "Write 1 at (0,0), 0 at (0,1)",
+            "grid top row=[1,0]"
+          ],
+          [
+            "Bottom children",
+            "Write 0 at (1,0), 1 at (1,1)",
+            "Return [[1,0],[0,1]]"
+          ]
+        ],
+        "output": "[[1,0],[0,1]]"
+      },
+      "walkthrough": [
+        "fill(root,0,0,2); Split at half=1; Visit four one-cell regions.",
+        "Top children; Write 1 at (0,0), 0 at (0,1); grid top row=[1,0].",
+        "Bottom children; Write 0 at (1,0), 1 at (1,1); Return [[1,0],[0,1]]."
+      ],
+      "complexityCpp": {
+        "time": "O(n²)",
+        "space": "O(n²) output plus O(log n) recursion",
+        "notes": "n is decoded grid side. Each pixel is assigned once in its covering leaf region."
+      }
+    },
+    {
+      "name": "Count set pixels without decoding",
+      "description": "Given original Node root and side n, return the number of 1-valued pixels. Uses original Node.",
+      "intuition": "A true leaf contributes its entire area; skip the per-pixel expansion.",
+      "time": "O(q), q retained nodes",
+      "space": "O(log n) recursion",
+      "code": "from __future__ import annotations\n\ndef count_quad_ones(root: Node, n: int) -> int:\n    \"\"\"Sum areas represented by true leaves.\"\"\"\n    if root.isLeaf:\n        return n * n if root.val else 0\n    return sum((count_quad_ones(child, n // 2) for child in (root.topLeft, root.topRight, root.bottomLeft, root.bottomRight)))\n",
+      "example": "A true root leaf of side 8 contributes 64.",
+      "codeCpp": "#include <cstdint>\n#include <limits>\n#include <stdexcept>\n\nstd::uint64_t count_quad_ones(const Node* root, std::uint64_t n) {\n    if (root->isLeaf) {\n        if (root->val && n && n > std::numeric_limits<std::uint64_t>::max() / n)\n            throw std::overflow_error(\"Pixel area exceeds uint64_t\");\n        return root->val ? n * n : 0;\n    }\n    std::uint64_t total = 0;\n    for (const auto* child : {root->topLeft, root->topRight, root->bottomLeft, root->bottomRight}) {\n        const auto addend = count_quad_ones(child, n / 2);\n        if (total > std::numeric_limits<std::uint64_t>::max() - addend)\n            throw std::overflow_error(\"Pixel count exceeds uint64_t\");\n        total += addend;\n    }\n    return total;\n}\n",
+      "cppNotes": "q is retained quadtree node count and n represented side. Balanced quadrant recursion has depth log n; uint64_t areas and sums are checked.",
+      "codeExplanation": [
+        "A true leaf represents n*n ones and a false leaf contributes zero, so pixels need not be materialized.",
+        "Nonleaf calls pass n/2 to all children and sum their disjoint region counts.",
+        "The true-leaf area multiplication and each subtree addition are checked against uint64_t capacity before execution."
+      ],
+      "trace": {
+        "input": "root has four leaf children [1,0,0,1],n=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Root is nonleaf",
+            "Recurse with child side n/2=1",
+            "total=0"
+          ],
+          [
+            "Top children",
+            "True leaf contributes 1; false leaf contributes 0",
+            "total=1"
+          ],
+          [
+            "Bottom children",
+            "False contributes 0; true contributes 1",
+            "total=2; return"
+          ]
+        ],
+        "output": "2"
+      },
+      "walkthrough": [
+        "Root is nonleaf; Recurse with child side n/2=1; total=0.",
+        "Top children; True leaf contributes 1; false leaf contributes 0; total=1.",
+        "Bottom children; False contributes 0; true contributes 1; total=2; return."
+      ],
+      "complexityCpp": {
+        "time": "O(q)",
+        "space": "O(log n)",
+        "notes": "q is retained quadtree node count and n represented side. Balanced quadrant recursion has depth log n; uint64_t areas and sums are checked."
+      }
+    }
+  ],
+  "testNotes": "Checks pixel leaves, uniform-region compression and the quadrant order of a mixed 2×2 grid; extensions test decoding and set-pixel area counts. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is power-of-two grid side. Full subdivision has O(n²) nodes even when collapsed; uniform leaf children are deleted immediately.",
+  "codeExplanation": [
+    "build(row,col,size) subdivides every power-of-two region into four equal quadrants; size=1 creates an exact leaf.",
+    "children are ordered top-left, top-right, bottom-left, bottom-right. A parent collapses only when all four children are leaves with the same value.",
+    "Uniform child leaves are deleted before returning their replacement; nonuniform children remain owned by the returned parent tree. The caller must eventually release retained nodes."
+  ],
+  "trace": {
+    "input": "grid=[[1,0],[0,1]]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "build(0,0,2)",
+        "half=1; build top quadrants",
+        "children[0]=leaf 1, children[1]=leaf 0"
+      ],
+      [
+        "Build lower quadrants",
+        "Read grid[1][0] and grid[1][1]",
+        "children[2]=leaf 0, children[3]=leaf 1"
+      ],
+      [
+        "Uniformity check",
+        "Child values differ",
+        "Return nonleaf with four retained children"
+      ]
+    ],
+    "output": "Nonleaf with leaf values [1,0,0,1]"
+  },
+  "complexityCpp": {
+    "time": "O(n²)",
+    "space": "O(log n) stack plus O(n²) live nodes",
+    "notes": "n is power-of-two grid side. Full subdivision has O(n²) nodes even when collapsed; uniform leaf children are deleted immediately."
+  }
+}

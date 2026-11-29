@@ -1,0 +1,171 @@
+{
+  "slug": "invert-binary-tree",
+  "pattern": "In-place structural traversal",
+  "summary": "A mirror swaps left and right at every node, independent of traversal order.",
+  "intuition": [
+    "Building mirrored copies works but allocates an entirely new tree when the original can be changed.",
+    "Swap each node’s two child references once, then process both children."
+  ],
+  "approaches": [
+    {
+      "name": "Construct a mirrored copy",
+      "description": "Allocate a new node for each original and attach copies of its right subtree on the left and vice versa.",
+      "time": "O(n)",
+      "space": "O(n) output plus traversal"
+    },
+    {
+      "name": "Iterative in-place swaps",
+      "description": "Use an explicit stack, exchange each popped node’s children, and push the non-null children.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "For [4,2,7,1,3,6,9], swap root children to make 7 left and 2 right.",
+    "Swap 7’s children to 9,6 and 2’s to 3,1; final level order is [4,7,2,9,6,3,1]."
+  ],
+  "correctness": "Every edge from a parent to a left or right child is exchanged exactly once at that parent. Thus every root-to-node direction sequence is mirrored while node values and identities remain unchanged.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h height. A stack of pending siblings uses O(h) space; mutation uses no new tree nodes."
+  },
+  "pitfalls": [
+    "Push the swapped children consistently; either order is valid.",
+    "Return the original root identity, including None for empty input."
+  ],
+  "variations": [
+    {
+      "name": "Nonmutating mirror",
+      "description": "Return a fresh mirrored tree while preserving original nodes. Uses original TreeNode.",
+      "intuition": "Traverse source/clone pairs and cross-map child sides at allocation time.",
+      "time": "O(n)",
+      "space": "O(n) output plus O(h) auxiliary",
+      "code": "def mirrored_copy(root: TreeNode | None) -> TreeNode | None:\n    \"\"\"Return a fresh mirrored tree while preserving original nodes. Uses original TreeNode.\"\"\"\n    if root is None:\n        return None\n    clone = TreeNode(root.val)\n    pending = [(root, clone)]\n    while pending:\n        original, copied = pending.pop()\n        if original.right:\n            copied.left = TreeNode(original.right.val)\n            pending.append((original.right, copied.left))\n        if original.left:\n            copied.right = TreeNode(original.left.val)\n            pending.append((original.left, copied.right))\n    return clone\n",
+      "example": "[1,2,3] produces a separate [1,3,2].",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nTreeNode* mirrored_copy(TreeNode* root) {\n    if (!root)\n        return nullptr;\n    auto clone = new TreeNode(root->val);\n    std::vector<std::pair<TreeNode*, TreeNode*>> pending{{root, clone}};\n    while (!pending.empty()) {\n        auto [original, copied] = pending.back();\n        pending.pop_back();\n        if (original->right) {\n            copied->left = new TreeNode(original->right->val);\n            pending.emplace_back(original->right, copied->left);\n        }\n        if (original->left) {\n            copied->right = new TreeNode(original->left->val);\n            pending.emplace_back(original->left, copied->right);\n        }\n    }\n    return clone;\n}\n",
+      "cppNotes": "n is source size, h height. n newly allocated mirror nodes belong to caller; the source/copy worklist holds O(h) pairs.",
+      "codeExplanation": [
+        "Allocate clone for the source root and place (original,copied) in pending. The source remains untouched throughout the traversal.",
+        "For each pair, original->right creates copied->left, and original->left creates copied->right. Schedule the corresponding source/copy pairs to apply the same rule recursively using an explicit stack.",
+        "Every source node produces exactly one newly allocated tree node. Return clone as caller-owned output, independent from the source tree and safe to destroy separately."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "allocate clone1",
+            "pending=[(source1,clone1)]"
+          ],
+          [
+            "process pair1",
+            "Allocate clone3 as left, clone2 as right"
+          ],
+          [
+            "process source2/clone2 and source3/clone3",
+            "Both leaves; no further allocation"
+          ]
+        ],
+        "output": "Return new [1,3,2]; original remains [1,2,3]."
+      },
+      "walkthrough": [
+        "allocate clone1: pending=[(source1,clone1)]",
+        "process pair1: Allocate clone3 as left, clone2 as right",
+        "process source2/clone2 and source3/clone3: Both leaves; no further allocation",
+        "Return new [1,3,2]; original remains [1,2,3]."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(n) output plus O(h) auxiliary",
+        "notes": "n is source size, h height. n newly allocated mirror nodes belong to caller; the source/copy worklist holds O(h) pairs."
+      }
+    },
+    {
+      "name": "Compare two trees as mirrors",
+      "description": "Return whether two trees are mirror images by shape and value. Uses original TreeNode.",
+      "intuition": "Pair left children with right children rather than corresponding same-side children.",
+      "time": "O(n+m)",
+      "space": "O(h₁+h₂)",
+      "code": "def are_mirrors(first: TreeNode | None, second: TreeNode | None) -> bool:\n    \"\"\"Return whether two trees are mirror images by shape and value. Uses original TreeNode.\"\"\"\n    pending = [(first, second)]\n    while pending:\n        left, right = pending.pop()\n        if left is None or right is None:\n            if left is not right:\n                return False\n        elif left.val != right.val:\n            return False\n        else:\n            pending.extend([(left.left, right.right), (left.right, right.left)])\n    return True\n",
+      "example": "[1,2,3] and [1,3,2] are mirrors.",
+      "codeCpp": "#include <utility>\n#include <vector>\n\nbool are_mirrors(TreeNode* first, TreeNode* second) {\n    std::vector<std::pair<TreeNode*, TreeNode*>> pending{{first, second}};\n    while (!pending.empty()) {\n        auto [left, right] = pending.back();\n        pending.pop_back();\n        if (!left || !right) {\n            if (left != right)\n                return false;\n        } else if (left->val != right->val)\n            return false;\n        else {\n            pending.emplace_back(left->left, right->right);\n            pending.emplace_back(left->right, right->left);\n        }\n    }\n    return true;\n}\n",
+      "cppNotes": "n,m and h1,h2 are tree sizes/heights. Crossed pair traversal is read only and uses O(h1+h2) frontier storage.",
+      "codeExplanation": [
+        "pending pairs positions that must be mirror images. As in same-tree comparison, exactly one null is a shape failure and two nulls are compatible.",
+        "Real paired nodes must have equal val. Pair left->left with right->right and left->right with right->left, crossing directions at every level.",
+        "Worklist exhaustion proves the two entire trees mirror each other without mutating either one. Root labels alone or one level of reversed children would be insufficient."
+      ],
+      "trace": {
+        "input": "first=[1,2,3], second=[1,3,2]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pair roots1,1",
+            "Values match; push cross pairs(2,2),(3,3)"
+          ],
+          [
+            "pop cross pair3,3",
+            "Values match; paired null descendants pass"
+          ],
+          [
+            "pop cross pair2,2",
+            "Values match; paired null descendants pass; finish"
+          ]
+        ],
+        "output": "Return true."
+      },
+      "walkthrough": [
+        "pair roots1,1: Values match; push cross pairs(2,2),(3,3)",
+        "pop cross pair3,3: Values match; paired null descendants pass",
+        "pop cross pair2,2: Values match; paired null descendants pass; finish",
+        "Return true."
+      ],
+      "complexityCpp": {
+        "time": "O(n+m)",
+        "space": "O(h₁+h₂)",
+        "notes": "n,m and h1,h2 are tree sizes/heights. Crossed pair traversal is read only and uses O(h1+h2) frontier storage."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "pending holds original tree nodes still requiring a local inversion. Swapping left and right at one node changes its outgoing links, but not the identities of the descendant nodes.",
+    "After std::swap, push both existing children using their new positions. Every node is still reachable exactly once because a tree has no shared child nodes.",
+    "Return the same root pointer after all local swaps. No replacement tree is allocated; applying this operation twice restores the original links."
+  ],
+  "trace": {
+    "input": "tree=[4,2,7,1,3,6,9]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop4",
+        "Swap children: root now left7,right2; pending=[7,2]"
+      ],
+      [
+        "pop2",
+        "Swap children1,3; subtree now2(left3,right1)"
+      ],
+      [
+        "finish leaves3,1; then pop7",
+        "Swap6,9; subtree now7(left9,right6)"
+      ]
+    ],
+    "output": "Return the same root, with level order [4,7,2,9,6,3,1]."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h height. Each original node is popped once, and the explicit DFS frontier uses O(h). No new tree nodes are allocated; the same root pointer is returned."
+  },
+  "cppNotes": "n is node count and h height. Each original node is popped once, and the explicit DFS frontier uses O(h). No new tree nodes are allocated; the same root pointer is returned."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "reverse-bits",
+  "pattern": "Fixed-width bit reconstruction",
+  "summary": "Reverse exactly 32 positions, including leading zeros that integer formatting would otherwise discard.",
+  "intuition": [
+    "Moving the current least significant bit into a growing result reverses consumption order.",
+    "The loop count is the word width, not the input bit length; leading zero bits still become trailing positions."
+  ],
+  "approaches": [
+    {
+      "name": "Padded string reversal",
+      "description": "Format as exactly 32 binary characters, reverse them, then parse the result. It is correct but allocates a width-sized representation.",
+      "time": "O(w), w=32",
+      "space": "O(w)"
+    },
+    {
+      "name": "Shift and append",
+      "description": "Repeat w times: result=(result<<1)|(n&1), then shift n right. This needs only scalar word-sized integers.",
+      "time": "O(32), hence O(1)",
+      "space": "O(1) for the fixed-width contract"
+    }
+  ],
+  "walkthrough": [
+    "With width 4, input 0011 is consumed as bits 1,1,0,0.",
+    "The growing result is 1,11,110,1100, so the final reversed value is 12. The original problem performs 32 steps."
+  ],
+  "correctness": "After t iterations, result contains the reverse of the t least significant original bits, in their final relative order. Shifting and appending the next low bit extends that property. At w steps all original positions, including zeros, have been incorporated.",
+  "complexity": {
+    "time": "O(32), hence O(1)",
+    "space": "O(1) for the fixed-width contract",
+    "notes": "For a generalized w-bit Python integer, each shift can cost O(w) bit work, making a simple loop O(w²) bit complexity; fixed 32-bit judge inputs avoid that distinction."
+  },
+  "pitfalls": [
+    "Do not stop when n becomes zero; that loses leading positions.",
+    "This is bit reversal, not byte-order reversal."
+  ],
+  "variations": [
+    {
+      "name": "Configurable word width",
+      "description": "Reverse the low width bits of an integer, with width≥0; higher bits are ignored.",
+      "intuition": "Make the iteration count explicit and mask the input to enforce the low-width interpretation.",
+      "time": "O(width) word operations; O(width²) naive Python bit work",
+      "space": "O(width) bits",
+      "code": "from __future__ import annotations\n\ndef reverse_width(value: int, width: int) -> int:\n    \"\"\"Reverse an explicitly specified finite-width representation.\"\"\"\n    if width < 0:\n        raise ValueError('Width must be nonnegative')\n    value &= (1 << width) - 1\n    result = 0\n    for _ in range(width):\n        result = result << 1 | value & 1\n        value >>= 1\n    return result\n",
+      "example": "value 3, width 4 gives 12.",
+      "codeCpp": "#include <cstdint>\n#include <stdexcept>\n\nstd::uint64_t reverse_width(std::uint64_t value, int width) {\n    if (width < 0 || width > 64) {\n        throw std::invalid_argument(\"C++ width must be in 0..64\");\n    }\n    std::uint64_t result = 0;\n    for (int bit = 0; bit < width; ++bit) {\n        result = (result << 1) | (value & 1U);\n        value >>= 1;\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "reverse_width limits the C++ contract to width in 0..64 and rejects wider requests rather than shifting beyond a machine word.",
+        "The loop reads exactly width low bits, so higher input bits are naturally ignored without constructing a possibly invalid 1<<64 mask.",
+        "Each consumed low bit becomes the next high-side result bit; width=0 returns zero because no iterations execute."
+      ],
+      "trace": {
+        "input": "value=13 (1101 binary),width=4",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "bit=0",
+            "Append1; value shifts to6",
+            "result=1"
+          ],
+          [
+            "bits=1..2",
+            "Append0 then1; value becomes1",
+            "result=5 (101 binary)"
+          ],
+          [
+            "bit=3",
+            "Append final1",
+            "result=11 (1011 binary); return"
+          ]
+        ],
+        "output": "11"
+      },
+      "walkthrough": [
+        "bit=0; Append1; value shifts to6; result=1.",
+        "bits=1..2; Append0 then1; value becomes1; result=5 (101 binary).",
+        "bit=3; Append final1; result=11 (1011 binary); return."
+      ],
+      "complexityCpp": {
+        "time": "O(width), hence O(1) for width<=64",
+        "space": "O(1)",
+        "notes": "C++ accepts uint64_t value and width in 0..64, ignoring higher bits; out-of-range widths throw invalid_argument."
+      },
+      "cppNotes": "C++ accepts uint64_t value and width in 0..64, ignoring higher bits; out-of-range widths throw invalid_argument."
+    },
+    {
+      "name": "Reverse byte order",
+      "description": "Reverse the order of the four bytes in a 32-bit unsigned integer while preserving bit order within each byte.",
+      "intuition": "Extract 8-bit chunks rather than single bits, illustrating the difference between byte order and bit order.",
+      "time": "O(4), hence O(1)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef reverse_bytes32(value: int) -> int:\n    \"\"\"Swap endianness of a 32-bit unsigned word.\"\"\"\n    result = 0\n    for _ in range(4):\n        result = result << 8 | value & 255\n        value >>= 8\n    return result\n",
+      "example": "0x12345678 becomes 0x78563412.",
+      "codeCpp": "#include <cstdint>\n\nstd::uint32_t reverse_bytes32(std::uint32_t value) {\n    std::uint32_t result = 0;\n    for (int byte = 0; byte < 4; ++byte) {\n        result = (result << 8) | (value & 255U);\n        value >>= 8;\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "reverse_bytes32 uses an unsigned 32-bit word and extracts value&255U rather than a single bit.",
+        "Each iteration shifts result by eight and appends the extracted byte without reversing bits within that byte.",
+        "Four iterations consume the complete word, including zero-valued bytes, and produce byte-order reversal."
+      ],
+      "trace": {
+        "input": "value=0x12345678",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "byte=0",
+            "Append0x78; shift input",
+            "result=0x78,value=0x123456"
+          ],
+          [
+            "bytes=1..2",
+            "Append0x56 then0x34",
+            "result=0x785634,value=0x12"
+          ],
+          [
+            "byte=3",
+            "Append0x12",
+            "Return 0x78563412"
+          ]
+        ],
+        "output": "0x78563412"
+      },
+      "walkthrough": [
+        "byte=0; Append0x78; shift input; result=0x78,value=0x123456.",
+        "bytes=1..2; Append0x56 then0x34; result=0x785634,value=0x12.",
+        "byte=3; Append0x12; Return 0x78563412."
+      ],
+      "complexityCpp": {
+        "time": "O(4), hence O(1)",
+        "space": "O(1)",
+        "notes": "Four bytes of a uint32_t are consumed without reversing their internal bit order."
+      },
+      "cppNotes": "Four bytes of a uint32_t are consumed without reversing their internal bit order."
+    }
+  ],
+  "testNotes": "Checks zero, a low bit moving to the high position, the standard example and all-one input; seeded words are compared with padded-string reversal. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "n and result are uint32_t so right shifts are logical and left shifts have defined unsigned semantics.",
+    "Each iteration shifts result left and inserts the low bit n&1U, then discards that consumed bit with n>>=1.",
+    "Exactly 32 iterations preserve leading zeros as part of the reversed fixed-width representation, even after n becomes zero."
+  ],
+  "trace": {
+    "input": "n=1 (32-bit unsigned)",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "bit=0",
+        "Append low bit1",
+        "result=1,n=0"
+      ],
+      [
+        "bits=1..30",
+        "Append thirty zeros",
+        "result=2^30,n=0"
+      ],
+      [
+        "bit=31",
+        "Append final zero",
+        "result=2^31=2147483648; return"
+      ]
+    ],
+    "output": "2147483648"
+  },
+  "complexityCpp": {
+    "time": "O(32), hence O(1)",
+    "space": "O(1)",
+    "notes": "Exactly 32 unsigned bit steps; standard uint32_t arithmetic."
+  },
+  "cppNotes": "Exactly 32 unsigned bit steps; standard uint32_t arithmetic."
+}

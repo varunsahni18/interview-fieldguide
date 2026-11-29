@@ -1,0 +1,181 @@
+{
+  "slug": "zigzag-conversion",
+  "pattern": "Direction-changing traversal",
+  "summary": "Simulate the row of each character, not an entire two-dimensional grid.",
+  "intuition": [
+    "Zigzag output reads rows after the input traces a down-and-up path. Empty grid columns and diagonal spaces never appear in the answer, so storing them is unnecessary.",
+    "Maintain a row number and direction ±1, reversing direction at the first and last row. Append each character to its row buffer, then concatenate the buffers in row order."
+  ],
+  "approaches": [
+    {
+      "name": "Build a sparse display grid",
+      "description": "Allocate the full row/column display rectangle, place vertical and diagonal characters, then scan rows. Most cells are empty.",
+      "time": "O(n·r) in an oversized n-column grid",
+      "space": "O(n·r)"
+    },
+    {
+      "name": "Per-row buffers",
+      "description": "Simulate the bouncing row index and store only actual characters. Return input unchanged when one row or at least n rows makes the traversal trivial.",
+      "time": "O(n+r)",
+      "space": "O(n+r)"
+    }
+  ],
+  "walkthrough": [
+    "For PAYPALISHIRING and 3 rows, row assignments repeat 0,1,2,1. The first four letters go into rows P / AY / P.",
+    "Continuing yields row strings PAHN, APLSIIG, YIR; concatenate to PAHNAPLSIIGYIR."
+  ],
+  "correctness": "The row transition descends until row r-1 and ascends until row 0, exactly matching the zigzag path. Each input character is appended once to the row in which that path places it, and append order preserves left-to-right order within each row. Concatenating row buffers therefore matches reading the display row by row.",
+  "complexity": {
+    "time": "O(n+r), effectively O(n) after the early return",
+    "space": "O(n+r) including output buffers",
+    "notes": "n is text length and r is row count; the nontrivial branch has r<n. Python per-character lists avoid quadratic row-string concatenation."
+  },
+  "pitfalls": [
+    "With one row, direction changes would otherwise produce invalid row indices.",
+    "Do not allocate numRows buffers when numRows exceeds the input length; output is unchanged."
+  ],
+  "variations": [
+    {
+      "name": "Decode a rail-fence traversal",
+      "description": "Given the row-read encoding and row count, recover the original text. The encoding follows the original convert contract.",
+      "intuition": "Replay the row path to count how many encoded characters belong to each row. Partition implicitly by offsets, then replay the path again to consume the next character from each row.",
+      "time": "O(n+r)",
+      "space": "O(n+r)",
+      "code": "def decode_zigzag(encoded: str, row_count: int) -> str:\n    \"\"\"Invert row-read zigzag encoding with row counts and offsets.\"\"\"\n    if row_count <= 1 or row_count >= len(encoded):\n        return encoded\n    path = []\n    row, direction = (0, 1)\n    counts = [0] * row_count\n    for _ in encoded:\n        path.append(row)\n        counts[row] += 1\n        if row == 0:\n            direction = 1\n        elif row == row_count - 1:\n            direction = -1\n        row += direction\n    offsets = [0] * row_count\n    for index in range(1, row_count):\n        offsets[index] = offsets[index - 1] + counts[index - 1]\n    result = []\n    for row in path:\n        result.append(encoded[offsets[row]])\n        offsets[row] += 1\n    return ''.join(result)\n",
+      "example": "PAHNAPLSIIGYIR with 3 rows decodes to PAYPALISHIRING.",
+      "codeCpp": "#include <cstddef>\n#include <string>\n#include <vector>\n\nstd::string decode_zigzag(const std::string& encoded, int row_count) {\n    if (row_count <= 1 || static_cast<std::size_t>(row_count) >= encoded.size())\n        return encoded;\n    std::vector<std::size_t> counts(row_count, 0), offsets(row_count, 0), path;\n    int row = 0, direction = 1;\n    for (std::size_t index = 0; index < encoded.size(); ++index) {\n        path.push_back(static_cast<std::size_t>(row));\n        ++counts[row];\n        if (row == 0)\n            direction = 1;\n        else if (row == row_count - 1)\n            direction = -1;\n        row += direction;\n    }\n    for (int index = 1; index < row_count; ++index)\n        offsets[index] = offsets[index - 1] + counts[index - 1];\n    std::string result;\n    result.reserve(encoded.size());\n    for (auto position : path)\n        result += encoded[offsets[position]++];\n    return result;\n}\n",
+      "codeExplanation": [
+        "First simulate the rail path without reading encoded characters. path records each original character’s row and counts records how many encoded characters belong to each row.",
+        "Prefix sums of counts create offsets into encoded, whose row segments are contiguous.",
+        "Replay path: read the next character at offsets[position] and increment that row’s offset. This consumes each row segment in its original within-row order and reconstructs the text."
+      ],
+      "trace": {
+        "input": "encoded=\"AEBDFC\", row_count=3",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "simulate six positions",
+            "path=[0,1,2,1,0,1]; counts=[2,3,1]",
+            "offsets=[0,2,5]"
+          ],
+          [
+            "first three path entries",
+            "Read encoded[0],encoded[2],encoded[5]",
+            "result=\"ABC\"; offsets=[1,3,6]"
+          ],
+          [
+            "remaining path entries 1,0,1",
+            "Read encoded[3],encoded[1],encoded[4]",
+            "result=\"ABCDEF\""
+          ]
+        ],
+        "output": "ABCDEF"
+      },
+      "walkthrough": [
+        "simulate six positions. path=[0,1,2,1,0,1]; counts=[2,3,1] offsets=[0,2,5]",
+        "first three path entries. Read encoded[0],encoded[2],encoded[5] result=\"ABC\"; offsets=[1,3,6]",
+        "remaining path entries 1,0,1. Read encoded[3],encoded[1],encoded[4] result=\"ABCDEF\""
+      ],
+      "complexityCpp": {
+        "time": "O(n+r)",
+        "space": "O(n+r)",
+        "notes": "n is encoded length and r row count. counts, offsets and the explicit path plus reconstructed output are included."
+      },
+      "cppNotes": "n is encoded length and r row count. counts, offsets and the explicit path plus reconstructed output are included."
+    },
+    {
+      "name": "A custom repeating row route",
+      "description": "Given text, positive row_count, and a nonempty route of valid row indices, assign character i to route[i % len(route)] and read rows in order.",
+      "intuition": "The bounce is just one periodic route. Replacing the transition with an explicit route supports asymmetric or repeated row visits while keeping row-buffer aggregation.",
+      "time": "O(n+r+p) including validation",
+      "space": "O(n+r)",
+      "code": "def convert_route(text: str, row_count: int, route: list[int]) -> str:\n    \"\"\"Group characters by a caller-defined repeating row route.\"\"\"\n    if row_count <= 0 or not route or any((not 0 <= row < row_count for row in route)):\n        raise ValueError('provide positive rows and a nonempty valid route')\n    rows: list[list[str]] = [[] for _ in range(row_count)]\n    for index, character in enumerate(text):\n        rows[route[index % len(route)]].append(character)\n    return ''.join((''.join(row) for row in rows))\n",
+      "example": "ABCDEF, rows=3, route=[0,2,1] gives A D / C F / B E, so ADCFBE.",
+      "codeCpp": "#include <cstddef>\n#include <stdexcept>\n#include <string>\n#include <vector>\n\nstd::string convert_route(const std::string& text, int row_count, const std::vector<int>& route) {\n    if (row_count <= 0 || route.empty())\n        throw std::invalid_argument(\"positive rows and nonempty route required\");\n    for (int row : route)\n        if (row < 0 || row >= row_count)\n            throw std::invalid_argument(\"route row out of range\");\n    std::vector<std::string> rows(row_count);\n    for (std::size_t index = 0; index < text.size(); ++index)\n        rows[route[index % route.size()]] += text[index];\n    std::string result;\n    result.reserve(text.size());\n    for (const auto& characters : rows)\n        result += characters;\n    return result;\n}\n",
+      "codeExplanation": [
+        "Validate positive row_count, a nonempty route, and every referenced row index before any writes.",
+        "For index i, route[i%route.size()] selects a row; append text[i] there. This replaces the original fixed bouncing direction with the caller’s repeating route.",
+        "Rows still retain arrival order internally, so concatenating them in row order solves the generalized assignment contract."
+      ],
+      "trace": {
+        "input": "text=\"ABCDEF\", row_count=3, route=[0,2,1]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "indices 0,1,2",
+            "Assign A→0,B→2,C→1",
+            "rows=[\"A\",\"C\",\"B\"]"
+          ],
+          [
+            "indices 3,4,5",
+            "Repeat route: D→0,E→2,F→1",
+            "rows=[\"AD\",\"CF\",\"BE\"]"
+          ],
+          [
+            "row readout",
+            "Concatenate rows 0,1,2",
+            "result=\"ADCFBE\""
+          ]
+        ],
+        "output": "ADCFBE"
+      },
+      "walkthrough": [
+        "indices 0,1,2. Assign A→0,B→2,C→1 rows=[\"A\",\"C\",\"B\"]",
+        "indices 3,4,5. Repeat route: D→0,E→2,F→1 rows=[\"AD\",\"CF\",\"BE\"]",
+        "row readout. Concatenate rows 0,1,2 result=\"ADCFBE\""
+      ],
+      "complexityCpp": {
+        "time": "O(n+r+p)",
+        "space": "O(n+r) including output",
+        "notes": "n is text length, r row_count, p route length. Every route entry is validated once before assignment."
+      },
+      "cppNotes": "n is text length, r row_count, p route length. Every route entry is validated once before assignment."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "When numRows<=1 or there are at least as many rows as characters, the row-read order is unchanged and no row buffer is needed.",
+    "Otherwise append each character to rows[row]. Set direction=1 at row 0 and -1 at the bottom before moving row.",
+    "These turns simulate the vertical/down-diagonal rail path without a sparse grid. Concatenating rows in order produces the requested row-read encoding."
+  ],
+  "trace": {
+    "input": "s=\"ABCDEF\", numRows=3",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "A,B,C",
+        "Visit rows 0,1,2; turn upward at bottom",
+        "rows=[\"A\",\"B\",\"C\"]"
+      ],
+      [
+        "D,E,F",
+        "Visit rows 1,0,1; turn down at top",
+        "rows=[\"AE\",\"BDF\",\"C\"]"
+      ],
+      [
+        "concatenate rows",
+        "Read row 0, row 1, row 2",
+        "result=\"AEBDFC\""
+      ]
+    ],
+    "output": "AEBDFC"
+  },
+  "complexityCpp": {
+    "time": "O(n+r), O(n) after early return",
+    "space": "O(n+r) including output",
+    "notes": "n is text length and r is row count. The nontrivial branch has r<n; row string appends are amortized linear overall."
+  },
+  "cppNotes": "n is text length and r is row count. The nontrivial branch has r<n; row string appends are amortized linear overall."
+}

@@ -1,0 +1,181 @@
+{
+  "slug": "median-of-two-sorted-arrays",
+  "pattern": "Binary search on a partition",
+  "summary": "Find how many items from the smaller array belong in the combined left half, rather than merging the arrays.",
+  "intuition": [
+    "A median partition needs equally sized halves, with the left containing one extra item for odd totals.",
+    "Once the count taken from the first array is fixed, the second count is determined; only the two cross-boundary comparisons can violate sorted order."
+  ],
+  "approaches": [
+    {
+      "name": "Merge sorted arrays",
+      "description": "Merge both arrays into one sorted sequence and read its middle one or two values. A streaming merge can reduce auxiliary space to constant but still scans half the total.",
+      "time": "O(m+n)",
+      "space": "O(m+n), or O(1) for a streaming median"
+    },
+    {
+      "name": "Partition the shorter array",
+      "description": "Binary-search its left count i; set j=(m+n+1)//2-i. Move left if A[i-1]>B[j], right if B[j-1]>A[i], otherwise read the median from boundary extrema.",
+      "time": "O(log(min(m,n)+1))",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For A=[1,3], B=[2], first search the shorter [2]. Taking zero from it leaves [1,3] on the left, which violates 3≤2.",
+    "Taking one gives left {1,2} and right {3}; the odd-length median is max(left)=2."
+  ],
+  "correctness": "The left counts enforce the required half sizes. Within each array, partition order is automatic. When both cross inequalities hold, every left value is at most every right value, so the middle value(s) are the maximum left and minimum right boundaries. A violated inequality monotonically identifies which direction must change i.",
+  "complexity": {
+    "time": "O(log(min(m,n)+1))",
+    "space": "O(1)",
+    "notes": "m,n are lengths and m+n>0. Sentinels handle empty partition sides. The +1 notation covers one array being empty. Integer input medians return float as required; extremely large generalized integers could lose float precision."
+  },
+  "pitfalls": [
+    "Always binary-search the shorter array so the paired partition stays in bounds.",
+    "Odd totals use maximum-left alone; even totals average maximum-left and minimum-right."
+  ],
+  "variations": [
+    {
+      "name": "General kth element",
+      "description": "Return the kth smallest value, with one-based k in the valid combined range, from two sorted arrays.",
+      "intuition": "Use a left partition of exactly k items; restrict the first count so the second count is legal. The answer is maximum-left.",
+      "time": "O(log(min(m,n)+1))",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef kth_two_sorted(first: list[int], second: list[int], k: int) -> int:\n    \"\"\"Search a rank-specific partition.\"\"\"\n    if len(first) > len(second):\n        first, second = (second, first)\n    left, right = (max(0, k - len(second)), min(k, len(first)))\n    while left <= right:\n        i = (left + right) // 2\n        j = k - i\n        a = first[i - 1] if i else float('-inf')\n        b = second[j - 1] if j else float('-inf')\n        ar = first[i] if i < len(first) else float('inf')\n        br = second[j] if j < len(second) else float('inf')\n        if a > br:\n            right = i - 1\n        elif b > ar:\n            left = i + 1\n        else:\n            return int(max(a, b))\n    raise ValueError('Invalid rank or unsorted inputs')\n",
+      "example": "[1,4] and [2,3,5], k=4 gives 4.",
+      "codeCpp": "#include <algorithm>\n#include <limits>\n#include <stdexcept>\n#include <vector>\n\nint kth_two_sorted(const std::vector<int>& first, const std::vector<int>& second, int k) {\n    if (first.size() > second.size())\n        return kth_two_sorted(second, first, k);\n    const int m = static_cast<int>(first.size()), n = static_cast<int>(second.size());\n    int left = std::max(0, k - n), right = std::min(k, m);\n    while (left <= right) {\n        const int i = left + (right - left) / 2, j = k - i;\n        const long long al = i ? first[i - 1] : std::numeric_limits<long long>::lowest();\n        const long long ar = i < m ? first[i] : std::numeric_limits<long long>::max();\n        const long long bl = j ? second[j - 1] : std::numeric_limits<long long>::lowest();\n        const long long br = j < n ? second[j] : std::numeric_limits<long long>::max();\n        if (al > br)\n            right = i - 1;\n        else if (bl > ar)\n            left = i + 1;\n        else\n            return static_cast<int>(std::max(al, bl));\n    }\n    throw std::invalid_argument(\"Invalid rank or unsorted input\");\n}\n",
+      "cppNotes": "m,n are array lengths and k a valid one-based combined rank. Restricted cuts keep both partitions in bounds.",
+      "codeExplanation": [
+        "The smaller array is searched, with cuts restricted to max(0,k-n)..min(k,m), ensuring j=k-i is always valid.",
+        "The partition must place exactly k elements on the left; cross-boundary comparisons adjust i just as in median selection.",
+        "At a valid partition max(al,bl) is the kth smallest value. The stated valid one-based rank contract excludes an empty left partition."
+      ],
+      "trace": {
+        "input": "first=[1,4],second=[2,3,5],k=4",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=1,right=2",
+            "i=1,j=3; bl=5>ar=4",
+            "left=2"
+          ],
+          [
+            "i=2,j=2",
+            "al=4,ar=+infinity,bl=3,br=5",
+            "Both cross inequalities hold"
+          ],
+          [
+            "Left partition size4",
+            "Largest left value=max(4,3)",
+            "Return 4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "left=1,right=2; i=1,j=3; bl=5>ar=4; left=2.",
+        "i=2,j=2; al=4,ar=+infinity,bl=3,br=5; Both cross inequalities hold.",
+        "Left partition size4; Largest left value=max(4,3); Return 4."
+      ],
+      "complexityCpp": {
+        "time": "O(log(min(m,n)+1))",
+        "space": "O(1)",
+        "notes": "m,n are array lengths and k a valid one-based combined rank. Restricted cuts keep both partitions in bounds."
+      }
+    },
+    {
+      "name": "Median of k sorted arrays",
+      "description": "Return the median of a nonempty union of any number of ascending arrays.",
+      "intuition": "Merge only through the middle using a heap of row heads. A two-array partition does not directly generalize to many coupled counts.",
+      "time": "O(k + N log k)",
+      "space": "O(k)",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef median_many(arrays: list[list[int]]) -> float:\n    \"\"\"Heap-merge until the middle ranks have been observed.\"\"\"\n    total = sum(map(len, arrays))\n    if total == 0:\n        raise ValueError('The union must be nonempty')\n    heap = [(row[0], index, 0) for index, row in enumerate(arrays) if row]\n    heapq.heapify(heap)\n    previous = current = 0\n    for _ in range(total // 2 + 1):\n        previous = current\n        current, row, col = heapq.heappop(heap)\n        if col + 1 < len(arrays[row]):\n            heapq.heappush(heap, (arrays[row][col + 1], row, col + 1))\n    return float(current) if total % 2 else (previous + current) / 2\n",
+      "example": "[[1,5],[2,4],[3]] gives 3.0.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <queue>\n#include <stdexcept>\n#include <tuple>\n#include <vector>\n\ndouble median_many(const std::vector<std::vector<int>>& arrays) {\n    using Entry = std::tuple<int, std::size_t, std::size_t>;\n    std::priority_queue<Entry, std::vector<Entry>, std::greater<Entry>> heap;\n    std::size_t total = 0;\n    for (std::size_t row = 0; row < arrays.size(); ++row) {\n        total += arrays[row].size();\n        if (!arrays[row].empty())\n            heap.emplace(arrays[row][0], row, 0);\n    }\n    if (total == 0)\n        throw std::invalid_argument(\"Empty union\");\n    int previous = 0, current = 0;\n    for (std::size_t index = 0; index <= total / 2; ++index) {\n        previous = current;\n        const auto [value, row, col] = heap.top();\n        heap.pop();\n        current = value;\n        if (col + 1 < arrays[row].size())\n            heap.emplace(arrays[row][col + 1], row, col + 1);\n    }\n    return total % 2 ? current : (static_cast<double>(previous) + current) / 2.0;\n}\n",
+      "cppNotes": "k is array count and N combined element count. Heap heads are seeded and only floor(N/2)+1 elements are removed; the displayed bound includes initialization.",
+      "codeExplanation": [
+        "median_many counts total items and seeds heap with each nonempty array head; an empty union is explicitly rejected.",
+        "Heap entries retain row and col, allowing each pop to expose the next value from that same sorted array.",
+        "Only total/2+1 values are popped. current is the upper middle and previous the lower middle for even totals, with double conversion before averaging."
+      ],
+      "trace": {
+        "input": "arrays=[[1,5],[2,4],[3]]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Initialize",
+            "total=5; heap heads 1,2,3",
+            "current=0,previous=0"
+          ],
+          [
+            "Pop indices0 and1",
+            "Read1, expose5; read2, expose4",
+            "current=2,previous=1"
+          ],
+          [
+            "Pop index2",
+            "Read3; total odd",
+            "current=3; return 3.0"
+          ]
+        ],
+        "output": "3.0"
+      },
+      "walkthrough": [
+        "Initialize; total=5; heap heads 1,2,3; current=0,previous=0.",
+        "Pop indices0 and1; Read1, expose5; read2, expose4; current=2,previous=1.",
+        "Pop index2; Read3; total odd; current=3; return 3.0."
+      ],
+      "complexityCpp": {
+        "time": "O(k + N log(k+1))",
+        "space": "O(k)",
+        "notes": "k is array count and N combined element count. Heap heads are seeded and only floor(N/2)+1 elements are removed; the displayed bound includes initialization."
+      }
+    }
+  ],
+  "testNotes": "Checks odd/even totals and one empty input; seeded mixed-size arrays are compared with statistics.median. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "m,n are sorted array lengths and m+n>0. At most one argument-order recursion swaps references; widened sentinels and double-before-addition averaging are safe for int inputs.",
+  "codeExplanation": [
+    "The method swaps references through one recursive call so binary search runs on the shorter first array. left_size fixes the total elements on the left of a partition.",
+    "i and j divide the arrays; al,ar,bl,br use long long sentinels for empty sides. al>br moves i left, while bl>ar moves it right.",
+    "Once both cross inequalities hold, every left value precedes every right value. Odd totals return the larger left boundary; even totals average the middle boundaries after conversion to double."
+  ],
+  "trace": {
+    "input": "first=[1,2],second=[3,4]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "i=1,j=1",
+        "al=1,ar=2,bl=3,br=4; bl>ar",
+        "left=2"
+      ],
+      [
+        "i=2,j=0",
+        "al=2,ar=+infinity,bl=-infinity,br=3",
+        "Partition satisfies both cross inequalities"
+      ],
+      [
+        "Total length4 is even",
+        "Average max(al,bl)=2 and min(ar,br)=3",
+        "Return 2.5"
+      ]
+    ],
+    "output": "2.5"
+  },
+  "complexityCpp": {
+    "time": "O(log(min(m,n)+1))",
+    "space": "O(1)",
+    "notes": "m,n are sorted array lengths and m+n>0. At most one argument-order recursion swaps references; widened sentinels and double-before-addition averaging are safe for int inputs."
+  }
+}

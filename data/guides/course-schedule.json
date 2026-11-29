@@ -1,0 +1,180 @@
+{
+  "slug": "course-schedule",
+  "pattern": "Kahn topological elimination",
+  "summary": "A course becomes available exactly when all incoming prerequisite edges have been removed.",
+  "intuition": [
+    "Trying every course permutation is an exponential way to search for a legal schedule.",
+    "A directed cycle is the only obstruction; repeatedly remove zero-indegree courses to expose all acyclic work."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate schedules",
+      "description": "Try all permutations of course ids and check that each prerequisite appears earlier than its dependent.",
+      "time": "O(V!·(V+E))",
+      "space": "O(V+E)"
+    },
+    {
+      "name": "Indegree queue",
+      "description": "Build prerequisite→course edges and indegrees. Enqueue zeros; processing a course decrements dependent indegrees. All courses are finishable exactly when V are processed.",
+      "time": "O(V+E)",
+      "space": "O(V+E)"
+    }
+  ],
+  "walkthrough": [
+    "For prerequisites [[1,0],[2,1]], indegrees are [0,1,1].",
+    "Process 0, then newly available 1, then 2: all three finish. Adding [0,2] leaves no zero-indegree seed."
+  ],
+  "correctness": "Every dequeued course has no unfinished prerequisite, so the produced prefix is legal. If unprocessed nodes remain with positive indegrees, repeatedly following remaining prerequisites must revisit a node, forming a cycle; otherwise every course is eventually removed.",
+  "complexity": {
+    "time": "O(V+E)",
+    "space": "O(V+E)",
+    "notes": "V is numCourses and E prerequisite entries. Iteration supports chains longer than Python’s recursion limit. Duplicate edges are counted and removed consistently."
+  },
+  "pitfalls": [
+    "Edges go prerequisite→dependent, not the other way around.",
+    "Disconnected courses with no prerequisites still count toward completion."
+  ],
+  "variations": [
+    {
+      "name": "Minimum semesters with unlimited parallelism",
+      "description": "Each course takes one semester; return minimum semesters, or -1 for a cycle.",
+      "intuition": "Process each currently available frontier as one semester; dependents become available only for the next frontier.",
+      "time": "O(V+E)",
+      "space": "O(V+E)",
+      "code": "from collections import deque\n\ndef minimum_semesters(count: int, prerequisites: list[list[int]]) -> int:\n    \"\"\"Each course takes one semester; return minimum semesters, or -1 for a cycle.\"\"\"\n    edges = [[] for _ in range(count)]\n    indegree = [0] * count\n    for course, prerequisite in prerequisites:\n        edges[prerequisite].append(course)\n        indegree[course] += 1\n    queue = deque((i for i in range(count) if indegree[i] == 0))\n    semesters = completed = 0\n    while queue:\n        semesters += 1\n        for _ in range(len(queue)):\n            node = queue.popleft()\n            completed += 1\n            for child in edges[node]:\n                indegree[child] -= 1\n                if indegree[child] == 0:\n                    queue.append(child)\n    return semesters if completed == count else -1\n",
+      "example": "0→1 and 0→2 need two semesters.",
+      "codeCpp": "#include <queue>\n#include <vector>\n\nint minimum_semesters(int count, const std::vector<std::vector<int>>& prerequisites) {\n    auto [outgoing, indegree] = course_graph(count, prerequisites);\n    std::queue<int> ready;\n    for (int course = 0; course < count; ++course)\n        if (indegree[course] == 0)\n            ready.push(course);\n    int completed = 0, semesters = 0;\n    while (!ready.empty()) {\n        auto frontier = ready.size();\n        ++semesters;\n        while (frontier-- > 0) {\n            int course = ready.front();\n            ready.pop();\n            ++completed;\n            for (int next : outgoing[course])\n                if (--indegree[next] == 0)\n                    ready.push(next);\n        }\n    }\n    return completed == count ? semesters : -1;\n}\n",
+      "cppNotes": "V is course count,E prerequisite entries. Each BFS frontier is one semester with unlimited parallelism; graph, indegree and ready use O(V+E).",
+      "codeExplanation": [
+        "Use the original outgoing/indegree graph, but snapshot ready.size() to form one semester’s frontier.",
+        "Process only frontier courses this semester; newly unlocked courses remain queued for the next one because they depended on courses taken now.",
+        "Increment semesters once per frontier and completed per course. Unlimited parallelism makes each frontier feasible; a leftover cycle returns -1 instead of a partial semester count."
+      ],
+      "trace": {
+        "input": "count=4, prerequisites=[[2,0],[2,1],[3,2]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "semester1, ready=[0,1]",
+            "Process both; unlock2; completed=2"
+          ],
+          [
+            "semester2, ready=[2]",
+            "Process2; unlock3; completed=3"
+          ],
+          [
+            "semester3, ready=[3]",
+            "Process3; completed=4; finish"
+          ]
+        ],
+        "output": "Return 3 semesters."
+      },
+      "walkthrough": [
+        "semester1, ready=[0,1]: Process both; unlock2; completed=2",
+        "semester2, ready=[2]: Process2; unlock3; completed=3",
+        "semester3, ready=[3]: Process3; completed=4; finish",
+        "Return 3 semesters."
+      ],
+      "complexityCpp": {
+        "time": "O(V+E)",
+        "space": "O(V+E)",
+        "notes": "V is course count,E prerequisite entries. Each BFS frontier is one semester with unlimited parallelism; graph, indegree and ready use O(V+E)."
+      }
+    },
+    {
+      "name": "Variable course durations",
+      "description": "Given nonnegative durations and unlimited parallelism, return earliest time all courses finish, or -1 for a cycle.",
+      "intuition": "Topological order propagates the maximum prerequisite completion time, which is the critical path.",
+      "time": "O(V+E)",
+      "space": "O(V+E)",
+      "code": "from collections import deque\n\ndef earliest_completion(durations: list[int], prerequisites: list[list[int]]) -> int:\n    \"\"\"Given nonnegative durations and unlimited parallelism, return earliest time all courses finish, or -1 for a cycle.\"\"\"\n    count = len(durations)\n    edges = [[] for _ in range(count)]\n    indegree = [0] * count\n    for course, prerequisite in prerequisites:\n        edges[prerequisite].append(course)\n        indegree[course] += 1\n    queue = deque((i for i in range(count) if indegree[i] == 0))\n    finish = durations.copy()\n    completed = 0\n    while queue:\n        node = queue.popleft()\n        completed += 1\n        for child in edges[node]:\n            finish[child] = max(finish[child], finish[node] + durations[child])\n            indegree[child] -= 1\n            if indegree[child] == 0:\n                queue.append(child)\n    return max(finish, default=0) if completed == count else -1\n",
+      "example": "durations [3,2,5], edges 0→1,0→2 need 8 time units.",
+      "codeCpp": "#include <algorithm>\n#include <queue>\n#include <vector>\n\nlong long course_completion_time(const std::vector<int>& durations,\n                                 const std::vector<std::vector<int>>& prerequisites) {\n    int count = static_cast<int>(durations.size());\n    auto [outgoing, indegree] = course_graph(count, prerequisites);\n    std::vector<long long> finish(durations.begin(), durations.end());\n    std::queue<int> ready;\n    for (int course = 0; course < count; ++course)\n        if (indegree[course] == 0)\n            ready.push(course);\n    int completed = 0;\n    long long result = 0;\n    while (!ready.empty()) {\n        int course = ready.front();\n        ready.pop();\n        ++completed;\n        result = std::max(result, finish[course]);\n        for (int next : outgoing[course]) {\n            finish[next] = std::max(finish[next], finish[course] + durations[next]);\n            if (--indegree[next] == 0)\n                ready.push(next);\n        }\n    }\n    return completed == count ? result : -1;\n}\n",
+      "cppNotes": "V is durations.size(), E prerequisite count. Positive durations and all path sums fitting long long are assumed. finish records earliest completion under unlimited parallelism; a cycle returns -1.",
+      "codeExplanation": [
+        "finish starts with each course’s own duration, which is its earliest finish if it has no prerequisite. Kahn’s ready queue ensures a course is finalized only after all required predecessors have been processed.",
+        "For each edge course->next, update finish[next]=max(finish[next],finish[course]+durations[next]). Taking max waits for the slowest prerequisite rather than summing courses that can run in parallel.",
+        "The result is the maximum finalized finish time. If completed is smaller than the number of courses, return -1 for a cycle; long long holds cumulative durations under the stated bounded-sum contract."
+      ],
+      "trace": {
+        "input": "durations=[3,2,5,4], prerequisites=[[2,0],[2,1],[3,2]]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "initial ready=[0,1], finish=[3,2,5,4]",
+            "Start both independent courses"
+          ],
+          [
+            "process0 then1",
+            "finish[2]=max(5,3+5,2+5)=8; enqueue2"
+          ],
+          [
+            "process2",
+            "finish[3]=8+4=12; enqueue3"
+          ],
+          [
+            "process3",
+            "Maximum finish=12, completed=4"
+          ]
+        ],
+        "output": "Return 12 time units."
+      },
+      "walkthrough": [
+        "initial ready=[0,1], finish=[3,2,5,4]: Start both independent courses",
+        "process0 then1: finish[2]=max(5,3+5,2+5)=8; enqueue2",
+        "process2: finish[3]=8+4=12; enqueue3",
+        "process3: Maximum finish=12, completed=4",
+        "Return 12 time units."
+      ],
+      "complexityCpp": {
+        "time": "O(V+E)",
+        "space": "O(V+E)",
+        "notes": "V is durations.size(), E prerequisite count. Positive durations and all path sums fitting long long are assumed. finish records earliest completion under unlimited parallelism; a cycle returns -1."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: A 4,000-course prerequisite chain and a closing cycle check iterative graph handling. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer. C++ boundary checks additionally include a 10,000-node/cell/course chain to exercise iterative depth safety.",
+  "codeExplanation": [
+    "course_graph directs each prerequisite edge from required course to dependent course and counts every incoming prerequisite in indegree.",
+    "ready contains exactly courses with zero unmet prerequisites. Popping one increments completed, then decrementing outgoing dependents simulates removing its prerequisite edges.",
+    "A dependent enters ready only when indegree reaches zero. If a cycle remains, none of its nodes can become ready, so completed<numCourses; otherwise all courses finish."
+  ],
+  "trace": {
+    "input": "numCourses=4, prerequisites=[[2,0],[2,1],[3,2]]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "initial indegree=[0,0,2,1]",
+        "ready=[0,1], completed=0"
+      ],
+      [
+        "pop0 then1",
+        "indegree[2] goes2->1->0; enqueue2; completed=2"
+      ],
+      [
+        "pop2",
+        "indegree[3]=0; enqueue3; completed=3"
+      ],
+      [
+        "pop3",
+        "completed=4; ready empty"
+      ]
+    ],
+    "output": "Return true because completed equals numCourses."
+  },
+  "complexityCpp": {
+    "time": "O(V+E)",
+    "space": "O(V+E)",
+    "notes": "V is course count and E prerequisite entries. outgoing stores every directed edge and indegree/ready store O(V) state. Duplicate edges are counted and decremented consistently."
+  },
+  "cppNotes": "V is course count and E prerequisite entries. outgoing stores every directed edge and indegree/ready store O(V) state. Duplicate edges are counted and decremented consistently."
+}

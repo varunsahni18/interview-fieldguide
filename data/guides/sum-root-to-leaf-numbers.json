@@ -1,0 +1,171 @@
+{
+  "slug": "sum-root-to-leaf-numbers",
+  "pattern": "Positional value accumulation",
+  "summary": "Appending a decimal digit transforms prefix p into 10p+digit.",
+  "intuition": [
+    "Constructing digit strings at every branch copies prefixes and then reparses them.",
+    "Carry the numeric prefix and add it only at leaves."
+  ],
+  "approaches": [
+    {
+      "name": "String paths",
+      "description": "Build strings for all root-to-leaf digit paths, convert each to an integer, and sum.",
+      "time": "O(nh) worst case",
+      "space": "O(nh) stored path characters"
+    },
+    {
+      "name": "Iterative numeric prefixes",
+      "description": "Push children with 10×prefix+child.val and accumulate the numeric value when a leaf is reached.",
+      "time": "O(n)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3], the root prefix is 1.",
+    "Its two leaves extend it to 12 and 13, whose sum is 25."
+  ],
+  "correctness": "The carried prefix is the base-ten number represented by the root-to-node digits, because multiplication by ten shifts prior digits and addition appends the current one. Summing exactly the leaf prefixes counts each required number once.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "Costs assume bounded-width accumulated numbers as in the judge; Python arithmetic otherwise scales with digit count. Node values are digits 0..9."
+  },
+  "pitfalls": [
+    "Do not sum internal prefixes.",
+    "Leading zeros are naturally handled by numeric accumulation."
+  ],
+  "variations": [
+    {
+      "name": "Root-to-leaf values in base b",
+      "description": "Sum path numbers in base>=2, with valid digit nodes. Uses original TreeNode.",
+      "intuition": "Replace decimal shifting with multiplication by the supplied base.",
+      "time": "O(n) arithmetic operations",
+      "space": "O(h)",
+      "code": "def sum_in_base(root: TreeNode | None, base: int) -> int:\n    \"\"\"Sum path numbers in base>=2, with valid digit nodes. Uses original TreeNode.\"\"\"\n    if base < 2:\n        raise ValueError('base must be at least two')\n    total = 0\n    pending = [(root, root.val)] if root else []\n    while pending:\n        node, value = pending.pop()\n        if node.left is None and node.right is None:\n            total += value\n        for child in (node.left, node.right):\n            if child:\n                pending.append((child, value * base + child.val))\n    return total\n",
+      "example": "Binary tree [1,0,1] represents 10₂+11₂=5.",
+      "codeCpp": "#include <limits>\n#include <stdexcept>\n#include <utility>\n#include <vector>\n\nlong long sum_in_base(TreeNode* root, int base) {\n    if (base < 2)\n        throw std::invalid_argument(\"base must be at least two\");\n    long long total = 0;\n    std::vector<std::pair<TreeNode*, long long>> pending;\n    if (root)\n        pending.emplace_back(root, root->val);\n    while (!pending.empty()) {\n        auto [node, value] = pending.back();\n        pending.pop_back();\n        if (!node->left && !node->right) {\n            if (value > std::numeric_limits<long long>::max() - total)\n                throw std::overflow_error(\"path sum overflow\");\n            total += value;\n        }\n        for (auto child : {node->left, node->right})\n            if (child) {\n                if (value > (std::numeric_limits<long long>::max() - child->val) / base)\n                    throw std::overflow_error(\"path value overflow\");\n                pending.emplace_back(child, value * base + child->val);\n            }\n    }\n    return total;\n}\n",
+      "cppNotes": "n is node count,h height. Valid base digits are assumed and base>=2. Every multiplication/addition is checked before it can overflow long long; stack uses O(h).",
+      "codeExplanation": [
+        "Reject base below two. Input values must be valid base digits; pending carries the accumulated positional value for each root-to-node path.",
+        "Before value*base+child->val, compare against (LLONG_MAX-child->val)/base. This checks multiplication and addition together without first performing an overflowing operation.",
+        "At leaves, check that total+value fits long long before adding. Thus the generalized method reports overflow instead of relying on the original decimal judge’s narrower limits."
+      ],
+      "trace": {
+        "input": "tree=[1,0,1], base=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "root value1 in base2",
+            "Schedule left0 as1*2+0=2 and right1 as3"
+          ],
+          [
+            "pop right leaf1,value3",
+            "total=3 after overflow guard"
+          ],
+          [
+            "pop left leaf0,value2",
+            "total=5 after overflow guard"
+          ]
+        ],
+        "output": "Return 5, the sum of binary numbers 10 and 11."
+      },
+      "walkthrough": [
+        "root value1 in base2: Schedule left0 as1*2+0=2 and right1 as3",
+        "pop right leaf1,value3: total=3 after overflow guard",
+        "pop left leaf0,value2: total=5 after overflow guard",
+        "Return 5, the sum of binary numbers 10 and 11."
+      ],
+      "complexityCpp": {
+        "time": "O(n) arithmetic operations",
+        "space": "O(h)",
+        "notes": "n is node count,h height. Valid base digits are assumed and base>=2. Every multiplication/addition is checked before it can overflow long long; stack uses O(h)."
+      }
+    },
+    {
+      "name": "Sum modulo a modulus",
+      "description": "Return the decimal path-number sum modulo a positive modulus. Uses original TreeNode.",
+      "intuition": "Reduction commutes with addition and multiplication, so reduce each prefix before carrying it further.",
+      "time": "O(n) modular operations",
+      "space": "O(h)",
+      "code": "def sum_modulo(root: TreeNode | None, modulus: int) -> int:\n    \"\"\"Return the decimal path-number sum modulo a positive modulus. Uses original TreeNode.\"\"\"\n    if modulus <= 0:\n        raise ValueError('modulus must be positive')\n    total = 0\n    pending = [(root, root.val % modulus)] if root else []\n    while pending:\n        node, value = pending.pop()\n        if node.left is None and node.right is None:\n            total = (total + value) % modulus\n        for child in (node.left, node.right):\n            if child:\n                pending.append((child, (10 * value + child.val) % modulus))\n    return total\n",
+      "example": "[1,2,3] sums to 25, giving 4 modulo 7.",
+      "codeCpp": "#include <stdexcept>\n#include <utility>\n#include <vector>\n\nlong long sum_modulo(TreeNode* root, int modulus) {\n    if (modulus <= 0)\n        throw std::invalid_argument(\"modulus must be positive\");\n    long long total = 0;\n    std::vector<std::pair<TreeNode*, long long>> pending;\n    if (root)\n        pending.emplace_back(root, root->val % modulus);\n    while (!pending.empty()) {\n        auto [node, value] = pending.back();\n        pending.pop_back();\n        if (!node->left && !node->right)\n            total = (total + value) % modulus;\n        for (auto child : {node->left, node->right})\n            if (child)\n                pending.emplace_back(child, (10 * value + child->val) % modulus);\n    }\n    return total;\n}\n",
+      "cppNotes": "n is node count,h height. modulus is positive int; long long safely holds 10*(modulus-1)+digit. Only modular prefix values and O(h) pending nodes are retained.",
+      "codeExplanation": [
+        "Reject a nonpositive modulus before remainder operations. pending stores only each decimal prefix modulo modulus, not the full potentially enormous integer.",
+        "Appending a digit uses (10*value+digit)%modulus. Congruence is preserved by multiplication and addition, so discarded high multiples cannot affect the final remainder.",
+        "At each leaf, update total=(total+value)%modulus. Using long long with an int modulus keeps the intermediate 10*value and the sum safely bounded for valid nonnegative digits."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3], modulus=7",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "root1",
+            "Store remainder1"
+          ],
+          [
+            "push children2 and3",
+            "Left remainder12%7=5; right remainder13%7=6"
+          ],
+          [
+            "pop right then left",
+            "total becomes6, then(6+5)%7=4"
+          ]
+        ],
+        "output": "Return 4, equal to (12+13)%7."
+      },
+      "walkthrough": [
+        "root1: Store remainder1",
+        "push children2 and3: Left remainder12%7=5; right remainder13%7=6",
+        "pop right then left: total becomes6, then(6+5)%7=4",
+        "Return 4, equal to (12+13)%7."
+      ],
+      "complexityCpp": {
+        "time": "O(n) modular operations",
+        "space": "O(h)",
+        "notes": "n is node count,h height. modulus is positive int; long long safely holds 10*(modulus-1)+digit. Only modular prefix values and O(h) pending nodes are retained."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "pending stores node and number formed by the root-to-node digits. Root starts with its own digit rather than a sum of node values.",
+    "For a child, number*10+child->val shifts the existing decimal prefix one place and appends the new digit. This order encodes positional value correctly.",
+    "Add number to total only at leaves. The original judge bounds guarantee the final result fits int; internal long long arithmetic safely holds the permitted path values."
+  ],
+  "trace": {
+    "input": "tree=[1,2,3]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "pop root1,number1",
+        "Schedule child2 as12 and child3 as13"
+      ],
+      [
+        "pop leaf3,number13",
+        "total=13"
+      ],
+      [
+        "pop leaf2,number12",
+        "total=25; worklist empty"
+      ]
+    ],
+    "output": "Return 25=12+13."
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(h)",
+    "notes": "n is node count and h height. Original decimal digits and result obey judge bounds; long long path arithmetic covers those limits before the final int conversion. DFS uses O(h) pending node/number pairs."
+  },
+  "cppNotes": "n is node count and h height. Original decimal digits and result obey judge bounds; long long path arithmetic covers those limits before the final int conversion. DFS uses O(h) pending node/number pairs."
+}

@@ -1,0 +1,187 @@
+{
+  "slug": "kth-largest-element-in-an-array",
+  "pattern": "Randomized three-way quickselect",
+  "summary": "Partition around random pivots and recurse only into the rank-containing region, handling repeated values in one equal band.",
+  "intuition": [
+    "A single rank does not require full sorted order: after partitioning, every value below the pivot belongs before every equal value, which belongs before every larger value.",
+    "The kth largest is ascending index n-k. Discard every partition that cannot contain that index; a three-way equal band finishes duplicate-heavy inputs immediately."
+  ],
+  "approaches": [
+    {
+      "name": "Full sorting",
+      "description": "Sort a copy of all n values and read index n-k. This orders values irrelevant to the requested rank.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Bounded min-heap",
+      "description": "Retain the k largest values in a min-heap. Its root is the kth largest. This deterministic O(n log k)-time approach is especially useful for streams and uses O(k) storage.",
+      "time": "O(n log k)",
+      "space": "O(k)"
+    },
+    {
+      "name": "Randomized three-way quickselect",
+      "description": "Choose a random pivot inside the current search interval, partition values into less/equal/greater bands, and retain only the band containing ascending rank n-k. A copied list preserves the caller input; partitioning the caller list directly would reduce auxiliary storage to O(1).",
+      "time": "O(n) expected; O(n²) worst case",
+      "space": "O(n) copied working list"
+    }
+  ],
+  "walkthrough": [
+    "For [3,2,1,5,6,4], k=2, the desired ascending rank is index 4. If pivot 4 is chosen, partition into {3,2,1}, {4}, {5,6}.",
+    "Only the greater band can contain index 4. Partitioning that two-value band identifies 5 as the second largest. A different random pivot changes the work, never the answer."
+  ],
+  "correctness": "A three-way partition places all values smaller than pivot before the equal band and all larger values after it. Those bands occupy exactly their final rank ranges even though each outer band is internally unordered. If the target lies inside the equal band its value must be pivot; otherwise discarding the other bands preserves the target and strictly shrinks the unresolved interval. The process must eventually identify its value.",
+  "complexity": {
+    "time": "O(n) expected; O(n²) worst case",
+    "space": "O(n)",
+    "notes": "n is the input length, and 1≤k≤n. Independent uniform random pivots give linear expected total partition work; adversarial unlucky pivots can still produce quadratic work. Three-way partitioning avoids duplicate-value degeneration. The copied working list costs O(n); direct caller mutation would use O(1) auxiliary space. The deterministic size-k heap is a useful O(n log k)-time alternative."
+  },
+  "pitfalls": [
+    "Rank counts occurrences, not distinct values; duplicates occupy multiple ranks.",
+    "After swapping a value from the unclassified right end into the scan position, inspect that position again instead of advancing it."
+  ],
+  "variations": [
+    {
+      "name": "Kth distinct largest",
+      "description": "Return the kth largest distinct value; raise ValueError if fewer than k distinct values exist.",
+      "intuition": "Remove duplicate values before applying bounded heap selection.",
+      "time": "O(n + d log k) expected",
+      "space": "O(d+k)",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef kth_distinct(nums: list[int], k: int) -> int:\n    \"\"\"Rank distinct values rather than array occurrences.\"\"\"\n    values = set(nums)\n    if not 1 <= k <= len(values):\n        raise ValueError('Rank exceeds the distinct value count')\n    return heapq.nlargest(k, values)[-1]\n",
+      "example": "[5,5,4,3], k=2 gives 4.",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <queue>\n#include <stdexcept>\n#include <unordered_set>\n#include <vector>\n\nint kth_distinct(const std::vector<int>& nums, int k) {\n    std::unordered_set<int> distinct(nums.begin(), nums.end());\n    if (k < 1 || k > static_cast<int>(distinct.size())) {\n        throw std::invalid_argument(\"Insufficient distinct values\");\n    }\n    std::priority_queue<int, std::vector<int>, std::greater<int>> largest;\n    for (int value : distinct) {\n        largest.push(value);\n        if (largest.size() > static_cast<std::size_t>(k)) {\n            largest.pop();\n        }\n    }\n    return largest.top();\n}\n",
+      "codeExplanation": [
+        "distinct removes duplicate values before ranking, changing the original occurrence-based contract.",
+        "largest is a min-heap capped at k entries: after each value it retains the largest k distinct values seen.",
+        "The root is their smallest, hence the kth largest distinct value. Invalid k throws invalid_argument rather than querying an empty heap."
+      ],
+      "trace": {
+        "input": "nums=[5,5,4,3],k=2; one possible unordered_set iteration: 5,4,3",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "distinct value5",
+            "Push5",
+            "largest contains {5}"
+          ],
+          [
+            "distinct value4",
+            "Push4; size reaches k",
+            "largest contains {4,5}"
+          ],
+          [
+            "distinct value3",
+            "Push3 then pop smallest3",
+            "largest contains {4,5}; return 4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "distinct value5; Push5; largest contains {5}.",
+        "distinct value4; Push4; size reaches k; largest contains {4,5}.",
+        "distinct value3; Push3 then pop smallest3; largest contains {4,5}; return 4."
+      ],
+      "complexityCpp": {
+        "time": "O(n + d log(k+1)) expected",
+        "space": "O(d+k)",
+        "notes": "n is input length, d distinct count and 1<=k<=d. Expected hash-set construction plus capped heap; adversarial hashing can make set construction quadratic."
+      },
+      "cppNotes": "n is input length, d distinct count and 1<=k<=d. Expected hash-set construction plus capped heap; adversarial hashing can make set construction quadratic."
+    },
+    {
+      "name": "Kth largest after every insertion",
+      "description": "Return a list of kth-largest-so-far values, using None until k elements arrive.",
+      "intuition": "The bounded heap is already an online summary; emit its root whenever the prefix is long enough.",
+      "time": "O(n log k)",
+      "space": "O(k) auxiliary plus O(n) output",
+      "code": "from __future__ import annotations\nimport heapq\n\ndef stream_kth(values: list[int], k: int) -> list[int | None]:\n    \"\"\"Emit the order statistic for every growing prefix.\"\"\"\n    heap: list[int] = []\n    results: list[int | None] = []\n    for value in values:\n        if len(heap) < k:\n            heapq.heappush(heap, value)\n        elif value > heap[0]:\n            heapq.heapreplace(heap, value)\n        results.append(heap[0] if len(heap) == k else None)\n    return results\n",
+      "example": "[3,1,5], k=2 gives [None,1,3].",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <optional>\n#include <queue>\n#include <stdexcept>\n#include <vector>\n\nstd::vector<std::optional<int>> stream_kth(const std::vector<int>& values, int k) {\n    if (k < 1) {\n        throw std::invalid_argument(\"Rank must be positive\");\n    }\n    std::priority_queue<int, std::vector<int>, std::greater<int>> largest;\n    std::vector<std::optional<int>> results;\n    for (int value : values) {\n        largest.push(value);\n        if (largest.size() > static_cast<std::size_t>(k)) {\n            largest.pop();\n        }\n        results.push_back(largest.size() == static_cast<std::size_t>(k)\n                              ? std::optional<int>(largest.top())\n                              : std::nullopt);\n    }\n    return results;\n}\n",
+      "codeExplanation": [
+        "largest is a min-heap of at most k entries, retaining occurrence multiplicity as the stream grows.",
+        "Each arrival is pushed and the smallest removed if size exceeds k, maintaining the top-k-prefix invariant.",
+        "results receives nullopt until k items exist, then largest.top(). A nonpositive rank is rejected before processing."
+      ],
+      "trace": {
+        "input": "values=[4,5,2,10],k=2",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "Arrival4",
+            "Heap has fewer than2 values",
+            "results=[nullopt]"
+          ],
+          [
+            "Arrivals5 then2",
+            "Heap {4,5}; discard2 after insertion",
+            "results=[nullopt,4,4]"
+          ],
+          [
+            "Arrival10",
+            "Heap {4,5,10}; pop4",
+            "Heap {5,10}; results=[nullopt,4,4,5]"
+          ]
+        ],
+        "output": "[nullopt,4,4,5]"
+      },
+      "walkthrough": [
+        "Arrival4; Heap has fewer than2 values; results=[nullopt].",
+        "Arrivals5 then2; Heap {4,5}; discard2 after insertion; results=[nullopt,4,4].",
+        "Arrival10; Heap {4,5,10}; pop4; Heap {5,10}; results=[nullopt,4,4,5]."
+      ],
+      "complexityCpp": {
+        "time": "O(n log(k+1))",
+        "space": "O(k) auxiliary plus O(n) output",
+        "notes": "n is stream length and k>=1. The min-heap stores at most k+1 transient entries; optional results encode not-yet-defined ranks."
+      },
+      "cppNotes": "n is stream length and k>=1. The min-heap stores at most k+1 transient entries; optional results encode not-yet-defined ranks."
+    }
+  ],
+  "testNotes": "Checks ordinary, duplicate-heavy and negative singleton ranks; seeded rank comparisons use full sorting and verify caller-input preservation. These are authored local tests, not hidden LeetCode judge results.",
+  "codeExplanation": [
+    "values copies nums, preserving caller order. target=n-k converts the kth largest occurrence into a zero-based ascending rank.",
+    "Within [left,right], smaller,current,larger partition values into <pivot, ==pivot, unread, and >pivot regions. A swap from larger does not advance current because its incoming value is unread.",
+    "If target lies outside the equal block only that side remains; otherwise values[target] is final. Uniform random pivots give expected linear work, with quadratic unlucky worst cases."
+  ],
+  "trace": {
+    "input": "nums=[3,2,1,5,6,4],k=2; one valid possible pivot sequence: 4,6,5",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "pivot=4,target=4",
+        "Three-way partition full range",
+        "values=[3,2,1,4,6,5]; equal block [3,3]; left=4"
+      ],
+      [
+        "pivot=6,range=[4,5]",
+        "Swap 5 below pivot",
+        "values=[3,2,1,4,5,6]; equal [5,5]; right=4"
+      ],
+      [
+        "pivot=5,range=[4,4]",
+        "target lies in equal block",
+        "Return 5; original nums unchanged"
+      ]
+    ],
+    "output": "5"
+  },
+  "complexityCpp": {
+    "time": "O(n) expected; O(n²) worst case",
+    "space": "O(n)",
+    "notes": "n is array length. Uniform random pivots give expected linear selection, while unlucky pivots may be quadratic. The copied working vector dominates space; caller order is preserved, and RNG state is fixed-size."
+  },
+  "cppNotes": "n is array length. Uniform random pivots give expected linear selection, while unlucky pivots may be quadratic. The copied working vector dominates space; caller order is preserved, and RNG state is fixed-size."
+}

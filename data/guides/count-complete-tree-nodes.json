@@ -1,0 +1,171 @@
+{
+  "slug": "count-complete-tree-nodes",
+  "pattern": "Complete-tree height shortcut",
+  "summary": "A complete tree contains a perfect subtree on at least one side at every level.",
+  "intuition": [
+    "A full traversal counts correctly but ignores the completeness guarantee.",
+    "Compare leftmost heights of the two child subtrees: equal heights make the left subtree perfect; otherwise the right is perfect."
+  ],
+  "approaches": [
+    {
+      "name": "Visit every node",
+      "description": "Run BFS or DFS and increment a counter for every visited node.",
+      "time": "O(n)",
+      "space": "O(h) DFS"
+    },
+    {
+      "name": "Count one perfect side at a time",
+      "description": "At each root, measure the leftmost height of both children. Add the root plus the known perfect side using a power of two, then continue into the incomplete side.",
+      "time": "O(log² n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,2,3,4,5,6], left child height is 2 and right child height is 2.",
+    "The left subtree plus root contributes 2²=4; count the remaining subtree [3,6] as 2, giving 6."
+  ],
+  "correctness": "In a complete tree the last level fills left to right. Equal child leftmost heights imply the left subtree is full; a one-level difference implies the right subtree is full. Adding the perfect side and recursing only into the other partitions all nodes exactly once.",
+  "complexity": {
+    "time": "O(log² n)",
+    "space": "O(1)",
+    "notes": "Completeness is required. At most O(log n) levels are visited, each with O(log n) height measurement. The iterative implementation uses no recursion stack."
+  },
+  "pitfalls": [
+    "The shortcut is invalid for arbitrary binary trees.",
+    "A perfect subtree of height h has 2^h-1 nodes; adding its parent contributes 2^h."
+  ],
+  "variations": [
+    {
+      "name": "Count an arbitrary tree",
+      "description": "Return node count without any completeness assumption. Uses original TreeNode.",
+      "intuition": "Remove the structural shortcut and visit every node once.",
+      "time": "O(n)",
+      "space": "O(h)",
+      "code": "def count_arbitrary(root: TreeNode | None) -> int:\n    \"\"\"Return node count without any completeness assumption. Uses original TreeNode.\"\"\"\n    count = 0\n    pending = [root] if root else []\n    while pending:\n        node = pending.pop()\n        count += 1\n        if node.left:\n            pending.append(node.left)\n        if node.right:\n            pending.append(node.right)\n    return count\n",
+      "example": "[1,null,2,null,3] contains 3 nodes.",
+      "codeCpp": "#include <vector>\n\nlong long count_arbitrary(TreeNode* root) {\n    std::vector<TreeNode*> pending;\n    if (root)\n        pending.push_back(root);\n    long long count = 0;\n    while (!pending.empty()) {\n        auto node = pending.back();\n        pending.pop_back();\n        ++count;\n        if (node->left)\n            pending.push_back(node->left);\n        if (node->right)\n            pending.push_back(node->right);\n    }\n    return count;\n}\n",
+      "cppNotes": "n is node count,h height. Explicit DFS visits every node without completeness assumptions and uses O(h) pending siblings. Count must fit long long.",
+      "codeExplanation": [
+        "Do not use the perfect-subtree shortcut because arbitrary trees lack its completeness guarantee. pending starts with root when present.",
+        "Pop one node, increment count, and push each existing child. Every tree node is reached exactly once through its unique parent.",
+        "The explicit DFS stack uses O(h) pending siblings and the count uses long long. An empty tree leaves the worklist empty and returns zero."
+      ],
+      "trace": {
+        "input": "arbitrary tree=[1,null,2,null,3]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop1",
+            "count=1; push right2"
+          ],
+          [
+            "pop2",
+            "count=2; push right3"
+          ],
+          [
+            "pop3",
+            "count=3; no children; finish"
+          ]
+        ],
+        "output": "Return 3."
+      },
+      "walkthrough": [
+        "pop1: count=1; push right2",
+        "pop2: count=2; push right3",
+        "pop3: count=3; no children; finish",
+        "Return 3."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(h)",
+        "notes": "n is node count,h height. Explicit DFS visits every node without completeness assumptions and uses O(h) pending siblings. Count must fit long long."
+      }
+    },
+    {
+      "name": "Validate completeness",
+      "description": "Return whether a binary tree is complete. Uses original TreeNode.",
+      "intuition": "In level order, after the first missing child position no later non-null node may appear.",
+      "time": "O(n)",
+      "space": "O(w)",
+      "code": "from collections import deque\n\ndef is_complete(root: TreeNode | None) -> bool:\n    \"\"\"Return whether a binary tree is complete. Uses original TreeNode.\"\"\"\n    queue = deque([root])\n    gap_seen = False\n    while queue:\n        node = queue.popleft()\n        if node is None:\n            gap_seen = True\n        else:\n            if gap_seen:\n                return False\n            queue.extend((node.left, node.right))\n    return True\n",
+      "example": "[1,2,3,4,5,6] is complete; [1,null,2] is not.",
+      "codeCpp": "#include <queue>\n\nbool is_complete(TreeNode* root) {\n    std::queue<TreeNode*> pending;\n    pending.push(root);\n    bool gap_seen = false;\n    while (!pending.empty()) {\n        auto node = pending.front();\n        pending.pop();\n        if (!node)\n            gap_seen = true;\n        else {\n            if (gap_seen)\n                return false;\n            pending.push(node->left);\n            pending.push(node->right);\n        }\n    }\n    return true;\n}\n",
+      "cppNotes": "n is node count,w maximum width. FIFO includes null positions, with O(w) queue size up to a constant factor; no value or link changes.",
+      "codeExplanation": [
+        "BFS enqueues null child positions as well as real nodes, preserving the left-to-right occupancy order required by completeness.",
+        "gap_seen becomes true on the first null position. Every later real node is invalid because complete trees occupy a contiguous prefix of the final level.",
+        "Real nodes enqueue left before right; no later real node after a gap means all occupied positions are left aligned. The empty root is a single null event and is accepted."
+      ],
+      "trace": {
+        "input": "tree=[1,2,3,4,5,6]",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "visit1,2,3",
+            "Enqueue the next level in positional order4,5,6,null"
+          ],
+          [
+            "visit4,5,6",
+            "Append only null descendants behind the existing null"
+          ],
+          [
+            "first null then all remaining nulls",
+            "gap_seen=true; no real node follows; finish"
+          ]
+        ],
+        "output": "Return true; [1,null,2] would fail when node2 follows the left gap."
+      },
+      "walkthrough": [
+        "visit1,2,3: Enqueue the next level in positional order4,5,6,null",
+        "visit4,5,6: Append only null descendants behind the existing null",
+        "first null then all remaining nulls: gap_seen=true; no real node follows; finish",
+        "Return true; [1,null,2] would fail when node2 follows the left gap."
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(w)",
+        "notes": "n is node count,w maximum width. FIFO includes null positions, with O(w) queue size up to a constant factor; no value or link changes."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. Additional deterministic property tests: Every complete-tree size from 0 through 255 is checked. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "left_height follows only left links. At each current root, compare left heights of its two child subtrees; completeness guarantees they differ by at most one.",
+    "When left==right, the left subtree is perfect; count the current root plus that subtree with 1LL<<left, then continue in the right subtree. Otherwise the right subtree is perfect and the same expression uses right before continuing left.",
+    "Repeatedly count a whole perfect portion while descending one remaining branch. Shifts are guarded and the final int conversion is checked; the logarithmic-squared bound relies on completeness, not merely BST ordering."
+  ],
+  "trace": {
+    "input": "complete tree=[1,2,3,4,5,6]",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "root1",
+        "left=2,right=2; add4; count=4; descend right to3"
+      ],
+      [
+        "root3",
+        "left=1,right=0; add1; count=5; descend left to6"
+      ],
+      [
+        "root6",
+        "left=0,right=0; add1; count=6; descend null"
+      ]
+    ],
+    "output": "Return 6."
+  },
+  "complexityCpp": {
+    "time": "O(log² n)",
+    "space": "O(1)",
+    "notes": "n is complete-tree node count. At O(log n) remaining roots, left-height walks cost O(log n); only constant pointers and counters are retained. Completeness is required; shifts and int result conversion are checked."
+  },
+  "cppNotes": "n is complete-tree node count. At O(log n) remaining roots, left-height walks cost O(log n); only constant pointers and counters are retained. Completeness is required; shifts and int result conversion are checked."
+}

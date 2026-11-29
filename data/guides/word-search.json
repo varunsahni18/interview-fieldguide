@@ -1,0 +1,181 @@
+{
+  "slug": "word-search",
+  "pattern": "Path backtracking with reversible state",
+  "summary": "Each state includes the visited path, so ordinary cell-level visited marking cannot solve this search.",
+  "intuition": [
+    "Matching the next letter depends on which cells this particular path has already consumed. A globally visited cell would discard valid searches starting elsewhere.",
+    "Reject impossible character counts first, then start from the rarer endpoint to reduce branching without changing the existence of a path."
+  ],
+  "approaches": [
+    {
+      "name": "Enumerate paths before checking letters",
+      "description": "Enumerate every non-repeating path of the required length from each cell, then compare the collected letters with the word.",
+      "time": "O(RC · 4^L · L) upper bound",
+      "space": "O(L)"
+    },
+    {
+      "name": "Prefix matching with path-local marks",
+      "description": "Match the current character immediately, add the cell to a path-local set, and recurse to its four neighbors. Remove the cell before returning so sibling paths see a clean state.",
+      "time": "O(RC · 3^L + RC + L) conservative bound",
+      "space": "O(RC + L)"
+    }
+  ],
+  "walkthrough": [
+    "On [[A,B],[C,D]], word ABD starts at A, moves right to B, then down to D.",
+    "For ABA, the second A would require reusing the starting cell; the visited set correctly rejects it."
+  ],
+  "correctness": "Each recursion frame matches the corresponding word prefix on a simple adjacent path. The visited set forbids reuse only on that path. Trying every start and every legal next neighbor enumerates all possible matching simple paths; reaching the last letter is therefore equivalent to existence.",
+  "complexity": {
+    "time": "O(RC · 3^L + RC + L) conservative bound",
+    "space": "O(RC + L)",
+    "notes": "R,C are board dimensions, L word length. The character-count table is bounded by the board alphabet; the visited set and recursion have O(L) entries. The RC term safely accounts for count construction. The original L≤15 keeps recursion shallow; the board is never mutated."
+  },
+  "pitfalls": [
+    "A cell cannot be reused within one path, but may be revisited in a different search branch.",
+    "Restore visited state even after successful recursion; using a local set avoids changing the board."
+  ],
+  "variations": [
+    {
+      "name": "Return a matching path",
+      "description": "Return one sequence of coordinates spelling the word, or [] if no path exists; four-neighbor moves and no reuse remain.",
+      "intuition": "Keep the successful path instead of returning a Boolean; pop only failed choices.",
+      "time": "O(RC · 3^L) upper bound",
+      "space": "O(L)",
+      "code": "from __future__ import annotations\n\ndef word_path(board: list[list[str]], word: str) -> list[tuple[int, int]]:\n    \"\"\"Return one matching simple path of coordinates.\"\"\"\n    if not board or not word:\n        return []\n    rows, cols = (len(board), len(board[0]))\n    path: list[tuple[int, int]] = []\n    used: set[tuple[int, int]] = set()\n\n    def visit(row: int, col: int, index: int) -> bool:\n        if not (0 <= row < rows and 0 <= col < cols) or (row, col) in used or board[row][col] != word[index]:\n            return False\n        path.append((row, col))\n        used.add((row, col))\n        if index + 1 == len(word):\n            return True\n        if any((visit(row + dr, col + dc, index + 1) for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)))):\n            return True\n        path.pop()\n        used.remove((row, col))\n        return False\n    for row in range(rows):\n        for col in range(cols):\n            if visit(row, col, 0):\n                return path\n    return []\n",
+      "example": "[[A,B],[C,D]], ABD gives [(0,0),(0,1),(1,1)].",
+      "codeCpp": "#include <cstddef>\n#include <functional>\n#include <string>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, int>> word_path(const std::vector<std::vector<char>>& board,\n                                           const std::string& word) {\n    if (board.empty() || word.empty())\n        return {};\n    const int rows = static_cast<int>(board.size()), cols = static_cast<int>(board[0].size());\n    std::vector<std::pair<int, int>> path;\n    std::vector<std::vector<bool>> used(rows, std::vector<bool>(cols, false));\n    std::function<bool(int, int, std::size_t)> visit = [&](int row, int col, std::size_t index) {\n        if (row < 0 || row >= rows || col < 0 || col >= cols || used[row][col] ||\n            board[row][col] != word[index])\n            return false;\n        path.emplace_back(row, col);\n        used[row][col] = true;\n        if (index + 1 == word.size())\n            return true;\n        if (visit(row + 1, col, index + 1) || visit(row - 1, col, index + 1) ||\n            visit(row, col + 1, index + 1) || visit(row, col - 1, index + 1))\n            return true;\n        path.pop_back();\n        used[row][col] = false;\n        return false;\n    };\n    for (int row = 0; row < rows; ++row)\n        for (int col = 0; col < cols; ++col)\n            if (visit(row, col, 0))\n                return path;\n    return {};\n}\n",
+      "cppNotes": "R,C are board dimensions and L word length. Unlike the Python set, C++ used is a full RC bitmap; path and recursion use O(L).",
+      "codeExplanation": [
+        "used prevents reusing a coordinate and path stores the corresponding ordered witness; the guard runs before either is changed.",
+        "visit appends a matching coordinate, marks it and explores four neighbors in fixed down/up/right/left order.",
+        "A successful final letter keeps the completed path for return. Failed branches pop their coordinate and clear used, enabling other paths."
+      ],
+      "trace": {
+        "input": "board=[[A,B],[C,D]],word=\"ABD\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "visit(0,0,0)",
+            "Append A; down C fails required B",
+            "path=[(0,0)]"
+          ],
+          [
+            "Right to (0,1)",
+            "Append B; try down next",
+            "path=[(0,0),(0,1)]"
+          ],
+          [
+            "Down to (1,1)",
+            "Append D and reach final index",
+            "Return [(0,0),(0,1),(1,1)]"
+          ]
+        ],
+        "output": "[(0,0),(0,1),(1,1)]"
+      },
+      "walkthrough": [
+        "visit(0,0,0); Append A; down C fails required B; path=[(0,0)].",
+        "Right to (0,1); Append B; try down next; path=[(0,0),(0,1)].",
+        "Down to (1,1); Append D and reach final index; Return [(0,0),(0,1),(1,1)]."
+      ],
+      "complexityCpp": {
+        "time": "O(RC 3^L) conservative bound",
+        "space": "O(RC+L)",
+        "notes": "R,C are board dimensions and L word length. Unlike the Python set, C++ used is a full RC bitmap; path and recursion use O(L)."
+      }
+    },
+    {
+      "name": "Allow repeated cells",
+      "description": "Return whether the word is spellable when cells may be reused on later steps.",
+      "intuition": "The visited-path state disappears. Maintain the set of cells that can end each prefix, and advance it once per character.",
+      "time": "O(RC · L)",
+      "space": "O(RC)",
+      "code": "from __future__ import annotations\n\ndef reusable_word(board: list[list[str]], word: str) -> bool:\n    \"\"\"Use layered reachability when revisiting cells is legal.\"\"\"\n    if not word:\n        return True\n    if not board or not board[0]:\n        return False\n    rows, cols = (len(board), len(board[0]))\n    frontier = {(r, c) for r in range(rows) for c in range(cols) if board[r][c] == word[0]}\n    for letter in word[1:]:\n        frontier = {(r + dr, c + dc) for r, c in frontier for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)) if 0 <= r + dr < rows and 0 <= c + dc < cols and (board[r + dr][c + dc] == letter)}\n    return bool(frontier)\n",
+      "example": "[[A,B]], ABA is now possible by revisiting A.",
+      "codeCpp": "#include <algorithm>\n#include <array>\n#include <cstddef>\n#include <string>\n#include <utility>\n#include <vector>\n\nbool reusable_word(const std::vector<std::vector<char>>& board, const std::string& word) {\n    if (word.empty())\n        return true;\n    if (board.empty() || board[0].empty())\n        return false;\n    const int rows = static_cast<int>(board.size()), cols = static_cast<int>(board[0].size());\n    std::vector<std::vector<bool>> frontier(rows, std::vector<bool>(cols, false));\n    for (int row = 0; row < rows; ++row)\n        for (int col = 0; col < cols; ++col)\n            frontier[row][col] = board[row][col] == word[0];\n    const std::array<std::pair<int, int>, 4> directions{{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}};\n    for (std::size_t index = 1; index < word.size(); ++index) {\n        std::vector<std::vector<bool>> next(rows, std::vector<bool>(cols, false));\n        for (int row = 0; row < rows; ++row)\n            for (int col = 0; col < cols; ++col)\n                if (frontier[row][col])\n                    for (const auto& direction : directions) {\n                        const int nr = row + direction.first, nc = col + direction.second;\n                        if (nr >= 0 && nr < rows && nc >= 0 && nc < cols &&\n                            board[nr][nc] == word[index])\n                            next[nr][nc] = true;\n                    }\n        frontier = std::move(next);\n    }\n    for (const auto& row : frontier)\n        if (std::find(row.begin(), row.end(), true) != row.end())\n            return true;\n    return false;\n}\n",
+      "cppNotes": "R,C are board dimensions and L word length. Two reachable-cell layers coexist; reuse removes path-specific history.",
+      "codeExplanation": [
+        "When cells can be revisited, only the current cell and consumed prefix matter; no path-specific used set is needed.",
+        "frontier marks all cells matching the first letter. Each next layer marks neighbors matching word[index], merging different histories ending at one cell.",
+        "Replacing frontier after the entire layer prevents consuming a character twice in one step. Any true cell in the last layer proves reachability."
+      ],
+      "trace": {
+        "input": "board=[[A,B]],word=\"ABA\"",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "index=0",
+            "Mark all A cells",
+            "frontier={(0,0)}"
+          ],
+          [
+            "index=1",
+            "From A, right neighbor B matches",
+            "frontier={(0,1)}"
+          ],
+          [
+            "index=2",
+            "From B, left neighbor A is legal again",
+            "frontier={(0,0)}; return true"
+          ]
+        ],
+        "output": "true"
+      },
+      "walkthrough": [
+        "index=0; Mark all A cells; frontier={(0,0)}.",
+        "index=1; From A, right neighbor B matches; frontier={(0,1)}.",
+        "index=2; From B, left neighbor A is legal again; frontier={(0,0)}; return true."
+      ],
+      "complexityCpp": {
+        "time": "O(RCL)",
+        "space": "O(RC)",
+        "notes": "R,C are board dimensions and L word length. Two reachable-cell layers coexist; reuse removes path-specific history."
+      }
+    }
+  ],
+  "testNotes": "Checks one-cell success, forbidden reuse, a bent matching path and that the board is unchanged; variants verify returned coordinates and reuse-enabled reachability. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "R,C are board dimensions; L is word length. C++ uses an RC visited bitmap, a copied/reversible word and depth-L recursion. The count table has 256 entries.",
+  "codeExplanation": [
+    "counts rejects words whose character frequencies exceed the board. Reversing word to start at a rarer endpoint preserves existence because paths can be traversed backward.",
+    "search(row,col,index) checks bounds, visited and the required letter before considering a cell. visited tracks only the current recursion path.",
+    "Each call explores four neighbors and clears its mark before returning; the input board stays unchanged, and a complete final letter returns true."
+  ],
+  "trace": {
+    "input": "board=[[A,B],[C,D]],word=\"ABD\"",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "search(0,0,0)",
+        "A matches; mark visited[0][0]",
+        "Down C mismatches B; up is outside"
+      ],
+      [
+        "search(0,1,1)",
+        "Right neighbor B matches; mark it",
+        "Down (1,1) is candidate for D"
+      ],
+      [
+        "search(1,1,2)",
+        "Final D matches",
+        "Return true and clear ancestor marks"
+      ]
+    ],
+    "output": "true"
+  },
+  "complexityCpp": {
+    "time": "O(RC 3^L + RC + L) conservative bound",
+    "space": "O(RC+L)",
+    "notes": "R,C are board dimensions; L is word length. C++ uses an RC visited bitmap, a copied/reversible word and depth-L recursion. The count table has 256 entries."
+  }
+}

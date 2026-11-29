@@ -1,0 +1,181 @@
+{
+  "slug": "remove-duplicates-from-sorted-array",
+  "pattern": "Sorted run compaction",
+  "summary": "Sorted adjacency turns duplicate detection into a constant-space comparison.",
+  "intuition": [
+    "A set can recognize previously seen values, but sorted order already places equal values together. Only a change from the previous accepted value can start a new run.",
+    "Keep the unique prefix behind a write pointer. Accept the first value and thereafter accept only values different from the last retained value."
+  ],
+  "approaches": [
+    {
+      "name": "Collect distinct values",
+      "description": "Insert all values into a set, sort them, then overwrite the prefix. This discards existing order and requires storage. A sorted-aware temporary list improves time to O(n) but still uses O(n) space.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Run compaction",
+      "description": "Scan once, compare with nums[write_index-1], and copy only a new run’s first value.",
+      "time": "O(n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [1,1,2], accept the first 1 at index 0.",
+    "Skip the repeated 1 and write 2 at index 1. The result length is 2."
+  ],
+  "correctness": "The retained prefix contains exactly one representative of every completed sorted run. Since equal values are adjacent, an incoming value equals the last accepted value exactly when its run is already represented. Accepting only changes therefore preserves each distinct value once and preserves order.",
+  "complexity": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is list length; the returned logical prefix reuses input storage."
+  },
+  "pitfalls": [
+    "Handle an empty list before reading a previous entry.",
+    "Sorting is a precondition; the same comparison does not deduplicate arbitrary unsorted input."
+  ],
+  "variations": [
+    {
+      "name": "Return run lengths",
+      "description": "Return pairs (value,count) for a sorted list, retaining multiplicities as metadata.",
+      "intuition": "The write decision becomes a count increment within a run and a new pair at a transition.",
+      "time": "O(n)",
+      "space": "O(d) output",
+      "code": "def run_lengths(nums: list[int]) -> list[tuple[int, int]]:\n    \"\"\"Return a run-length encoding; d is the number of runs.\"\"\"\n    result: list[tuple[int, int]] = []\n    for value in nums:\n        if result and result[-1][0] == value:\n            result[-1] = (value, result[-1][1] + 1)\n        else:\n            result.append((value, 1))\n    return result\n",
+      "example": "[1,1,2] becomes [(1,2),(2,1)].",
+      "codeCpp": "#include <cstddef>\n#include <utility>\n#include <vector>\n\nstd::vector<std::pair<int, std::size_t>> run_lengths(const std::vector<int>& nums) {\n    std::vector<std::pair<int, std::size_t>> result;\n    for (int value : nums) {\n        if (!result.empty() && result.back().first == value)\n            ++result.back().second;\n        else\n            result.emplace_back(value, 1);\n    }\n    return result;\n}\n",
+      "codeExplanation": [
+        "result stores a pair for each run rather than deleting multiplicity information.",
+        "If result.back().first equals value, increment its second component. The empty-result guard makes the first access safe.",
+        "A differing value starts a new (value,1) pair. Sorted input guarantees no earlier run can reappear, so one pass finalizes all counts."
+      ],
+      "trace": {
+        "input": "nums=[1,1,2]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=1,result empty",
+            "Create (1,1)",
+            "result=[(1,1)]"
+          ],
+          [
+            "value=1",
+            "Increment last pair count",
+            "result=[(1,2)]"
+          ],
+          [
+            "value=2",
+            "Start new run; finish",
+            "result=[(1,2),(2,1)]"
+          ]
+        ],
+        "output": "[(1,2),(2,1)]"
+      },
+      "walkthrough": [
+        "value=1,result empty. Create (1,1) result=[(1,1)]",
+        "value=1. Increment last pair count result=[(1,2)]",
+        "value=2. Start new run; finish result=[(1,2),(2,1)]"
+      ],
+      "complexityCpp": {
+        "time": "O(n)",
+        "space": "O(d) output; O(1) other auxiliary",
+        "notes": "d is number of distinct runs and n is input length. Each result pair contains an int and size_t count."
+      },
+      "cppNotes": "d is number of distinct runs and n is input length. Each result pair contains an int and size_t count."
+    },
+    {
+      "name": "Unsorted stable deduplication",
+      "description": "Keep the first occurrence of each value in an unsorted list, in place; return length.",
+      "intuition": "Adjacency no longer identifies repeats. A seen set replaces the sorted-run invariant while the write pointer still handles compaction.",
+      "time": "O(n) expected",
+      "space": "O(d)",
+      "code": "def unique_unsorted(nums: list[int]) -> int:\n    \"\"\"Keep first appearances using a set of d distinct values.\"\"\"\n    seen: set[int] = set()\n    write_index = 0\n    for value in nums:\n        if value not in seen:\n            seen.add(value)\n            nums[write_index] = value\n            write_index += 1\n    return write_index\n",
+      "example": "[2,1,2,3,1] becomes a prefix [2,1,3].",
+      "codeCpp": "#include <cstddef>\n#include <unordered_set>\n#include <vector>\n\nstd::size_t unique_unsorted(std::vector<int>& nums) {\n    std::unordered_set<int> seen;\n    std::size_t destination = 0;\n    for (int value : nums)\n        if (seen.insert(value).second)\n            nums[destination++] = value;\n    return destination;\n}\n",
+      "codeExplanation": [
+        "Unsorted duplicates may be far apart, so seen remembers every distinct value already processed rather than just the last retained value.",
+        "seen.insert(value).second is true only on the first occurrence. Only then does destination append that value.",
+        "No sorting occurs; the prefix preserves first-occurrence order. The set grows with distinct values, which is the additional cost of preserving this unsorted order."
+      ],
+      "trace": {
+        "input": "nums=[2,1,2,3,1]",
+        "columns": [
+          "Step / state",
+          "Decision and update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "value=2,then 1",
+            "Both insertions are new",
+            "seen={1,2}; prefix=[2,1]"
+          ],
+          [
+            "value=2,then 3",
+            "Skip 2; append new 3",
+            "seen={1,2,3}; prefix=[2,1,3]"
+          ],
+          [
+            "last value=1",
+            "Insertion fails; no write",
+            "destination=3; finish"
+          ]
+        ],
+        "output": "3; prefix [2,1,3]"
+      },
+      "walkthrough": [
+        "value=2,then 1. Both insertions are new seen={1,2}; prefix=[2,1]",
+        "value=2,then 3. Skip 2; append new 3 seen={1,2,3}; prefix=[2,1,3]",
+        "last value=1. Insertion fails; no write destination=3; finish"
+      ],
+      "complexityCpp": {
+        "time": "O(n) expected; O(n²) worst case",
+        "space": "O(d)",
+        "notes": "n is input length, d distinct values. Hash insertions are expected constant time; collisions can make them linear."
+      },
+      "cppNotes": "n is input length, d distinct values. Hash insertions are expected constant time; collisions can make them linear."
+    }
+  ],
+  "testNotes": "Executable local tests cover the original examples and boundary scenarios, plus each displayed variation. These are authored checks, not LeetCode hidden judge results.",
+  "codeExplanation": [
+    "Sorted order makes duplicates adjacent, so the last retained value is enough to detect a repeated run.",
+    "destination == 0 handles the first value without indexing before the beginning. Later values are written only when they differ from nums[destination-1].",
+    "The retained prefix contains one representative of each processed run. destination stays behind the reader and becomes the number of distinct values."
+  ],
+  "trace": {
+    "input": "nums=[0,0,1,1,2]",
+    "columns": [
+      "Step / state",
+      "Decision and update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "first value 0",
+        "Empty prefix: write 0",
+        "destination=1; prefix=[0]"
+      ],
+      [
+        "next 0, then 1",
+        "Skip equal 0; append new 1",
+        "destination=2; prefix=[0,1]"
+      ],
+      [
+        "next 1, then 2",
+        "Skip equal 1; append 2",
+        "destination=3; prefix=[0,1,2]"
+      ]
+    ],
+    "output": "3; prefix [0,1,2]"
+  },
+  "complexityCpp": {
+    "time": "O(n)",
+    "space": "O(1)",
+    "notes": "n is sorted vector length. Compaction uses only a destination index and a copied int."
+  },
+  "cppNotes": "n is sorted vector length. Compaction uses only a destination index and a copied int."
+}

@@ -1,0 +1,171 @@
+{
+  "slug": "kth-smallest-element-in-a-bst",
+  "pattern": "Early-stopping inorder",
+  "summary": "Inorder visits a BST in rank order, so the kth visit is the kth smallest value.",
+  "intuition": [
+    "Sorting all node values spends extra work despite the tree’s existing ordering.",
+    "Traverse lazily and stop once k values have been visited; later nodes cannot change that rank."
+  ],
+  "approaches": [
+    {
+      "name": "Collect and sort",
+      "description": "Collect all values, sort them, and return index k-1.",
+      "time": "O(n log n)",
+      "space": "O(n)"
+    },
+    {
+      "name": "Lazy inorder rank",
+      "description": "Maintain a left-spine stack, pop the next smallest node, decrement k, and return when it reaches zero.",
+      "time": "O(h+k)",
+      "space": "O(h)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,1,4,null,2] and k=2, the initial left spine is 3,1.",
+    "Visit 1 then its right child 2; the second visit yields 2."
+  ],
+  "correctness": "Inorder visits every left-subtree value before the root and every right-subtree value after it, so BST ordering makes the sequence sorted. The kth visited value therefore has exactly k-1 preceding values.",
+  "complexity": {
+    "time": "O(h+k)",
+    "space": "O(h)",
+    "notes": "h is tree height. k is valid and one-based; worst-case time is O(n). With frequent updates/queries, subtree-size augmentation is a different data-structure tradeoff."
+  },
+  "pitfalls": [
+    "Do not confuse the one-based rank with a zero-based array index.",
+    "A skewed tree can have h=n; iteration avoids recursion limits."
+  ],
+  "variations": [
+    {
+      "name": "Kth largest value",
+      "description": "Return one-based rank from largest down. Uses original TreeNode.",
+      "intuition": "Reverse inorder visits right, root, left and can stop at the same rank counter.",
+      "time": "O(h+k)",
+      "space": "O(h)",
+      "code": "def kth_largest(root: TreeNode | None, k: int) -> int:\n    \"\"\"Return one-based rank from largest down. Uses original TreeNode.\"\"\"\n    stack = []\n    current = root\n    while current or stack:\n        while current:\n            stack.append(current)\n            current = current.right\n        current = stack.pop()\n        k -= 1\n        if k == 0:\n            return current.val\n        current = current.left\n    raise ValueError('invalid rank')\n",
+      "example": "[3,1,4,null,2], k=2 gives 3.",
+      "codeCpp": "#include <stdexcept>\n#include <vector>\n\nint kth_largest(TreeNode* root, int k) {\n    std::vector<TreeNode*> ancestors;\n    while (root || !ancestors.empty()) {\n        while (root) {\n            ancestors.push_back(root);\n            root = root->right;\n        }\n        root = ancestors.back();\n        ancestors.pop_back();\n        if (--k == 0)\n            return root->val;\n        root = root->left;\n    }\n    throw std::invalid_argument(\"invalid rank\");\n}\n",
+      "cppNotes": "h is tree height,k valid rank. Reverse inorder visits k values plus its ancestor frontier, with O(h) storage.",
+      "codeExplanation": [
+        "Reverse the inorder direction: push right spines before popping and then explore each popped node’s left subtree.",
+        "A pop now visits the greatest unreturned value, so decrementing k counts descending ranks directly.",
+        "Return when k reaches zero; exhausting the frontier first throws for an invalid rank. Node values and links remain unchanged."
+      ],
+      "trace": {
+        "input": "BST=[3,1,4,null,2], k=2",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "descend right spine",
+            "ancestors=[3,4]"
+          ],
+          [
+            "pop4",
+            "k=1; no left subtree"
+          ],
+          [
+            "pop3",
+            "k=0; return3 before exploring its left subtree"
+          ]
+        ],
+        "output": "Return 3, the second largest value."
+      },
+      "walkthrough": [
+        "descend right spine: ancestors=[3,4]",
+        "pop4: k=1; no left subtree",
+        "pop3: k=0; return3 before exploring its left subtree",
+        "Return 3, the second largest value."
+      ],
+      "complexityCpp": {
+        "time": "O(h+k)",
+        "space": "O(h)",
+        "notes": "h is tree height,k valid rank. Reverse inorder visits k values plus its ancestor frontier, with O(h) storage."
+      }
+    },
+    {
+      "name": "Rank of a value in a static BST",
+      "description": "Count values strictly less than target. Uses original TreeNode; no stored subtree sizes.",
+      "intuition": "Inorder may stop at the first value >=target, since every later value is no smaller.",
+      "time": "O(h+r)",
+      "space": "O(h)",
+      "code": "def rank_less_than(root: TreeNode | None, target: int) -> int:\n    \"\"\"Count values strictly less than target. Uses original TreeNode; no stored subtree sizes.\"\"\"\n    count = 0\n    stack = []\n    current = root\n    while current or stack:\n        while current:\n            stack.append(current)\n            current = current.left\n        current = stack.pop()\n        if current.val >= target:\n            return count\n        count += 1\n        current = current.right\n    return count\n",
+      "example": "[3,1,4,null,2], target=3 gives rank count 2.",
+      "codeCpp": "#include <vector>\n\nint rank_less_than(TreeNode* root, int target) {\n    std::vector<TreeNode*> ancestors;\n    int count = 0;\n    while (root || !ancestors.empty()) {\n        while (root) {\n            ancestors.push_back(root);\n            root = root->left;\n        }\n        root = ancestors.back();\n        ancestors.pop_back();\n        if (root->val >= target)\n            return count;\n        ++count;\n        root = root->right;\n    }\n    return count;\n}\n",
+      "cppNotes": "h is tree height and r the count of values below target. At most one additional popped value ends traversal; no subtree-size metadata is assumed.",
+      "codeExplanation": [
+        "Use iterative inorder but keep count of values strictly below target, without assuming precomputed subtree sizes.",
+        "If a popped value is >=target, return count immediately: every later inorder value is at least as large, so no later node can qualify.",
+        "Otherwise increment count and continue into the right subtree. The cost is height plus the number of qualifying values, potentially linear for a large target."
+      ],
+      "trace": {
+        "input": "BST=[3,1,4,null,2], target=3",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "pop inorder1",
+            "1<3; count=1"
+          ],
+          [
+            "pop inorder2",
+            "2<3; count=2"
+          ],
+          [
+            "pop inorder3",
+            "3>=target; stop without exploring4"
+          ]
+        ],
+        "output": "Return 2."
+      },
+      "walkthrough": [
+        "pop inorder1: 1<3; count=1",
+        "pop inorder2: 2<3; count=2",
+        "pop inorder3: 3>=target; stop without exploring4",
+        "Return 2."
+      ],
+      "complexityCpp": {
+        "time": "O(h+r)",
+        "space": "O(h)",
+        "notes": "h is tree height and r the count of values below target. At most one additional popped value ends traversal; no subtree-size metadata is assumed."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "ancestors collects a left spine so each pop produces the smallest unvisited BST value. root then moves into the popped node’s right subtree.",
+    "Decrement k only when a real node is popped, not when pushed during descent. Each decrement corresponds to one completed inorder rank.",
+    "Return immediately when --k reaches zero. With valid rank, at most the initial height plus k visited nodes are needed; no full sorted array is materialized."
+  ],
+  "trace": {
+    "input": "BST=[3,1,4,null,2], k=2",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "descend root3 to1",
+        "ancestors=[3,1]"
+      ],
+      [
+        "pop1",
+        "k becomes1; root moves to right child2"
+      ],
+      [
+        "pop2 after its left descent",
+        "k becomes0; return2"
+      ]
+    ],
+    "output": "Return 2, the second smallest value."
+  },
+  "complexityCpp": {
+    "time": "O(h+k)",
+    "space": "O(h)",
+    "notes": "h is tree height and k the valid requested rank. Only the first k inorder values plus one height-sized frontier are visited; worst case is O(n)."
+  },
+  "cppNotes": "h is tree height and k the valid requested rank. Only the first k inorder values plus one height-sized frontier are visited; worst case is O(n)."
+}

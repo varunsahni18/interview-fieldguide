@@ -1,0 +1,181 @@
+{
+  "slug": "find-minimum-in-rotated-sorted-array",
+  "pattern": "Binary search for a rotation boundary",
+  "summary": "Compare against the retained right endpoint to identify which sorted run contains the minimum.",
+  "intuition": [
+    "If middle is larger than right, the rotation descent must occur after middle.",
+    "Otherwise middle lies in the low sorted run, and the minimum is at middle or earlier; retain middle as a candidate."
+  ],
+  "approaches": [
+    {
+      "name": "Linear minimum",
+      "description": "Scan all values and retain the smallest. It is correct but ignores the single-rotation structure.",
+      "time": "O(n)",
+      "space": "O(1)"
+    },
+    {
+      "name": "Right-endpoint binary search",
+      "description": "Shrink a closed interval until one index remains, moving left beyond a high midpoint or right onto a low midpoint.",
+      "time": "O(log n)",
+      "space": "O(1)"
+    }
+  ],
+  "walkthrough": [
+    "For [3,4,5,1,2], middle 5 exceeds right 2, so the minimum is in indices 3..4.",
+    "Middle 1 does not exceed right 2, so retain index 3 and return 1."
+  ],
+  "correctness": "The minimum remains inside [left,right]. If middle>right, a descent exists in (middle,right], so no earlier midpoint-side value is minimal. If middle≤right under distinctness, middle..right is sorted and its smallest member is middle; retaining the left half including middle preserves the minimum.",
+  "complexity": {
+    "time": "O(log n)",
+    "space": "O(1)",
+    "notes": "n is nonempty and values are distinct. The unrotated case is handled without a special branch. Duplicates destroy the strict inference and need an extra equality case."
+  },
+  "pitfalls": [
+    "Assign right=middle, not middle-1, because middle may be the minimum.",
+    "A fully sorted array is a legal zero-rotation input."
+  ],
+  "variations": [
+    {
+      "name": "Minimum with duplicates",
+      "description": "Return the minimum in a nonempty rotated nondecreasing array.",
+      "intuition": "If middle equals right, dropping right is safe because middle preserves an equal candidate, but may shrink by only one.",
+      "time": "O(n) worst case",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef rotated_min_duplicates(nums: list[int]) -> int:\n    \"\"\"Resolve ambiguous equal endpoints by trimming one.\"\"\"\n    left, right = (0, len(nums) - 1)\n    while left < right:\n        middle = (left + right) // 2\n        if nums[middle] > nums[right]:\n            left = middle + 1\n        elif nums[middle] < nums[right]:\n            right = middle\n        else:\n            right -= 1\n    return nums[left]\n",
+      "example": "[2,2,2,0,1] gives 0.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nint rotated_min_duplicates(const std::vector<int>& nums) {\n    std::size_t left = 0, right = nums.size() - 1;\n    while (left < right) {\n        const auto middle = left + (right - left) / 2;\n        if (nums[middle] > nums[right])\n            left = middle + 1;\n        else if (nums[middle] < nums[right])\n            right = middle;\n        else\n            --right;\n    }\n    return nums[left];\n}\n",
+      "cppNotes": "n is nonempty array length. Equality may discard just the final element.",
+      "codeExplanation": [
+        "Strict inequalities retain the original rotated-minimum deductions for distinguishable endpoints.",
+        "When nums[middle]==nums[right], discarding right is safe because middle retains the same candidate value, even if right was a minimum.",
+        "Equality can remove just one position at a time, so repeated values change the worst-case bound from logarithmic to linear."
+      ],
+      "trace": {
+        "input": "nums=[2,2,2,0,1]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=4",
+            "middle=2; value2>1",
+            "left=3"
+          ],
+          [
+            "left=3,right=4",
+            "middle=3; value0<1",
+            "right=3"
+          ],
+          [
+            "left=right=3",
+            "Minimum isolated",
+            "Return 0"
+          ]
+        ],
+        "output": "0"
+      },
+      "walkthrough": [
+        "left=0,right=4; middle=2; value2>1; left=3.",
+        "left=3,right=4; middle=3; value0<1; right=3.",
+        "left=right=3; Minimum isolated; Return 0."
+      ],
+      "complexityCpp": {
+        "time": "O(n) worst case",
+        "space": "O(1)",
+        "notes": "n is nonempty array length. Equality may discard just the final element."
+      }
+    },
+    {
+      "name": "Maximum rotated value",
+      "description": "Return the maximum in a nonempty rotated strictly ascending array.",
+      "intuition": "Find the minimum index, then take its circular predecessor.",
+      "time": "O(log n)",
+      "space": "O(1)",
+      "code": "from __future__ import annotations\n\ndef rotated_maximum(nums: list[int]) -> int:\n    \"\"\"The predecessor of the minimum is the maximum.\"\"\"\n    left, right = (0, len(nums) - 1)\n    while left < right:\n        middle = (left + right) // 2\n        if nums[middle] > nums[right]:\n            left = middle + 1\n        else:\n            right = middle\n    return nums[(left - 1) % len(nums)]\n",
+      "example": "[3,4,1,2] gives 4.",
+      "codeCpp": "#include <cstddef>\n#include <vector>\n\nint rotated_maximum(const std::vector<int>& nums) {\n    std::size_t left = 0, right = nums.size() - 1;\n    while (left < right) {\n        const auto middle = left + (right - left) / 2;\n        if (nums[middle] > nums[right])\n            left = middle + 1;\n        else\n            right = middle;\n    }\n    return nums[left == 0 ? nums.size() - 1 : left - 1];\n}\n",
+      "cppNotes": "n is nonempty distinct array length. Find minimum, then read its cyclic predecessor.",
+      "codeExplanation": [
+        "rotated_maximum first locates the minimum index with the same right-reference binary search.",
+        "In a rotated strictly ascending array the maximum immediately precedes the minimum cyclically.",
+        "If left==0, that predecessor is the last element; otherwise left-1 is safe and identifies the maximum."
+      ],
+      "trace": {
+        "input": "nums=[3,4,1,2]",
+        "columns": [
+          "Step / state",
+          "Decision / update",
+          "Resulting state"
+        ],
+        "rows": [
+          [
+            "left=0,right=3",
+            "middle=1; value4>2",
+            "left=2"
+          ],
+          [
+            "left=2,right=3",
+            "middle=2; value1<2",
+            "right=2"
+          ],
+          [
+            "Minimum index=2",
+            "Cyclic predecessor is index1",
+            "Return nums[1]=4"
+          ]
+        ],
+        "output": "4"
+      },
+      "walkthrough": [
+        "left=0,right=3; middle=1; value4>2; left=2.",
+        "left=2,right=3; middle=2; value1<2; right=2.",
+        "Minimum index=2; Cyclic predecessor is index1; Return nums[1]=4."
+      ],
+      "complexityCpp": {
+        "time": "O(log n)",
+        "space": "O(1)",
+        "notes": "n is nonempty distinct array length. Find minimum, then read its cyclic predecessor."
+      }
+    }
+  ],
+  "testNotes": "Checks rotated, already sorted, two-element and singleton arrays; seeded rotations are compared with Python min. These are authored local tests, not hidden LeetCode judge results.",
+  "cppNotes": "n is nonempty distinct rotated-array length; no input copies.",
+  "codeExplanation": [
+    "The closed interval [left,right] always contains the smallest value, using nums[right] to distinguish the two sorted segments.",
+    "nums[middle]>nums[right] proves the drop lies after middle; otherwise the minimum is at middle or to its left.",
+    "Updating right=middle retains a possible minimum, and convergence returns nums[left] without changing the array."
+  ],
+  "trace": {
+    "input": "nums=[3,4,5,1,2]",
+    "columns": [
+      "Step / state",
+      "Decision / update",
+      "Resulting state"
+    ],
+    "rows": [
+      [
+        "left=0,right=4",
+        "middle=2; value5>right value2",
+        "left=3"
+      ],
+      [
+        "left=3,right=4",
+        "middle=3; value1<right value2",
+        "right=3"
+      ],
+      [
+        "left=right=3",
+        "Minimum isolated",
+        "Return nums[3]=1"
+      ]
+    ],
+    "output": "1"
+  },
+  "complexityCpp": {
+    "time": "O(log n)",
+    "space": "O(1)",
+    "notes": "n is nonempty distinct rotated-array length; no input copies."
+  }
+}

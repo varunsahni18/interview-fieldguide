@@ -1,0 +1,171 @@
+{
+  "slug": "lru-cache",
+  "pattern": "Hash map plus recency order",
+  "summary": "Lookup and eviction need separate structures: a dictionary finds keys and an ordered list records use.",
+  "intuition": [
+    "A normal dictionary gives fast lookup but does not automatically move accessed keys to the most-recent position.",
+    "An ordered dictionary combines key lookup with constant-time recency moves and end eviction."
+  ],
+  "approaches": [
+    {
+      "name": "Timestamp scan",
+      "description": "Store value and last-use counter per key; on overflow scan every key to find the smallest timestamp.",
+      "time": "O(c) eviction; O(1) expected lookup",
+      "space": "O(c)"
+    },
+    {
+      "name": "Ordered dictionary",
+      "description": "Keep least-recent keys at the beginning. Move a successful get or any put to the end; pop the first entry when capacity is exceeded.",
+      "time": "O(1) expected per operation",
+      "space": "O(c)"
+    }
+  ],
+  "walkthrough": [
+    "With capacity 2, put(1,1), put(2,2), then get(1) changes order from [1,2] to [2,1].",
+    "put(3,3) appends 3 and evicts 2, the first and least-recently-used key."
+  ],
+  "correctness": "The dictionary order always matches increasing last successful access/update time. Every access moves exactly its key to the newest end; evicting the oldest end therefore removes the unique LRU key while preserving the order of all survivors.",
+  "complexity": {
+    "time": "O(1) expected per operation",
+    "space": "O(c)",
+    "notes": "c is capacity. OrderedDict uses a hash table and linked order, giving expected constant-time lookup and constant-time relinking. The object is not thread-safe; external synchronization is required for concurrent use."
+  },
+  "pitfalls": [
+    "Updating an existing key counts as recent use.",
+    "A failed get must not change recency."
+  ],
+  "variations": [
+    {
+      "name": "Resizable LRU capacity",
+      "description": "Allow capacity changes, evicting oldest entries until the new nonnegative capacity is met. Uses original LRUCache.",
+      "intuition": "Shrinking capacity repeats the same oldest-end eviction without changing survivor recency.",
+      "time": "O(e) for resize, O(1) expected get/put",
+      "space": "O(c)",
+      "code": "class ResizableLRU(LRUCache):\n    \"\"\"Allow capacity changes, evicting oldest entries until the new nonnegative capacity is met. Uses original LRUCache.\"\"\"\n\n    def resize(self, capacity: int) -> None:\n        if capacity < 0:\n            raise ValueError('capacity cannot be negative')\n        self._capacity = capacity\n        while len(self._entries) > capacity:\n            self._entries.popitem(last=False)\n",
+      "example": "Resize [old key 1,new key 2] from 2 to 1 evicts key 1.",
+      "codeCpp": "#include <cstddef>\n#include <stdexcept>\n\nclass ResizableLRU : public LRUCache {\n  public:\n    explicit ResizableLRU(int capacity) : LRUCache(capacity) {}\n    void resize(int capacity) {\n        if (capacity < 0)\n            throw std::invalid_argument(\"negative capacity\");\n        capacity_ = static_cast<std::size_t>(capacity);\n        evict_to_capacity();\n    }\n};\n",
+      "cppNotes": "e is number of evicted keys and c current capacity. Each erase uses expected O(1) hashing and constant-time list removal. Growth changes only capacity; shrinking evicts until size fits. Cmax is maximum capacity reached: unordered_map bucket storage may remain after shrinking even though evicted list entries are released.",
+      "codeExplanation": [
+        "ResizableLRU inherits the original list, iterator map, and eviction helper, so ordinary get/put retain their recency semantics.",
+        "resize rejects negative capacity before converting to size_t, avoiding an accidental enormous unsigned capacity.",
+        "Set capacity_ then call evict_to_capacity. Repeatedly remove the least recent entry until the current size fits; growing capacity changes no stored values or order."
+      ],
+      "trace": {
+        "input": "capacity=2; put(1,1), put(2,2), resize(1)",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "put1 then put2",
+            "Inherited order=[1,2], capacity_=2"
+          ],
+          [
+            "resize1",
+            "Set capacity_=1; entries_.size()=2 requires eviction"
+          ],
+          [
+            "evict front1",
+            "Remaining order=[2], size fits; stop"
+          ]
+        ],
+        "output": "get(1)=-1 and get(2)=2 after shrinking."
+      },
+      "walkthrough": [
+        "put1 then put2: Inherited order=[1,2], capacity_=2",
+        "resize1: Set capacity_=1; entries_.size()=2 requires eviction",
+        "evict front1: Remaining order=[2], size fits; stop",
+        "get(1)=-1 and get(2)=2 after shrinking."
+      ],
+      "complexityCpp": {
+        "time": "O(e) expected resize; O(1) expected get/put",
+        "space": "O(Cmax)",
+        "notes": "e is number of evicted keys and c current capacity. Each erase uses expected O(1) hashing and constant-time list removal. Growth changes only capacity; shrinking evicts until size fits. Cmax is maximum capacity reached: unordered_map bucket storage may remain after shrinking even though evicted list entries are released."
+      }
+    },
+    {
+      "name": "FIFO cache policy",
+      "description": "Evict by insertion order; get does not refresh recency and updating a key preserves its original position.",
+      "intuition": "Removing access-driven moves turns recency order into arrival order.",
+      "time": "O(1) expected per operation",
+      "space": "O(c)",
+      "code": "from collections import OrderedDict\n\nclass FIFOCache:\n    \"\"\"Evict by insertion order; get does not refresh recency and updating a key preserves its original position.\"\"\"\n\n    def __init__(self, capacity: int) -> None:\n        if capacity < 0:\n            raise ValueError('capacity cannot be negative')\n        self.capacity = capacity\n        self.entries = OrderedDict()\n\n    def get(self, key: int) -> int:\n        return self.entries.get(key, -1)\n\n    def put(self, key: int, value: int) -> None:\n        self.entries[key] = value\n        if len(self.entries) > self.capacity:\n            self.entries.popitem(last=False)\n",
+      "example": "After put(1), put(2), get(1), put(3), FIFO still evicts 1.",
+      "codeCpp": "#include <cstddef>\n#include <deque>\n#include <stdexcept>\n#include <unordered_map>\n\nclass FIFOCache {\n    std::size_t capacity_;\n    std::unordered_map<int, int> entries_;\n    std::deque<int> arrival_;\n\n  public:\n    explicit FIFOCache(int capacity) {\n        if (capacity < 0)\n            throw std::invalid_argument(\"negative capacity\");\n        capacity_ = static_cast<std::size_t>(capacity);\n    }\n    int get(int key) const {\n        auto found = entries_.find(key);\n        return found == entries_.end() ? -1 : found->second;\n    }\n    void put(int key, int value) {\n        if (!entries_.count(key))\n            arrival_.push_back(key);\n        entries_[key] = value;\n        if (entries_.size() > capacity_) {\n            entries_.erase(arrival_.front());\n            arrival_.pop_front();\n        }\n    }\n};\n",
+      "cppNotes": "c is capacity. unordered_map lookups are expected O(1); deque appends/pops are amortized O(1). Reads and overwrites leave insertion order unchanged.",
+      "codeExplanation": [
+        "entries_ stores values and arrival_ stores keys by insertion time. Unlike LRU, get performs only a lookup and leaves arrival_ unchanged.",
+        "A new key appends to arrival_, while updating an existing key only replaces its value. Thus overwrite and lookup never refresh the eviction priority.",
+        "When a put exceeds capacity_, erase arrival_.front() from the map and pop the deque. One insertion can exceed capacity by only one, including capacity zero."
+      ],
+      "trace": {
+        "input": "capacity=2; put(1,1), put(2,2), get(1), put(3,3)",
+        "columns": [
+          "State / operation",
+          "Decision and state after update"
+        ],
+        "rows": [
+          [
+            "put1 then put2",
+            "arrival_=[1,2]"
+          ],
+          [
+            "get1",
+            "Return1; arrival_ remains [1,2]"
+          ],
+          [
+            "put3",
+            "arrival_=[1,2,3]; remove oldest1, leaving [2,3]"
+          ]
+        ],
+        "output": "get(1)=-1 while get(2)=2; the read did not protect key1."
+      },
+      "walkthrough": [
+        "put1 then put2: arrival_=[1,2]",
+        "get1: Return1; arrival_ remains [1,2]",
+        "put3: arrival_=[1,2,3]; remove oldest1, leaving [2,3]",
+        "get(1)=-1 while get(2)=2; the read did not protect key1."
+      ],
+      "complexityCpp": {
+        "time": "O(1) expected per operation",
+        "space": "O(c)",
+        "notes": "c is capacity. unordered_map lookups are expected O(1); deque appends/pops are amortized O(1). Reads and overwrites leave insertion order unchanged."
+      }
+    }
+  ],
+  "testNotes": "Three authored original-problem scenarios and one executable scenario for each extension cover the cases recorded in tests/batch_2_cases.json. These are local checks, not LeetCode hidden-judge results. C++17 checks compile the original and each cumulative variation prefix independently, then run at least three original scenarios and both variations from tests/cpp_batch_2_cases.json with assertions; the final batch run also uses AddressSanitizer and UndefinedBehaviorSanitizer.",
+  "codeExplanation": [
+    "entries_ is a std::list ordered from least recent at the front to most recent at the back; positions_ maps keys to stable list iterators.",
+    "get finds a key once and splices its node to the back without allocation or invalidating the stored iterator. Updating an existing key in put also makes it most recent.",
+    "New keys append one list entry, then evict_to_capacity removes front keys from both containers. Copying is disabled because copying the iterator map would point into the wrong list; RAII owns all cache storage."
+  ],
+  "trace": {
+    "input": "capacity=2; put(1,1), put(2,2), get(1), put(3,3)",
+    "columns": [
+      "State / operation",
+      "Decision and state after update"
+    ],
+    "rows": [
+      [
+        "put1,put2",
+        "entries_ least-to-most=[1,2]"
+      ],
+      [
+        "get1",
+        "Returns1; splice makes order=[2,1]"
+      ],
+      [
+        "put3",
+        "Append3 gives [2,1,3]; evict front2; order=[1,3]"
+      ]
+    ],
+    "output": "get(2) returns -1; get(1) returned 1."
+  },
+  "complexityCpp": {
+    "time": "O(1) expected per operation",
+    "space": "O(c)",
+    "notes": "c is capacity. unordered_map lookup is expected O(1), list splice is O(1), and one put evicts at most one node. Worst-case hashing can degrade to O(c). std::list and unordered_map own all cache storage; copying is disabled because iterators belong to the original list."
+  },
+  "cppNotes": "c is capacity. unordered_map lookup is expected O(1), list splice is O(1), and one put evicts at most one node. Worst-case hashing can degrade to O(c). std::list and unordered_map own all cache storage; copying is disabled because iterators belong to the original list."
+}
